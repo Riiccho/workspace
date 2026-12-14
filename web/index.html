@@ -377,13 +377,14 @@ button {
 
     <div id="feedback" class="feedback" role="status" aria-live="polite" hidden>
       <p id="feedback-text"></p>
-      <div id="tip-box" class="tip" hidden>
-        <strong>Tipp</strong>
-        <p id="tip-text"></p>
-      </div>
       <div id="explain-box" class="tip explain" hidden>
         <strong>Erklärung</strong>
         <p id="explain-text"></p>
+      </div>
+      <button id="tip-btn" type="button" class="text-btn" hidden>Tipp anzeigen</button>
+      <div id="tip-box" class="tip" hidden>
+        <strong>Tipp</strong>
+        <p id="tip-text"></p>
       </div>
       <button id="next" type="button" class="next-btn" hidden>Nächste Aufgabe</button>
     </div>
@@ -747,6 +748,7 @@ const solutionEl = document.getElementById("solution");
 const solutionTextEl = document.getElementById("solution-text");
 const feedbackEl = document.getElementById("feedback");
 const feedbackTextEl = document.getElementById("feedback-text");
+const tipBtn = document.getElementById("tip-btn");
 const tipBox = document.getElementById("tip-box");
 const tipTextEl = document.getElementById("tip-text");
 const explainBox = document.getElementById("explain-box");
@@ -877,6 +879,8 @@ function startTask() {
   feedbackTextEl.textContent = "";
   tipBox.hidden = true;
   tipTextEl.textContent = "";
+  tipBtn.hidden = true;
+  tipBtn.textContent = "Tipp anzeigen";
   explainBox.hidden = true;
   explainTextEl.textContent = "";
   solutionEl.hidden = true;
@@ -912,15 +916,18 @@ function checkAnswer(rawValue) {
     disableAnswers();
     showFeedback("success", `Richtig! ${randomPraise()}`);
     tipBox.hidden = true;
+    tipBtn.hidden = true;
     explainBox.hidden = true;
     nextBtn.hidden = false;
     nextBtn.focus();
   } else {
-    showFeedback("error", "Leider falsch. Schau dir den Tipp und die Erklärung an und versuche es noch einmal.");
-    tipBox.hidden = false;
-    tipTextEl.textContent = currentTask.tip;
+    showFeedback("error", "Leider falsch. Lies die Erklärung. Wenn du Hilfe brauchst, kannst du dir einen Tipp anzeigen lassen.");
     explainBox.hidden = false;
     explainTextEl.textContent = currentTask.erklaerung;
+    tipBox.hidden = true;
+    tipBtn.hidden = false;
+    tipBtn.textContent = "Tipp anzeigen";
+    tipTextEl.textContent = currentTask.tip;
     nextBtn.hidden = false;
     if (answerMode === "input") {
       answerEl.focus();
@@ -942,6 +949,12 @@ solutionBtn.addEventListener("click", () => {
   if (willShow) {
     solutionTextEl.textContent = currentTask.rechenweg;
   }
+});
+
+tipBtn.addEventListener("click", () => {
+  const willShow = tipBox.hidden;
+  tipBox.hidden = !willShow;
+  tipBtn.textContent = willShow ? "Tipp verbergen" : "Tipp anzeigen";
 });
 
 nextBtn.addEventListener("click", startTask);
