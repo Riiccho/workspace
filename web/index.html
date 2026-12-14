@@ -381,6 +381,10 @@ button {
         <strong>Tipp</strong>
         <p id="tip-text"></p>
       </div>
+      <div id="explain-box" class="tip explain" hidden>
+        <strong>Erklärung</strong>
+        <p id="explain-text"></p>
+      </div>
       <button id="next" type="button" class="next-btn" hidden>Nächste Aufgabe</button>
     </div>
   </section>
@@ -401,10 +405,35 @@ function fmt(n) {
   return text.replace(".", ",");
 }
 
-function addTask(frage, antwort, tip, rechenweg) {
+function makeExplanation(frage, tip, rechenweg) {
+  if (frage.includes("%")) {
+    if (frage.includes("Rabatt") || frage.includes("Anzahlung") || frage.toLowerCase().includes("gibst du aus") || frage.toLowerCase().includes("sind wie viel")) {
+      return "Häufiger Fehler: Der Prozentsatz wurde falsch umgerechnet oder der Prozentwert wurde nicht passend zum Aufgabentext weiterverwendet. Rechne zuerst den Prozentwert (Grundwert × Prozentsatz ÷ 100) und prüfe dann, ob du ihn abziehen, addieren oder als Ergebnis angeben musst.";
+    }
+    if (frage.includes("steigt") || frage.includes("teurer")) {
+      return "Häufiger Fehler: Die Erhöhung wurde berechnet, aber nicht zum alten Preis addiert (oder es wurde falsch gerechnet). Berechne zuerst die Erhöhung und addiere sie danach zum Ausgangspreis.";
+    }
+    return "Häufiger Fehler: Bei Prozenten stimmt oft die Umrechnung nicht. Merke: Prozentwert = Grundwert × Prozentsatz ÷ 100. Prüfe danach, ob die Aufgabe nach dem Prozentwert oder nach dem neuen Preis fragt.";
+  }
+  if (frage.includes("×")) {
+    return "Häufiger Fehler: Beim Multiplizieren wurde ein Teilprodukt vergessen oder das Komma falsch gesetzt. Zerlege die Rechnung in kleinere Schritte und prüfe das Ergebnis mit einer Überschlagsrechnung.";
+  }
+  if (frage.includes("÷")) {
+    return "Häufiger Fehler: Bei der Division wurde die Umkehraufgabe nicht geprüft. Frage dich: Divisor × Ergebnis = Dividend? So findest du den fehlenden Schritt schnell.";
+  }
+  if (frage.includes("+")) {
+    return "Häufiger Fehler: Beim Addieren wurden Stellen nicht sauber untereinander gerechnet oder das Komma verrutscht. Rechne Schritt für Schritt und kontrolliere mit einer kurzen Überschlagsrechnung.";
+  }
+  if (frage.includes("-")) {
+    return "Häufiger Fehler: Beim Subtrahieren wurde in der falschen Reihenfolge gerechnet oder ein Übertrag/Komma übersehen. Ziehe in klaren Schritten ab und prüfe, ob das Ergebnis kleiner als der Startwert ist.";
+  }
+  return "Prüfe den Rechenschritt noch einmal: Rechne in kleinen Schritten und achte besonders auf Vorzeichen, Komma und die Reihenfolge der Rechnung.";
+}
+
+function addTask(frage, antwort, tip, rechenweg, erklaerung) {
   if (seenQuestions.has(frage)) return;
   seenQuestions.add(frage);
-  tasks.push({ frage, antwort: round2(antwort), tip, rechenweg });
+  tasks.push({ frage, antwort: round2(antwort), tip, rechenweg, erklaerung: erklaerung || makeExplanation(frage, tip, rechenweg) });
 }
 
 // Addition: 10 ganze Zahlen + 10 Dezimalzahlen
@@ -720,6 +749,8 @@ const feedbackEl = document.getElementById("feedback");
 const feedbackTextEl = document.getElementById("feedback-text");
 const tipBox = document.getElementById("tip-box");
 const tipTextEl = document.getElementById("tip-text");
+const explainBox = document.getElementById("explain-box");
+const explainTextEl = document.getElementById("explain-text");
 const nextBtn = document.getElementById("next");
 const modeButtons = Array.from(document.querySelectorAll(".mode-btn"));
 
@@ -846,6 +877,8 @@ function startTask() {
   feedbackTextEl.textContent = "";
   tipBox.hidden = true;
   tipTextEl.textContent = "";
+  explainBox.hidden = true;
+  explainTextEl.textContent = "";
   solutionEl.hidden = true;
   solutionTextEl.textContent = "";
   solutionBtn.textContent = "Rechenweg anzeigen";
@@ -879,12 +912,15 @@ function checkAnswer(rawValue) {
     disableAnswers();
     showFeedback("success", `Richtig! ${randomPraise()}`);
     tipBox.hidden = true;
+    explainBox.hidden = true;
     nextBtn.hidden = false;
     nextBtn.focus();
   } else {
-    showFeedback("error", "Leider falsch. Schau dir den Tipp an und versuche es noch einmal.");
+    showFeedback("error", "Leider falsch. Schau dir den Tipp und die Erklärung an und versuche es noch einmal.");
     tipBox.hidden = false;
     tipTextEl.textContent = currentTask.tip;
+    explainBox.hidden = false;
+    explainTextEl.textContent = currentTask.erklaerung;
     nextBtn.hidden = false;
     if (answerMode === "input") {
       answerEl.focus();
