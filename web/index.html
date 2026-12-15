@@ -343,6 +343,74 @@ button {
   text-align: right;
 }
 
+.formula-dialog {
+  width: min(92vw, 560px);
+  max-height: 85dvh;
+  padding: 0;
+  border: 0;
+  border-radius: 20px;
+  background: var(--card);
+  color: var(--ink);
+  box-shadow: var(--shadow);
+}
+
+.formula-dialog::backdrop {
+  background: rgba(23, 32, 51, 0.5);
+}
+
+.formula-dialog-inner {
+  max-height: 85dvh;
+  overflow-y: auto;
+  padding: 24px;
+}
+
+.formula-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.formula-head h2 {
+  margin: 0;
+  font-size: 1.4rem;
+}
+
+.formula-group {
+  margin-bottom: 18px;
+}
+
+.formula-group h3 {
+  margin: 0 0 8px;
+  color: var(--accent-dark);
+  font-size: 1rem;
+}
+
+.formula-item {
+  margin-bottom: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #fcfcff;
+}
+
+.formula-item strong {
+  display: block;
+  font-size: 0.98rem;
+}
+
+.formula-item p {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 0.92rem;
+  line-height: 1.45;
+}
+
+.formula-item .beispiel {
+  color: var(--ink);
+}
+
 .divider {
   border: 0;
   border-top: 1px solid var(--line);
@@ -549,6 +617,7 @@ button {
   <section id="quiz-screen" class="card" hidden>
     <div class="quiz-top">
       <button id="back-btn" type="button" class="text-btn back-btn">← Zur Startseite</button>
+      <button id="formula-box-btn" type="button" class="text-btn">Formelkasten</button>
       <p id="topic-badge" class="topic-badge"></p>
     </div>
 
@@ -597,6 +666,80 @@ button {
 
   <p class="hint">Mit Enter prüfen. Bei falsch bekommst du einen Tipp.</p>
 </main>
+
+<dialog id="formula-dialog" class="formula-dialog" aria-labelledby="formula-title">
+  <div class="formula-dialog-inner">
+    <div class="formula-head">
+      <h2 id="formula-title">Formelkasten</h2>
+      <button id="formula-close-btn" type="button" class="text-btn">Schließen</button>
+    </div>
+
+    <section class="formula-group">
+      <h3>Grundrechenarten</h3>
+      <div class="formula-item">
+        <strong>Plus: Summe = Zahl + Zahl</strong>
+        <p>Wenn du etwas hinzufügst, addierst du. <span class="beispiel">Beispiel: 12 + 7 = 19.</span></p>
+      </div>
+      <div class="formula-item">
+        <strong>Minus: Differenz = Zahl − Zahl</strong>
+        <p>Wenn du etwas wegnimmst oder vergleichst, subtrahierst du. <span class="beispiel">Beispiel: 20 − 8 = 12.</span></p>
+      </div>
+      <div class="formula-item">
+        <strong>Mal: Produkt = Faktor × Faktor</strong>
+        <p>Bei mehreren gleichen Mengen multiplizierst du. <span class="beispiel">Beispiel: 6 × 4 = 24.</span></p>
+      </div>
+      <div class="formula-item">
+        <strong>Geteilt: Quotient = Dividend ÷ Divisor</strong>
+        <p>Wenn du etwas gerecht aufteilst, teilst du. <span class="beispiel">Beispiel: 24 ÷ 6 = 4.</span></p>
+      </div>
+    </section>
+
+    <section class="formula-group">
+      <h3>Prozentrechnung</h3>
+      <div class="formula-item">
+        <strong>Prozentwert = Grundwert × Prozentsatz ÷ 100</strong>
+        <p>Prozent heißt „von 100“. <span class="beispiel">Beispiel: 20 % von 80 € = 80 × 20 ÷ 100 = 16 €.</span></p>
+      </div>
+      <div class="formula-item">
+        <strong>Rabatt: neuer Preis = alter Preis − (alter Preis × Rabatt ÷ 100)</strong>
+        <p>Zuerst den Rabatt ausrechnen, dann abziehen. <span class="beispiel">Beispiel: 100 € mit 20 % Rabatt = 100 − 20 = 80 €.</span></p>
+      </div>
+      <div class="formula-item">
+        <strong>Erhöhung: neuer Preis = alter Preis + (alter Preis × Prozent ÷ 100)</strong>
+        <p>Zuerst die Erhöhung ausrechnen, dann addieren. <span class="beispiel">Beispiel: 50 € + 10 % = 50 + 5 = 55 €.</span></p>
+      </div>
+    </section>
+
+    <section class="formula-group">
+      <h3>Textaufgaben</h3>
+      <div class="formula-item">
+        <strong>Gesamt = Anzahl × Preis pro Stück</strong>
+        <p>Bei mehreren gleichen Dingen malnehmen. <span class="beispiel">Beispiel: 3 Saiten je 12 € kosten 3 × 12 € = 36 €.</span></p>
+      </div>
+      <div class="formula-item">
+        <strong>Jede Person bekommt = Gesamt ÷ Anzahl</strong>
+        <p>Wenn etwas gerecht geteilt wird. <span class="beispiel">Beispiel: 36 € ÷ 4 Personen = 9 € pro Person.</span></p>
+      </div>
+      <div class="formula-item">
+        <strong>Bruchteil = Grundwert ÷ Nenner × Zähler</strong>
+        <p>Erst in gleich große Teile teilen, dann die gewünschten Teile nehmen. <span class="beispiel">Beispiel: 3/4 von 12 = 12 ÷ 4 × 3 = 9.</span></p>
+      </div>
+      <div class="formula-item">
+        <strong>Prozent im Text = Grundwert × Prozent ÷ 100</strong>
+        <p>Das Wort „von“ zeigt den Grundwert. <span class="beispiel">Beispiel: 15 % von 60 Minuten = 9 Minuten.</span></p>
+      </div>
+      <div class="formula-item">
+        <strong>Rest = Anfangswert − benutzt</strong>
+        <p>Wenn etwas verbraucht wird, bleibt weniger übrig. <span class="beispiel">Beispiel: 2,40 m − 0,75 m = 1,65 m.</span></p>
+      </div>
+      <div class="formula-item">
+        <strong>Gesamtzeit = Zeit 1 + Zeit 2</strong>
+        <p>„Insgesamt“ bei Zeiten heißt addieren. <span class="beispiel">Beispiel: 45 min + 30 min = 75 min.</span></p>
+      </div>
+    </section>
+  </div>
+</dialog>
+
 <script>
 const tasks = [];
 const seenQuestions = new Set();
@@ -978,6 +1121,9 @@ const startBtn = document.getElementById("start-btn");
 const startErrorEl = document.getElementById("start-error");
 const backBtn = document.getElementById("back-btn");
 const topicBadgeEl = document.getElementById("topic-badge");
+const formulaBoxBtn = document.getElementById("formula-box-btn");
+const formulaDialog = document.getElementById("formula-dialog");
+const formulaCloseBtn = document.getElementById("formula-close-btn");
 const modeSwitchEl = document.getElementById("mode-switch");
 const kiTopicEl = document.getElementById("ki-topic");
 const kiStartBtn = document.getElementById("ki-start-btn");
@@ -1389,6 +1535,22 @@ kiTopicEl.addEventListener("keydown", (event) => {
   }
 });
 backBtn.addEventListener("click", showStart);
+
+formulaBoxBtn.addEventListener("click", () => {
+  if (typeof formulaDialog.showModal === "function") {
+    formulaDialog.showModal();
+  } else {
+    formulaDialog.setAttribute("open", "");
+  }
+});
+
+formulaCloseBtn.addEventListener("click", () => {
+  if (typeof formulaDialog.close === "function") {
+    formulaDialog.close();
+  } else {
+    formulaDialog.removeAttribute("open");
+  }
+});
 
 renderTopicList();
 showStart();
