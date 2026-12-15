@@ -99,7 +99,7 @@ function parseZahl(raw) {
     return Number(gemischt[1]) + Number(gemischt[2]) / Number(gemischt[3]);
   }
 
-  s = s.replace(/\s*(km\/h|minuten?|stunden?|sekunden?|personen|punkte|songs|tänzer|euro|cm²|cm2|cm³|cm3|cm|km|kg|m|g|s|%|€)\s*/g, '');
+  s = s.replace(/\s*(g\/cm³|g\/cm3|km\/h|m\/s²|m\/s2|m\/s|minuten?|stunden?|sekunden?|personen|punkte|songs|tänzer|euro|cm²|cm2|cm³|cm3|cm|km|kg|pa|ω|n|j|w|v|a|m|g|s|%|€)\s*/g, '');
   s = s.replace(/\s+/g, '').replace(',', '.').replace(/^\+/, '');
 
   const bruch = s.match(/^(-?\d+(?:\.\d+)?)\/(-?\d+(?:\.\d+)?)$/);
@@ -140,13 +140,196 @@ function erkenneThema(thema) {
   if (/umfang/.test(t)) return 'umfang';
   if (/volumen|quader|körper|koerper/.test(t)) return 'volumen';
   if (/durchschnitt|mittelwert|statistik/.test(t)) return 'durchschnitt';
+
+  // Physik
+  if (/km\/h|kmh|m\/s|umrechnung|einheit/.test(t)) return 'einheiten';
+  if (/kraft|newton|beschleunigung|newtonsch/.test(t)) return 'kraft';
+  if (/dichte|densitat/.test(t)) return 'dichte';
+  if (/druck|pascal/.test(t)) return 'druck';
+  if (/arbeit|joule/.test(t)) return 'arbeit';
+  if (/leistung|watt/.test(t)) return 'leistung';
+  if (/ohm|spannung|strom|widerstand/.test(t)) return 'ohm';
+  if (/kinetisch|bewegungsenergie/.test(t)) return 'kinetisch';
+  if (/energie|lageenergie|potential|höhe|hoehe/.test(t)) return 'potenzial';
+  if (/hebel|drehmoment/.test(t)) return 'hebel';
+  if (/physik|mechanik|elektrik/.test(t)) return 'physik';
   if (/geschwindigkeit|tempo|weg|zeit/.test(t)) return 'geschwindigkeit';
+
   if (/rechnen|arithmetik|grundrechen|mathe|mathematik/.test(t)) return 'gemischt';
   return null;
 }
 
+function physikAufgabe(art, thema) {
+  if (art === 'kraft') {
+    const m = zufall(2, 20);
+    const a = zufall(2, 9);
+    return aufgabe(
+      `Ein Körper mit der Masse ${m} kg wird mit ${a} m/s² beschleunigt. Wie groß ist die wirkende Kraft?`,
+      m * a,
+      `${m * a} N`,
+      'Nutze das zweite Newtonsche Gesetz: F = m · a.',
+      `F = ${m} kg · ${a} m/s² = ${m * a} N.`,
+      thema
+    );
+  }
+
+  if (art === 'dichte') {
+    const v = zufall(2, 12);
+    const m = v * zufall(1, 20);
+    return aufgabe(
+      `Ein Körper hat die Masse ${m} g und das Volumen ${v} cm³. Wie groß ist seine Dichte?`,
+      m / v,
+      `${m / v} g/cm³`,
+      'Dichte = Masse ÷ Volumen.',
+      `Dichte = ${m} g ÷ ${v} cm³ = ${m / v} g/cm³.`,
+      thema
+    );
+  }
+
+  if (art === 'druck') {
+    const a = zufall(1, 10);
+    const f = a * zufall(5, 50);
+    return aufgabe(
+      `Auf eine Fläche von ${a} m² wirkt die Kraft ${f} N. Wie groß ist der Druck?`,
+      f / a,
+      `${f / a} Pa`,
+      'Druck = Kraft ÷ Fläche.',
+      `p = ${f} N ÷ ${a} m² = ${f / a} Pa.`,
+      thema
+    );
+  }
+
+  if (art === 'arbeit') {
+    const f = zufall(5, 80);
+    const s = zufall(2, 20);
+    return aufgabe(
+      `Mit einer Kraft von ${f} N wird ein Gegenstand ${s} m weit bewegt. Wie viel Arbeit wird verrichtet?`,
+      f * s,
+      `${f * s} J`,
+      'Arbeit = Kraft · Weg.',
+      `W = ${f} N · ${s} m = ${f * s} J.`,
+      thema
+    );
+  }
+
+  if (art === 'leistung') {
+    if (/strom|spannung|elektr/.test(String(thema).toLowerCase())) {
+      const u = wahl([6, 12, 24, 48, 110, 230]);
+      const i = zufall(1, 10);
+      return aufgabe(
+        `Ein Gerät läuft mit ${u} V Spannung und ${i} A Strom. Wie groß ist seine elektrische Leistung?`,
+        u * i,
+        `${u * i} W`,
+        'Elektrische Leistung = Spannung · Stromstärke.',
+        `P = ${u} V · ${i} A = ${u * i} W.`,
+        thema
+      );
+    }
+    const t = zufall(2, 10);
+    const w = t * zufall(20, 200);
+    return aufgabe(
+      `Es wird eine Arbeit von ${w} J in ${t} s verrichtet. Wie groß ist die Leistung?`,
+      w / t,
+      `${w / t} W`,
+      'Leistung = Arbeit ÷ Zeit.',
+      `P = ${w} J ÷ ${t} s = ${w / t} W.`,
+      thema
+    );
+  }
+
+  if (art === 'ohm') {
+    const r = wahl([2, 4, 5, 10, 20, 50, 100]);
+    const i = zufall(1, 8);
+    return aufgabe(
+      `Ein Widerstand von ${r} Ω wird von einem Strom von ${i} A durchflossen. Wie groß ist die Spannung?`,
+      r * i,
+      `${r * i} V`,
+      'Nutze das Ohmsche Gesetz: U = R · I.',
+      `U = ${r} Ω · ${i} A = ${r * i} V.`,
+      thema
+    );
+  }
+
+  if (art === 'potenzial') {
+    const m = zufall(2, 30);
+    const h = zufall(2, 15);
+    return aufgabe(
+      `Ein Körper mit der Masse ${m} kg liegt ${h} m über dem Boden. Wie groß ist seine Lageenergie? Nutze g ≈ 10 m/s².`,
+      m * 10 * h,
+      `${m * 10 * h} J`,
+      'Lageenergie = Masse · Fallbeschleunigung · Höhe.',
+      `E = ${m} kg · 10 m/s² · ${h} m = ${m * 10 * h} J.`,
+      thema
+    );
+  }
+
+  if (art === 'kinetisch') {
+    const m = zufall(2, 20);
+    const v = wahl([2, 4, 6, 8, 10, 12]);
+    const e = round2(0.5 * m * v * v);
+    return aufgabe(
+      `Ein Körper mit der Masse ${m} kg bewegt sich mit ${v} m/s. Wie groß ist seine kinetische Energie?`,
+      e,
+      `${fmt(e)} J`,
+      'Kinetische Energie = 1/2 · Masse · Geschwindigkeit².',
+      `E = 1/2 · ${m} kg · (${v} m/s)² = ${fmt(e)} J.`,
+      thema
+    );
+  }
+
+  if (art === 'hebel') {
+    const q = zufall(5, 30);
+    const r1 = zufall(2, 8);
+    const r2 = zufall(2, 8);
+    const f1 = q * r2;
+    const f2 = q * r1;
+    return aufgabe(
+      `An einem Hebel wirkt die Kraft ${f1} N im Abstand ${r1} m vom Drehpunkt. Auf der anderen Seite greift die Kraft im Abstand ${r2} m an. Wie groß ist diese Kraft?`,
+      f2,
+      `${f2} N`,
+      'Nutze die Hebelbedingung F₁ · r₁ = F₂ · r₂.',
+      `${f1} N · ${r1} m = ${f2} N · ${r2} m.`,
+      thema
+    );
+  }
+
+  if (art === 'einheiten') {
+    const kmh = wahl([18, 36, 54, 72, 90, 108, 126, 144]);
+    return aufgabe(
+      `Eine Geschwindigkeit von ${kmh} km/h entspricht wie vielen m/s?`,
+      kmh / 3.6,
+      `${kmh / 3.6} m/s`,
+      'Teile km/h durch 3,6.',
+      `${kmh} ÷ 3,6 = ${kmh / 3.6} m/s.`,
+      thema
+    );
+  }
+
+  if (art === 'geschwindigkeit') {
+    const v = zufall(20, 90);
+    const t = zufall(2, 6);
+    const s = v * t;
+    return aufgabe(
+      `Ein Zug fährt ${s} km in ${t} Stunden. Wie hoch ist die Durchschnittsgeschwindigkeit?`,
+      v,
+      `${v} km/h`,
+      'Geschwindigkeit = Weg ÷ Zeit.',
+      `${s} km ÷ ${t} h = ${v} km/h.`,
+      thema
+    );
+  }
+
+  const arten = ['kraft', 'dichte', 'druck', 'arbeit', 'leistung', 'ohm', 'potenzial', 'kinetisch', 'hebel', 'einheiten', 'geschwindigkeit'];
+  return physikAufgabe(wahl(arten), thema);
+}
+
 function erstelleAufgabe(thema) {
   const art = erkenneThema(thema);
+
+  const physikArten = ['kraft', 'dichte', 'druck', 'arbeit', 'leistung', 'ohm', 'potenzial', 'kinetisch', 'hebel', 'einheiten', 'physik'];
+  if (physikArten.includes(art)) {
+    return physikAufgabe(art, thema);
+  }
 
   if (art === 'addition') {
     const a = zufall(110, 890);
@@ -450,7 +633,7 @@ const server = http.createServer(async (req, res) => {
 
       if (!erkenneThema(thema)) {
         return json(res, 400, {
-          fehler: 'Für dieses Thema kann der lokale Generator noch keine Aufgabe erstellen. Versuche z. B. Addition, Prozent, Rabatt, Brüche, lineare Gleichungen, Pythagoras, Fläche, Umfang, Volumen, Durchschnitt oder Geschwindigkeit.'
+          fehler: 'Für dieses Thema kann der lokale Generator noch keine Aufgabe erstellen. Versuche z. B. Addition, Prozent, Brüche, lineare Gleichungen, Pythagoras – oder Physik: Kraft, Dichte, Druck, Arbeit, Leistung, Ohm, Energie, Hebel, Einheiten, Geschwindigkeit.'
         });
       }
 
