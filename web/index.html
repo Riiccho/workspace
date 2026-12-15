@@ -1059,11 +1059,84 @@ let quizMode = "builtin"; // "builtin" | "ki"
 let kiTopic = "";
 let currentKiTask = null;
 
-function nextTaskData() {
+const FEHLER_KEY = "mathe-fehler-wiederholung";
+const WIEDERHOLUNG_NACH = 3;
+
+function ladeFehlerQueue() {
+  try {
+    const roh = localStorage.getItem(FEHLER_KEY);
+    const liste = roh ? JSON.parse(roh) : [];
+    return Array.isArray(liste)
+      ? liste.filter((eintrag) => eintrag && typeof eintrag.key === "string" && (eintrag.typ === "builtin" || eintrag.typ === "ki"))
+      : [];
+  } catch (e) {
+    return [];
+  }
+}
+
+let fehlerQueue = ladeFehlerQueue();
+let builtinSeitFehler = 0;
+let kiSeitFehler = 0;
+let currentRetryKey = "";
+
+function speichereFehlerQueue() {
+  try {
+    localStorage.setItem(FEHLER_KEY, JSON.stringify(fehlerQueue));
+  } catch (e) {
+    /* Speicher nicht verfügbar – Wiederholung bleibt dann in dieser Sitzung */
+  }
+}
+
+function merkeFehler(eintrag) {
+  fehlerQueue = fehlerQueue.filter((e) => e.key !== eintrag.key);
+  fehlerQueue.push(eintrag);
+  if (eintrag.typ === "builtin") builtinSeitFehler = 0;
+  if (eintrag.typ === "ki") kiSeitFehler = 0;
+  speichereFehlerQueue();
+}
+
+function entferneFehler(key) {
+  fehlerQueue = fehlerQueue.filter((e) => e.key !== key);
+  speichereFehlerQueue();
+}
+
+function naechsterFehler(typ, thema = "") {
+  while (fehlerQueue.length > 0) {
+    const index = fehlerQueue.findIndex((e) => {
+      if (e.typ !== typ) return false;
+      if (typ !== "ki" || !thema) return true;
+      return String(e.daten && e.daten.thema || "").toLowerCase() === thema.toLowerCase();
+    });
+    if (index === -1) return null;
+
+    const eintrag = fehlerQueue[index];
+    if (typ === "builtin") {
+      const task = tasks.find((t) => t.frage === eintrag.frage);
+      if (task) return { eintrag, task };
+    } else if (eintrag.daten && eintrag.daten.frage) {
+      return { eintrag, task: eintrag.daten };
+    }
+    entferneFehler(eintrag.key);
+  }
+  return null;
+}
+
+function naechsteAufgabe() {
+  if (builtinSeitFehler >= WIEDERHOLUNG_NACH) {
+    const wiederholung = naechsterFehler("builtin");
+    if (wiederholung) {
+      builtinSeitFehler = 0;
+      currentRetryKey = wiederholung.eintrag.key;
+      return wiederholung.task;
+    }
+  }
+
   if (taskIndex >= shuffledTasks.length) {
     shuffle(shuffledTasks);
     taskIndex = 0;
   }
+  builtinSeitFehler += 1;
+  currentRetryKey = "";
   return shuffledTasks[taskIndex++];
 }
 
@@ -1125,6 +1198,7 @@ function disableAnswers() {
 
 function resetTaskView() {
   answeredCorrectly = false;
+  currentRetryKey = "";
   answerEl.value = "";
   answerEl.disabled = false;
   checkBtn.disabled = false;
@@ -1158,13 +1232,27 @@ function startTask() {
   resetTaskView();
   modeSwitchEl.hidden = false;
   solutionBtn.hidden = false;
-  currentTask = nextTaskData();
+  currentTask = naechsteAufgabe();
   currentChoices = makeChoices(currentTask);
   questionEl.textContent = currentTask.frage;
   topicBadgeEl.textContent = currentTask.topic;
   renderChoices();
   setMode(answerMode);
   if (answerMode === "input") answerEl.focus();
+}
+
+function zeigeKiAufgabe(data) {
+  currentKiTask = data;
+  topicBadgeEl.textContent = `${data.quelle || "Pi"} · ${data.thema || kiTopic}`;
+  questionEl.textContent = data.frage;
+  kiTipTextEl.textContent = data.hinweis || "";
+  kiTipBtn.hidden = !data.hinweis;
+  kiTipBox.hidden = true;
+  kiTipBtn.textContent = "Tipp anzeigen";
+  answerEl.disabled = false;
+  checkBtn.disabled = false;
+  answerEl.focus();
+  feedbackEl.hidden = true;
 }
 
 async function startKiTask() {
@@ -1174,6 +1262,19 @@ async function startKiTask() {
   setMode("input");
   solutionBtn.hidden = true;
   topicBadgeEl.textContent = `Pi · ${kiTopic}`;
+
+  if (kiSeitFehler >= WIEDERHOLUNG_NACH) {
+    const wiederholung = naechsterFehler("ki", kiTopic);
+    if (wiederholung) {
+      kiSeitFehler = 0;
+      currentRetryKey = wiederholung.eintrag.key;
+      zeigeKiAufgabe(wiederholung.task);
+      return;
+    }
+  }
+
+  kiSeitFehler += 1;
+  currentRetryKey = "";
   questionEl.textContent = "Aufgabe wird erstellt …";
   answerEl.disabled = true;
   checkBtn.disabled = true;
@@ -1181,17 +1282,7 @@ async function startKiTask() {
 
   try {
     const data = await apiPost("/api/aufgabe/erstellen", { thema: kiTopic });
-    currentKiTask = data;
-    topicBadgeEl.textContent = `${data.quelle || "Pi"} · ${kiTopic}`;
-    questionEl.textContent = data.frage;
-    kiTipTextEl.textContent = data.hinweis || "";
-    kiTipBtn.hidden = !data.hinweis;
-    kiTipBox.hidden = true;
-    kiTipBtn.textContent = "Tipp anzeigen";
-    answerEl.disabled = false;
-    checkBtn.disabled = false;
-    answerEl.focus();
-    feedbackEl.hidden = true;
+    zeigeKiAufgabe(data);
   } catch (e) {
     questionEl.textContent = "Aufgabe konnte nicht erstellt werden.";
     showNeutral(e.message);
@@ -1222,6 +1313,26 @@ async function checkKiAnswer(raw) {
     });
 
     answeredCorrectly = data.richtig === true;
+
+    const key = `ki:${currentKiTask.frage}::${currentKiTask.musterAntwort}`;
+    if (answeredCorrectly) {
+      entferneFehler(key);
+    } else {
+      merkeFehler({
+        key,
+        typ: "ki",
+        frage: currentKiTask.frage,
+        daten: {
+          frage: currentKiTask.frage,
+          musterAntwort: currentKiTask.musterAntwort,
+          hinweis: currentKiTask.hinweis || "",
+          erklaerung: currentKiTask.erklaerung || "",
+          thema: currentKiTask.thema || kiTopic,
+          quelle: currentKiTask.quelle || "Pi"
+        }
+      });
+    }
+
     showFeedback(answeredCorrectly ? "success" : "error", data.feedback);
     explainBox.hidden = false;
     explainTextEl.textContent = currentKiTask.erklaerung || "";
@@ -1249,6 +1360,13 @@ function startTraining() {
     return;
   }
   startErrorEl.hidden = true;
+  fehlerQueue = fehlerQueue.filter((e) => {
+    if (e.typ !== "builtin") return true;
+    const task = tasks.find((t) => t.frage === e.frage);
+    return Boolean(task && selectedTopics.has(task.topic));
+  });
+  speichereFehlerQueue();
+  builtinSeitFehler = 0;
   shuffledTasks = shuffle(tasks.filter((t) => selectedTopics.has(t.topic)));
   taskIndex = 0;
   startScreen.hidden = true;
@@ -1265,6 +1383,7 @@ async function startKiTraining() {
   }
   kiStartErrorEl.hidden = true;
   kiTopic = thema;
+  kiSeitFehler = 0;
   startScreen.hidden = true;
   quizScreen.hidden = false;
   await startKiTask();
@@ -1314,6 +1433,7 @@ function checkAnswer(rawValue) {
 
   if (isCorrect) {
     answeredCorrectly = true;
+    entferneFehler(`builtin:${currentTask.frage}`);
     disableAnswers();
     showFeedback("success", `Richtig! ${randomPraise()}`);
     tipBox.hidden = true;
@@ -1322,6 +1442,11 @@ function checkAnswer(rawValue) {
     nextBtn.hidden = false;
     nextBtn.focus();
   } else {
+    merkeFehler({
+      key: `builtin:${currentTask.frage}`,
+      typ: "builtin",
+      frage: currentTask.frage
+    });
     showFeedback("error", "Leider falsch. Lies die Erklärung. Wenn du Hilfe brauchst, kannst du dir einen Tipp anzeigen lassen.");
     explainBox.hidden = false;
     explainTextEl.textContent = currentTask.erklaerung;
