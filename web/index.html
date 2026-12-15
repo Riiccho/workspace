@@ -233,6 +233,10 @@ button {
   text-underline-offset: 3px;
 }
 
+.solution-area .text-btn + .text-btn {
+  margin-left: 18px;
+}
+
 .start-title {
   margin: 0 0 8px;
   font-size: clamp(1.35rem, 4vw, 1.8rem);
@@ -566,8 +570,13 @@ button {
 
     <div class="solution-area">
       <button id="solution-btn" type="button" class="text-btn">Formel anzeigen</button>
+      <button id="ki-tip-btn" type="button" class="text-btn" hidden>Tipp anzeigen</button>
       <div id="solution" class="solution" hidden>
         <p id="solution-text"></p>
+      </div>
+      <div id="ki-tip-box" class="tip" hidden>
+        <strong>Tipp</strong>
+        <p id="ki-tip-text"></p>
       </div>
     </div>
 
@@ -955,6 +964,9 @@ const feedbackTextEl = document.getElementById("feedback-text");
 const tipBtn = document.getElementById("tip-btn");
 const tipBox = document.getElementById("tip-box");
 const tipTextEl = document.getElementById("tip-text");
+const kiTipBtn = document.getElementById("ki-tip-btn");
+const kiTipBox = document.getElementById("ki-tip-box");
+const kiTipTextEl = document.getElementById("ki-tip-text");
 const explainBox = document.getElementById("explain-box");
 const explainTextEl = document.getElementById("explain-text");
 const nextBtn = document.getElementById("next");
@@ -1124,6 +1136,10 @@ function resetTaskView() {
   tipTextEl.textContent = "";
   tipBtn.hidden = true;
   tipBtn.textContent = "Tipp anzeigen";
+  kiTipBox.hidden = true;
+  kiTipTextEl.textContent = "";
+  kiTipBtn.hidden = true;
+  kiTipBtn.textContent = "Tipp anzeigen";
   explainBox.hidden = true;
   explainTextEl.textContent = "";
   solutionEl.hidden = true;
@@ -1168,6 +1184,10 @@ async function startKiTask() {
     currentKiTask = data;
     topicBadgeEl.textContent = `${data.quelle || "Pi"} · ${kiTopic}`;
     questionEl.textContent = data.frage;
+    kiTipTextEl.textContent = data.hinweis || "";
+    kiTipBtn.hidden = !data.hinweis;
+    kiTipBox.hidden = true;
+    kiTipBtn.textContent = "Tipp anzeigen";
     answerEl.disabled = false;
     checkBtn.disabled = false;
     answerEl.focus();
@@ -1336,6 +1356,12 @@ tipBtn.addEventListener("click", () => {
   const willShow = tipBox.hidden;
   tipBox.hidden = !willShow;
   tipBtn.textContent = willShow ? "Tipp verbergen" : "Tipp anzeigen";
+});
+
+kiTipBtn.addEventListener("click", () => {
+  const willShow = kiTipBox.hidden;
+  kiTipBox.hidden = !willShow;
+  kiTipBtn.textContent = willShow ? "Tipp verbergen" : "Tipp anzeigen";
 });
 
 nextBtn.addEventListener("click", () => {
