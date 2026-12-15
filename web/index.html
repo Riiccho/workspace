@@ -530,15 +530,15 @@ button {
 
     <hr class="divider">
 
-    <p class="task-label">Eigenes Thema (ohne API-Schlüssel)</p>
-    <h2 class="start-title">Aufgaben selbst zusammenstellen</h2>
-    <p class="start-text">Gib ein Mathe-Thema ein (z. B. „lineare Gleichungen“, „Bruchrechnung“, „Pythagoras“). Der lokale Generator erstellt eine Aufgabe und prüft deine Antwort.</p>
+    <p class="task-label">Eigenes Thema (KI mit Pi)</p>
+    <h2 class="start-title">Beliebiges Thema üben</h2>
+    <p class="start-text">Gib ein beliebiges Thema ein, z. B. „lineare Gleichungen“, „Pythagoras“ oder „Quantenphysik“. Pi erstellt eine Aufgabe und prüft deine Antwort.</p>
     <div class="ki-row">
       <label class="sr-only" for="ki-topic">Dein Thema</label>
-      <input id="ki-topic" type="text" maxlength="120" placeholder="z. B. lineare Gleichungen">
-      <button id="ki-start-btn" type="button" class="primary-btn ki-start-btn">Aufgabe erstellen</button>
+      <input id="ki-topic" type="text" maxlength="120" placeholder="z. B. Quantenphysik">
+      <button id="ki-start-btn" type="button" class="primary-btn ki-start-btn">KI-Aufgabe mit Pi erstellen</button>
     </div>
-    <p class="ki-note">Das ist keine echte KI, sondern ein Generator mit festen Regeln. Erkennte Themen: Rechnen, Prozent, Brüche, Gleichungen, Geometrie – und Physik: Kraft, Dichte, Druck, Arbeit, Leistung, Ohm, Energie, Hebel, Einheiten, Geschwindigkeit.</p>
+    <p class="ki-note">Für die Web-App brauchst du keinen eigenen API-Schlüssel. Falls Pi gerade nicht erreichbar ist, übernimmt bei bekannten Themen der lokale Generator (Rechnen, Prozent, Brüche, Gleichungen, Geometrie, Physik).</p>
     <p id="ki-start-error" class="start-error" role="status" aria-live="polite" hidden></p>
   </section>
 
@@ -1157,15 +1157,16 @@ async function startKiTask() {
   modeSwitchEl.hidden = true;
   setMode("input");
   solutionBtn.hidden = true;
-  topicBadgeEl.textContent = `Generator · ${kiTopic}`;
+  topicBadgeEl.textContent = `Pi · ${kiTopic}`;
   questionEl.textContent = "Aufgabe wird erstellt …";
   answerEl.disabled = true;
   checkBtn.disabled = true;
-  showNeutral("Die Aufgabe wird erstellt. Bitte kurz warten …");
+  showNeutral("Pi erstellt gerade eine Aufgabe. Bitte kurz warten …");
 
   try {
     const data = await apiPost("/api/aufgabe/erstellen", { thema: kiTopic });
     currentKiTask = data;
+    topicBadgeEl.textContent = `${data.quelle || "Pi"} · ${kiTopic}`;
     questionEl.textContent = data.frage;
     answerEl.disabled = false;
     checkBtn.disabled = false;
@@ -1189,7 +1190,7 @@ async function checkKiAnswer(raw) {
 
   checkBtn.disabled = true;
   answerEl.disabled = true;
-  showNeutral("Deine Antwort wird geprüft …");
+  showNeutral("Pi prüft deine Antwort …");
 
   try {
     const data = await apiPost("/api/antwort/pruefen", {

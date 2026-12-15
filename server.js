@@ -12,9 +12,15 @@
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
+const { exec } = require('child_process');
+const { promisify } = require('util');
+const os = require('os');
 
+const execAsync = promisify(exec);
 const PORT = 8000;
 const DATEI = path.join(__dirname, 'fortschritt.json');
+const PI_BIN = process.env.PI_BIN || '/home/coder/.pi/agent/bin/pi';
+const PI_MODEL = process.env.PI_MODEL || 'claude-haiku-4-5';
 
 function lesen() {
   try {
@@ -50,6 +56,53 @@ function readBody(req, limit = 20000) {
     req.on('end', () => resolve(body));
     req.on('error', reject);
   });
+}
+
+function parseKiJson(text) {
+  const cleaned = String(text || '')
+    .replace(/^```(?:json)?\s*/i, '')
+    .replace(/\s*```$/, '')
+    .trim();
+  const match = cleaned.match(/\{[\s\S]*\}/);
+  if (!match) throw new Error('Pi hat kein JSON geliefert.');
+  return JSON.parse(match[0]);
+}
+
+async function piJson(prompt) {
+  const promptFile = path.join(os.tmpdir(), `pi-prompt-${process.pid}-${Date.now()}-${Math.random().toString(36).slice(2)}.txt`);
+  fs.writeFileSync(promptFile, prompt, 'utf8');
+
+  const cmd = [
+    JSON.stringify(PI_BIN),
+    '-p',
+    '--no-tools',
+    '--no-skills',
+    '--no-context-files',
+    '--no-mcp',
+    '--no-extensions',
+    '--no-session',
+    '--thinking', 'off',
+    '--provider', 'anthropic',
+    '--model', JSON.stringify(PI_MODEL),
+    `@${JSON.stringify(promptFile)}`,
+    '< /dev/null'
+  ].join(' ');
+
+  try {
+    const { stdout, stderr } = await execAsync(cmd, {
+      timeout: 45000,
+      maxBuffer: 200000,
+      cwd: __dirname
+    });
+
+    if (stderr && /error|fehler/i.test(stderr)) {
+      throw new Error(String(stderr).trim().slice(0, 300));
+    }
+
+    return parseKiJson(stdout);
+  } finally {
+    try { fs.unlinkSync(promptFile); } catch (e) { /* ignore */ }
+  }
 }
 
 function round2(n) {
@@ -624,52 +677,107 @@ const server = http.createServer(async (req, res) => {
     }
   }
 
-  // Aufgabe zu einem selbst gewaehlten Thema erstellen (lokal, ohne API-Schluessel)
+  // Aufgabe zu einem selbst gewaehlten Thema erstellen – Pi zuerst, lokaler Fallback danach
   if (req.method === 'POST' && req.url === '/api/aufgabe/erstellen') {
     try {
       const daten = JSON.parse(await readBody(req));
       const thema = String(daten.thema || '').trim().slice(0, 120);
       if (!thema) return json(res, 400, { fehler: 'Bitte gib ein Thema ein.' });
 
-      if (!erkenneThema(thema)) {
-        return json(res, 400, {
-          fehler: 'Für dieses Thema kann der lokale Generator noch keine Aufgabe erstellen. Versuche z. B. Addition, Prozent, Brüche, lineare Gleichungen, Pythagoras – oder Physik: Kraft, Dichte, Druck, Arbeit, Leistung, Ohm, Energie, Hebel, Einheiten, Geschwindigkeit.'
+      const prompt = `Du bist ein Lern-Tutor fuer Schueler (Klasse 9-12).
+Erstelle genau EINE Uebungsaufgabe zum Thema: "${thema}".
+Schwierigkeit: mittel. Die Aufgabe muss fachlich richtig, eindeutig und verstaendlich sein.
+Gib NUR ein JSON-Objekt zurueck (ohne Markdown) mit genau diesen Feldern:
+{"frage":"...","musterAntwort":"...","hinweis":"...","erklaerung":"..."}
+- musterAntwort: kurze richtige Antwort, bei Zahlen nach Moeglichkeit mit Einheit.
+- hinweis: hilft weiter, ohne die Loesung zu verraten.
+- erklaerung: kurzer Loesungsweg in 1-2 Saetzen.
+Keine weiteren Felder.`;
+
+      try {
+        const ki = await piJson(prompt);
+        const aufgabe = {
+          frage: String(ki.frage || '').trim(),
+          musterAntwort: String(ki.musterAntwort ?? '').trim(),
+          hinweis: String(ki.hinweis || '').trim(),
+          erklaerung: String(ki.erklaerung || '').trim(),
+          thema,
+          quelle: 'Pi'
+        };
+        if (!aufgabe.frage || !aufgabe.musterAntwort) {
+          throw new Error('Pi hat eine unvollstaendige Aufgabe geliefert.');
+        }
+        return json(res, 200, aufgabe);
+      } catch (piFehler) {
+        if (erkenneThema(thema)) {
+          const lokal = erstelleAufgabe(thema);
+          lokal.quelle = 'Lokal';
+          lokal.fallback = true;
+          lokal.piFehler = String(piFehler.message || 'Pi nicht erreichbar').slice(0, 160);
+          return json(res, 200, lokal);
+        }
+        return json(res, 502, {
+          fehler: `Pi konnte zu „${thema}“ keine Aufgabe erstellen: ${String(piFehler.message || 'unbekannter Fehler').slice(0, 200)}`
         });
       }
-
-      return json(res, 200, erstelleAufgabe(thema));
     } catch (e) {
       return json(res, 400, { fehler: 'Ungueltige Anfrage' });
     }
   }
 
-  // Antwort lokal pruefen (tolerant bei Komma, Leerzeichen, Einheiten und x = ...)
+  // Antwort pruefen – Pi zuerst, lokale Zahlenpruefung als Fallback
   if (req.method === 'POST' && req.url === '/api/antwort/pruefen') {
     try {
       const daten = JSON.parse(await readBody(req));
       const nutzerAntwort = String(daten.nutzerAntwort || '').trim();
       const muster = String(daten.musterAntwort || '').trim();
       const erklaerung = String(daten.erklaerung || '').trim();
+      const frage = String(daten.frage || '').trim();
+      const thema = String(daten.thema || '').trim();
 
       if (!nutzerAntwort) return json(res, 400, { fehler: 'Bitte gib eine Antwort ein.' });
       if (!muster) return json(res, 400, { fehler: 'Die Aufgabe hat keine Musterloesung.' });
 
-      const antwort = parseZahl(nutzerAntwort);
-      const erwartet = parseZahl(muster);
+      const prompt = `Du bist ein fairer Lern-Tutor fuer Schueler (Klasse 9-12).
+Pruefe die Antwort des Schuelers.
 
-      if (Number.isNaN(antwort) || Number.isNaN(erwartet)) {
+Thema: ${thema}
+Aufgabe: ${frage}
+Musterloesung: ${muster}
+Erwarteter Loesungsweg: ${erklaerung}
+Antwort des Schuelers: ${nutzerAntwort}
+
+Bewerte tolerant und fair:
+- Akzeptiere Komma statt Punkt, Leerzeichen, Einheiten, "x = 5", gleichwertige Formulierungen und sinnvolle Rundungen.
+- Eine inhaltlich falsche Antwort ist falsch.
+Gib NUR ein JSON-Objekt zurueck (ohne Markdown) mit genau diesen Feldern:
+{"richtig":true,"feedback":"..."}
+feedback: 1-3 Saetze. Bei falsch: kurz sagen, was statt dessen richtig ist und warum. Wiederhole die Aufgabe nicht mit abweichenden Zahlen oder Woertern.`;
+
+      try {
+        const ki = await piJson(prompt);
         return json(res, 200, {
-          richtig: false,
-          feedback: `Bitte gib eine Zahl ein. Die gesuchte Antwort ist ${muster}.`
+          richtig: ki.richtig === true || ki.richtig === 'true',
+          feedback: String(ki.feedback || '').trim() || (ki.richtig === true ? 'Richtig!' : 'Leider nicht richtig.'),
+          quelle: 'Pi'
         });
+      } catch (piFehler) {
+        const antwort = parseZahl(nutzerAntwort);
+        const erwartet = parseZahl(muster);
+        if (Number.isNaN(antwort) || Number.isNaN(erwartet)) {
+          return json(res, 200, {
+            richtig: false,
+            feedback: `Pi ist gerade nicht erreichbar. Bitte gib eine Zahl ein. Die gesuchte Antwort ist ${muster}.`,
+            quelle: 'Lokal',
+            fallback: true
+          });
+        }
+        const richtig = Math.abs(antwort - erwartet) < 0.011;
+        const feedback = richtig
+          ? `Richtig! ${wahl(['Stark!', 'Gut gemacht!', 'Das sitzt!', 'Weiter so!'])} (Pi war nicht erreichbar, lokale Pruefung.)`
+          : `Leider falsch. Richtig ist ${muster}. ${erklaerung} (Pi war nicht erreichbar, lokale Pruefung.)`;
+        return json(res, 200, { richtig, feedback, quelle: 'Lokal', fallback: true });
       }
-
-      const richtig = Math.abs(antwort - erwartet) < 0.011;
-      const feedback = richtig
-        ? `Richtig! ${wahl(['Stark!', 'Gut gemacht!', 'Das sitzt!', 'Weiter so!'])}`
-        : `Leider falsch. Richtig ist ${muster}. ${erklaerung}`;
-
-      return json(res, 200, { richtig, feedback });
     } catch (e) {
       return json(res, 400, { fehler: 'Ungueltige Anfrage' });
     }
