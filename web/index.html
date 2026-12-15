@@ -233,6 +233,155 @@ button {
   text-underline-offset: 3px;
 }
 
+.start-title {
+  margin: 0 0 8px;
+  font-size: clamp(1.35rem, 4vw, 1.8rem);
+  line-height: 1.25;
+}
+
+.start-text {
+  margin: 0 0 20px;
+  color: var(--muted);
+  line-height: 1.5;
+}
+
+.topic-list {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-bottom: 20px;
+}
+
+.topic-btn {
+  min-height: 56px;
+  padding: 12px 14px;
+  border: 2px solid var(--line);
+  border-radius: 14px;
+  background: #f8fafc;
+  color: var(--ink);
+  font-size: 0.98rem;
+  font-weight: 600;
+  text-align: left;
+}
+
+.topic-btn:hover {
+  border-color: #c7d2fe;
+  background: #eef2ff;
+}
+
+.topic-btn.selected {
+  border-color: var(--accent);
+  background: #eef2ff;
+  color: var(--accent-dark);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+.topic-count {
+  display: block;
+  margin-top: 4px;
+  font-size: 0.82rem;
+  font-weight: 500;
+  color: var(--muted);
+}
+
+.start-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.primary-btn {
+  width: 100%;
+  height: 54px;
+  background: var(--accent);
+  color: #fff;
+  font-size: 1rem;
+  font-weight: 700;
+  box-shadow: 0 8px 18px rgba(79, 70, 229, 0.22);
+}
+
+.primary-btn:hover {
+  background: var(--accent-dark);
+}
+
+.start-error {
+  margin: 0;
+  color: var(--error-ink);
+  font-size: 0.95rem;
+}
+
+.quiz-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.back-btn {
+  padding: 0;
+  font-size: 0.95rem;
+  text-decoration: none;
+}
+
+.back-btn:hover {
+  text-decoration: underline;
+}
+
+.topic-badge {
+  margin: 0;
+  padding: 6px 10px;
+  border-radius: 999px;
+  background: #eef2ff;
+  color: var(--accent-dark);
+  font-size: 0.82rem;
+  font-weight: 700;
+  text-align: right;
+}
+
+.divider {
+  border: 0;
+  border-top: 1px solid var(--line);
+  margin: 24px 0;
+}
+
+.ki-row {
+  display: flex;
+  gap: 10px;
+  align-items: stretch;
+}
+
+.ki-row input {
+  flex: 1;
+}
+
+.ki-start-btn {
+  width: auto;
+  padding: 0 20px;
+  white-space: nowrap;
+}
+
+.ki-note {
+  margin: 12px 0 0;
+  color: var(--muted);
+  font-size: 0.85rem;
+  line-height: 1.5;
+}
+
+.ki-note code {
+  font-size: 0.82rem;
+}
+
+.status-line {
+  margin-top: 12px;
+  color: var(--muted);
+  font-size: 0.95rem;
+}
+
+.loading {
+  opacity: 0.75;
+}
+
 .solution {
   margin-top: 10px;
   padding: 14px 16px;
@@ -259,6 +408,12 @@ button {
   background: var(--error-bg);
   border-color: #fecdca;
   color: var(--error-ink);
+}
+
+.feedback.neutral {
+  background: #f8fafc;
+  border-color: #e4e7ec;
+  color: #344054;
 }
 
 .feedback p {
@@ -331,6 +486,14 @@ button {
     width: 100%;
   }
 
+  .ki-row {
+    flex-direction: column;
+  }
+
+  .ki-start-btn {
+    width: 100%;
+  }
+
   .card {
     border-radius: 20px;
   }
@@ -338,6 +501,10 @@ button {
 
 @media (max-width: 420px) {
   .choices {
+    grid-template-columns: 1fr;
+  }
+
+  .topic-list {
     grid-template-columns: 1fr;
   }
 }
@@ -351,8 +518,37 @@ button {
     <p class="subtitle">Eine Aufgabe, eine Antwort, direktes Feedback.</p>
   </header>
 
-  <section class="card">
-    <div class="mode-switch" role="group" aria-label="Antwortart">
+  <section id="start-screen" class="card">
+    <p class="task-label">Thema wählen</p>
+    <h2 class="start-title">Was willst du üben?</h2>
+    <p class="start-text">Wähle ein oder mehrere Themen. Dann bekommst du dazu Aufgaben.</p>
+    <div id="topic-list" class="topic-list" aria-label="Themen"></div>
+    <div class="start-actions">
+      <button id="start-btn" type="button" class="primary-btn">Übung starten</button>
+      <p id="start-error" class="start-error" role="status" aria-live="polite" hidden>Bitte wähle mindestens ein Thema aus.</p>
+    </div>
+
+    <hr class="divider">
+
+    <p class="task-label">Eigenes Thema (ohne API-Schlüssel)</p>
+    <h2 class="start-title">Aufgaben selbst zusammenstellen</h2>
+    <p class="start-text">Gib ein Mathe-Thema ein (z. B. „lineare Gleichungen“, „Bruchrechnung“, „Pythagoras“). Der lokale Generator erstellt eine Aufgabe und prüft deine Antwort.</p>
+    <div class="ki-row">
+      <label class="sr-only" for="ki-topic">Dein Thema</label>
+      <input id="ki-topic" type="text" maxlength="120" placeholder="z. B. lineare Gleichungen">
+      <button id="ki-start-btn" type="button" class="primary-btn ki-start-btn">Aufgabe erstellen</button>
+    </div>
+    <p class="ki-note">Das ist keine echte KI, sondern ein Generator mit festen Regeln. Erkennte Themen: Addition, Subtraktion, Multiplikation, Division, Prozent, Rabatt, Brüche, lineare Gleichungen, Pythagoras, Fläche, Umfang, Volumen, Durchschnitt, Geschwindigkeit.</p>
+    <p id="ki-start-error" class="start-error" role="status" aria-live="polite" hidden></p>
+  </section>
+
+  <section id="quiz-screen" class="card" hidden>
+    <div class="quiz-top">
+      <button id="back-btn" type="button" class="text-btn back-btn">← Zur Startseite</button>
+      <p id="topic-badge" class="topic-badge"></p>
+    </div>
+
+    <div id="mode-switch" class="mode-switch" role="group" aria-label="Antwortart">
       <button type="button" class="mode-btn active" data-mode="input" aria-pressed="true">Eintippen</button>
       <button type="button" class="mode-btn" data-mode="choices" aria-pressed="false">Vier Antworten</button>
     </div>
@@ -369,7 +565,7 @@ button {
     <div id="choices" class="choices" role="group" aria-label="Antwortmöglichkeiten" hidden></div>
 
     <div class="solution-area">
-      <button id="solution-btn" type="button" class="text-btn">Rechenweg anzeigen</button>
+      <button id="solution-btn" type="button" class="text-btn">Formel anzeigen</button>
       <div id="solution" class="solution" hidden>
         <p id="solution-text"></p>
       </div>
@@ -431,12 +627,15 @@ function makeExplanation(frage, tip, rechenweg) {
   return "Prüfe den Rechenschritt noch einmal: Rechne in kleinen Schritten und achte besonders auf Vorzeichen, Komma und die Reihenfolge der Rechnung.";
 }
 
+let currentTopic = "Sonstiges";
+
 function addTask(frage, antwort, tip, rechenweg, erklaerung) {
   if (seenQuestions.has(frage)) return;
   seenQuestions.add(frage);
-  tasks.push({ frage, antwort: round2(antwort), tip, rechenweg, erklaerung: erklaerung || makeExplanation(frage, tip, rechenweg) });
+  tasks.push({ topic: currentTopic, frage, antwort: round2(antwort), tip, rechenweg, erklaerung: erklaerung || makeExplanation(frage, tip, rechenweg) });
 }
 
+currentTopic = "Grundrechenarten";
 // Addition: 10 ganze Zahlen + 10 Dezimalzahlen
 for (let i = 0; i < 10; i++) {
   const a = 120 + i * 37;
@@ -465,6 +664,7 @@ for (let i = 0; i < 10; i++) {
   );
 }
 
+currentTopic = "Grundrechenarten";
 // Subtraktion: 10 ganze Zahlen + 10 Dezimalzahlen
 for (let i = 0; i < 10; i++) {
   const a = 640 - i * 37;
@@ -492,6 +692,7 @@ for (let i = 0; i < 10; i++) {
   );
 }
 
+currentTopic = "Grundrechenarten";
 // Multiplikation: 10 ganze Zahlen + 10 Dezimalzahlen
 for (let i = 0; i < 10; i++) {
   const a = 12 + i * 3;
@@ -520,6 +721,7 @@ for (let i = 0; i < 10; i++) {
   );
 }
 
+currentTopic = "Grundrechenarten";
 // Division: 10 ganze Zahlen + 10 Dezimalzahlen
 for (let i = 0; i < 10; i++) {
   const divisor = 3 + i;
@@ -545,6 +747,7 @@ for (let i = 0; i < 10; i++) {
   );
 }
 
+currentTopic = "Prozentrechnung";
 // Prozentrechnung: 7 Grundaufgaben, 7 Rabatte, 6 Erhöhungen
 const percentValues = [5, 10, 15, 20, 25, 30, 40];
 const percentAmounts = [80, 120, 240, 480, 600, 750, 900];
@@ -597,6 +800,7 @@ for (let i = 0; i < 6; i++) {
   );
 }
 
+currentTopic = "Textaufgaben";
 // Textaufgaben: 20 Aufgaben mit Alltagsbezug
 addTask(
   "Ein Bass kostet 520 €. Du bekommst 12 % Rabatt. Wie hoch ist der neue Preis?",
@@ -755,6 +959,17 @@ const explainBox = document.getElementById("explain-box");
 const explainTextEl = document.getElementById("explain-text");
 const nextBtn = document.getElementById("next");
 const modeButtons = Array.from(document.querySelectorAll(".mode-btn"));
+const startScreen = document.getElementById("start-screen");
+const quizScreen = document.getElementById("quiz-screen");
+const topicListEl = document.getElementById("topic-list");
+const startBtn = document.getElementById("start-btn");
+const startErrorEl = document.getElementById("start-error");
+const backBtn = document.getElementById("back-btn");
+const topicBadgeEl = document.getElementById("topic-badge");
+const modeSwitchEl = document.getElementById("mode-switch");
+const kiTopicEl = document.getElementById("ki-topic");
+const kiStartBtn = document.getElementById("ki-start-btn");
+const kiStartErrorEl = document.getElementById("ki-start-error");
 
 function shuffle(array) {
   for (let i = array.length - 1; i > 0; i--) {
@@ -762,6 +977,11 @@ function shuffle(array) {
     [array[i], array[j]] = [array[j], array[i]];
   }
   return array;
+}
+
+function formulaOnly(rechenweg) {
+  const idx = rechenweg.lastIndexOf(" = ");
+  return idx === -1 ? rechenweg : rechenweg.slice(0, idx);
 }
 
 function makeChoices(task) {
@@ -813,13 +1033,19 @@ function randomPraise() {
   return praise[Math.floor(Math.random() * praise.length)];
 }
 
-const shuffledTasks = shuffle(tasks.slice());
+const topicOrder = ["Grundrechenarten", "Prozentrechnung", "Textaufgaben"];
+const selectedTopics = new Set(topicOrder);
+
+let shuffledTasks = [];
 let taskIndex = 0;
 let currentTask = null;
 let answerMode = "input";
 let answeredCorrectly = false;
-
 let currentChoices = [];
+
+let quizMode = "builtin"; // "builtin" | "ki"
+let kiTopic = "";
+let currentKiTask = null;
 
 function nextTaskData() {
   if (taskIndex >= shuffledTasks.length) {
@@ -827,6 +1053,25 @@ function nextTaskData() {
     taskIndex = 0;
   }
   return shuffledTasks[taskIndex++];
+}
+
+async function apiPost(path, payload) {
+  const res = await fetch(location.origin + path, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload)
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(data.fehler || "Es gab ein Problem beim Server.");
+  }
+  return data;
+}
+
+function showNeutral(text) {
+  feedbackEl.hidden = false;
+  feedbackEl.className = "feedback neutral";
+  feedbackTextEl.textContent = text;
 }
 
 function renderChoices() {
@@ -866,14 +1111,12 @@ function disableAnswers() {
   });
 }
 
-function startTask() {
+function resetTaskView() {
   answeredCorrectly = false;
-  currentTask = nextTaskData();
-  currentChoices = makeChoices(currentTask);
-  questionEl.textContent = currentTask.frage;
   answerEl.value = "";
   answerEl.disabled = false;
   checkBtn.disabled = false;
+  checkBtn.textContent = "Prüfen";
   feedbackEl.hidden = true;
   feedbackEl.className = "feedback";
   feedbackTextEl.textContent = "";
@@ -885,18 +1128,155 @@ function startTask() {
   explainTextEl.textContent = "";
   solutionEl.hidden = true;
   solutionTextEl.textContent = "";
-  solutionBtn.textContent = "Rechenweg anzeigen";
+  solutionBtn.textContent = "Formel anzeigen";
   nextBtn.hidden = true;
+  nextBtn.disabled = false;
+  nextBtn.textContent = "Nächste Aufgabe";
   modeButtons.forEach((button) => {
     button.disabled = false;
   });
+}
+
+function startTask() {
+  quizMode = "builtin";
+  resetTaskView();
+  modeSwitchEl.hidden = false;
+  solutionBtn.hidden = false;
+  currentTask = nextTaskData();
+  currentChoices = makeChoices(currentTask);
+  questionEl.textContent = currentTask.frage;
+  topicBadgeEl.textContent = currentTask.topic;
   renderChoices();
   setMode(answerMode);
   if (answerMode === "input") answerEl.focus();
 }
 
+async function startKiTask() {
+  quizMode = "ki";
+  resetTaskView();
+  modeSwitchEl.hidden = true;
+  setMode("input");
+  solutionBtn.hidden = true;
+  topicBadgeEl.textContent = `Generator · ${kiTopic}`;
+  questionEl.textContent = "Aufgabe wird erstellt …";
+  answerEl.disabled = true;
+  checkBtn.disabled = true;
+  showNeutral("Die Aufgabe wird erstellt. Bitte kurz warten …");
+
+  try {
+    const data = await apiPost("/api/aufgabe/erstellen", { thema: kiTopic });
+    currentKiTask = data;
+    questionEl.textContent = data.frage;
+    answerEl.disabled = false;
+    checkBtn.disabled = false;
+    answerEl.focus();
+    feedbackEl.hidden = true;
+  } catch (e) {
+    questionEl.textContent = "Aufgabe konnte nicht erstellt werden.";
+    showNeutral(e.message);
+    nextBtn.hidden = false;
+    nextBtn.textContent = "Erneut versuchen";
+  }
+}
+
+async function checkKiAnswer(raw) {
+  if (answeredCorrectly) return;
+  const text = String(raw || "").trim();
+  if (!text) {
+    showNeutral("Bitte gib eine Antwort ein.");
+    return;
+  }
+
+  checkBtn.disabled = true;
+  answerEl.disabled = true;
+  showNeutral("Deine Antwort wird geprüft …");
+
+  try {
+    const data = await apiPost("/api/antwort/pruefen", {
+      frage: currentKiTask.frage,
+      musterAntwort: currentKiTask.musterAntwort,
+      nutzerAntwort: text,
+      thema: currentKiTask.thema || kiTopic,
+      erklaerung: currentKiTask.erklaerung || ""
+    });
+
+    answeredCorrectly = data.richtig === true;
+    showFeedback(answeredCorrectly ? "success" : "error", data.feedback);
+    explainBox.hidden = false;
+    explainTextEl.textContent = currentKiTask.erklaerung || "";
+    tipBox.hidden = true;
+    tipBtn.hidden = true;
+    nextBtn.hidden = false;
+    nextBtn.textContent = "Weitere Aufgabe";
+    nextBtn.focus();
+  } catch (e) {
+    showNeutral(e.message);
+    checkBtn.disabled = false;
+    answerEl.disabled = false;
+    answerEl.focus();
+  }
+}
+
+function showStart() {
+  quizScreen.hidden = true;
+  startScreen.hidden = false;
+}
+
+function startTraining() {
+  if (selectedTopics.size === 0) {
+    startErrorEl.hidden = false;
+    return;
+  }
+  startErrorEl.hidden = true;
+  shuffledTasks = shuffle(tasks.filter((t) => selectedTopics.has(t.topic)));
+  taskIndex = 0;
+  startScreen.hidden = true;
+  quizScreen.hidden = false;
+  startTask();
+}
+
+async function startKiTraining() {
+  const thema = kiTopicEl.value.trim();
+  if (!thema) {
+    kiStartErrorEl.hidden = false;
+    kiStartErrorEl.textContent = "Bitte gib ein Thema ein.";
+    return;
+  }
+  kiStartErrorEl.hidden = true;
+  kiTopic = thema;
+  startScreen.hidden = true;
+  quizScreen.hidden = false;
+  await startKiTask();
+}
+
+function renderTopicList() {
+  topicListEl.replaceChildren();
+  topicOrder.forEach((topic) => {
+    const count = tasks.filter((t) => t.topic === topic).length;
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "topic-btn" + (selectedTopics.has(topic) ? " selected" : "");
+    btn.setAttribute("aria-pressed", selectedTopics.has(topic) ? "true" : "false");
+    btn.innerHTML = `${topic}<span class="topic-count">${count} Aufgaben</span>`;
+    btn.addEventListener("click", () => {
+      if (selectedTopics.has(topic)) {
+        selectedTopics.delete(topic);
+      } else {
+        selectedTopics.add(topic);
+      }
+      startErrorEl.hidden = selectedTopics.size !== 0 ? true : startErrorEl.hidden;
+      renderTopicList();
+    });
+    topicListEl.appendChild(btn);
+  });
+}
+
 function checkAnswer(rawValue) {
   if (answeredCorrectly) return;
+
+  if (quizMode === "ki") {
+    return checkKiAnswer(rawValue);
+  }
 
   const value = typeof rawValue === "number" ? rawValue : parseAnswer(rawValue);
 
@@ -945,9 +1325,9 @@ answerForm.addEventListener("submit", (event) => {
 solutionBtn.addEventListener("click", () => {
   const willShow = solutionEl.hidden;
   solutionEl.hidden = !willShow;
-  solutionBtn.textContent = willShow ? "Rechenweg verbergen" : "Rechenweg anzeigen";
+  solutionBtn.textContent = willShow ? "Formel verbergen" : "Formel anzeigen";
   if (willShow) {
-    solutionTextEl.textContent = currentTask.rechenweg;
+    solutionTextEl.textContent = formulaOnly(currentTask.rechenweg);
   }
 });
 
@@ -957,7 +1337,13 @@ tipBtn.addEventListener("click", () => {
   tipBtn.textContent = willShow ? "Tipp verbergen" : "Tipp anzeigen";
 });
 
-nextBtn.addEventListener("click", startTask);
+nextBtn.addEventListener("click", () => {
+  if (quizMode === "ki") {
+    startKiTask();
+  } else {
+    startTask();
+  }
+});
 
 modeButtons.forEach((button) => {
   button.addEventListener("click", () => {
@@ -967,7 +1353,18 @@ modeButtons.forEach((button) => {
   });
 });
 
-startTask();
+startBtn.addEventListener("click", startTraining);
+kiStartBtn.addEventListener("click", startKiTraining);
+kiTopicEl.addEventListener("keydown", (event) => {
+  if (event.key === "Enter") {
+    event.preventDefault();
+    startKiTraining();
+  }
+});
+backBtn.addEventListener("click", showStart);
+
+renderTopicList();
+showStart();
 </script>
 </body>
 </html>

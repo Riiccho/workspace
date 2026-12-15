@@ -1,10 +1,13 @@
-// Starter-Backend fuer deine Lern-App.
+// Backend fuer deine Lern-App.
 //
 // Starten:   cd ~/workspace && node server.js
 // Im Hintergrund:  nohup node server.js > backend.log 2>&1 &
 //
 // WICHTIG: Port 8000 und Host 0.0.0.0 — sonst ist /api/ von aussen nicht erreichbar.
 // Alle Routen behalten das Praefix /api/...
+//
+// Der Aufgaben-Generator arbeitet lokal mit festen Regeln.
+// Er ist keine echte KI und braucht keinen API-Schluessel.
 
 const http = require('http');
 const fs = require('fs');
@@ -34,7 +37,385 @@ function json(res, status, daten) {
   res.end(body);
 }
 
-const server = http.createServer((req, res) => {
+function readBody(req, limit = 20000) {
+  return new Promise((resolve, reject) => {
+    let body = '';
+    req.on('data', (c) => {
+      body += c;
+      if (body.length > limit) {
+        req.destroy();
+        reject(new Error('Zu gross'));
+      }
+    });
+    req.on('end', () => resolve(body));
+    req.on('error', reject);
+  });
+}
+
+function round2(n) {
+  return Math.round((n + Number.EPSILON) * 100) / 100;
+}
+
+function fmt(n) {
+  const value = round2(n);
+  const text = Number.isInteger(value)
+    ? String(value)
+    : value.toFixed(2).replace(/0+$/, '').replace(/\.$/, '');
+  return text.replace('.', ',');
+}
+
+function zufall(min, max) {
+  return Math.floor(Math.random() * (max - min + 1)) + min;
+}
+
+function wahl(liste) {
+  return liste[Math.floor(Math.random() * liste.length)];
+}
+
+function ggT(a, b) {
+  a = Math.abs(Math.round(a));
+  b = Math.abs(Math.round(b));
+  while (b) {
+    const r = a % b;
+    a = b;
+    b = r;
+  }
+  return a || 1;
+}
+
+function bruchText(zaehler, nenner) {
+  const g = ggT(zaehler, nenner);
+  const z = zaehler / g;
+  const n = nenner / g;
+  return n === 1 ? String(z) : `${z}/${n}`;
+}
+
+function parseZahl(raw) {
+  let s = String(raw ?? '').toLowerCase().trim();
+  s = s.replace(/^x\s*=\s*/, '');
+
+  const gemischt = s.match(/^(\d+)\s+(\d+)\s*\/\s*(\d+)$/);
+  if (gemischt) {
+    return Number(gemischt[1]) + Number(gemischt[2]) / Number(gemischt[3]);
+  }
+
+  s = s.replace(/\s*(km\/h|minuten?|stunden?|sekunden?|personen|punkte|songs|tänzer|euro|cm²|cm2|cm³|cm3|cm|km|kg|m|g|s|%|€)\s*/g, '');
+  s = s.replace(/\s+/g, '').replace(',', '.').replace(/^\+/, '');
+
+  const bruch = s.match(/^(-?\d+(?:\.\d+)?)\/(-?\d+(?:\.\d+)?)$/);
+  if (bruch) {
+    const nenner = Number(bruch[2]);
+    if (nenner === 0) return NaN;
+    return Number(bruch[1]) / nenner;
+  }
+
+  if (!/^-?\d+(?:\.\d+)?$/.test(s)) return NaN;
+  return Number(s);
+}
+
+function aufgabe(frage, wert, muster, hinweis, erklaerung, thema) {
+  return {
+    frage,
+    musterAntwort: muster || fmt(wert),
+    hinweis,
+    erklaerung,
+    thema
+  };
+}
+
+function erkenneThema(thema) {
+  const t = String(thema || '').toLowerCase();
+
+  if (/rabatt|nachlass|senk|sale/.test(t)) return 'rabatt';
+  if (/steig|erhöh|erhoeh|teurer|zins/.test(t)) return 'steigerung';
+  if (/prozent/.test(t)) return 'prozent';
+  if (/addition|addieren|plus|summe/.test(t)) return 'addition';
+  if (/subtraktion|subtration|subtrahieren|minus|abziehen|differenz/.test(t)) return 'subtraktion';
+  if (/multiplikation|mulitplikation|multiplizieren|mal|produkt/.test(t)) return 'multiplikation';
+  if (/division|dividieren|geteilt|quotient/.test(t)) return 'division';
+  if (/bruch|brüche|brueche/.test(t)) return 'bruch';
+  if (/gleichung|lineare|x/.test(t)) return 'gleichung';
+  if (/pythagoras|rechtwinklig|dreieck|hypotenuse|kathete/.test(t)) return 'pythagoras';
+  if (/fläche|flaeche|flächeninhalt|flaecheninhalt|rechteck|quadrat|inhalt/.test(t)) return 'flaeche';
+  if (/umfang/.test(t)) return 'umfang';
+  if (/volumen|quader|körper|koerper/.test(t)) return 'volumen';
+  if (/durchschnitt|mittelwert|statistik/.test(t)) return 'durchschnitt';
+  if (/geschwindigkeit|tempo|weg|zeit/.test(t)) return 'geschwindigkeit';
+  if (/rechnen|arithmetik|grundrechen|mathe|mathematik/.test(t)) return 'gemischt';
+  return null;
+}
+
+function erstelleAufgabe(thema) {
+  const art = erkenneThema(thema);
+
+  if (art === 'addition') {
+    const a = zufall(110, 890);
+    const b = zufall(45, 760);
+    return aufgabe(
+      `${a} + ${b}`,
+      a + b,
+      fmt(a + b),
+      'Addiere zuerst die Zehner und danach die Einer.',
+      `Addiere ${a} und ${b} Stelle für Stelle. Das Ergebnis ist ${fmt(a + b)}.`,
+      thema
+    );
+  }
+
+  if (art === 'subtraktion') {
+    const a = zufall(400, 950);
+    const b = zufall(80, 380);
+    return aufgabe(
+      `${a} - ${b}`,
+      a - b,
+      fmt(a - b),
+      'Ziehe zuerst die Zehner und dann die Einer ab.',
+      `Bei ${a} - ${b} musst du Stelle für Stelle subtrahieren. Das Ergebnis ist ${fmt(a - b)}.`,
+      thema
+    );
+  }
+
+  if (art === 'multiplikation') {
+    const a = zufall(12, 29);
+    const b = zufall(11, 19);
+    const zehner = Math.floor(b / 10) * 10;
+    const einer = b % 10;
+    return aufgabe(
+      `${a} × ${b}`,
+      a * b,
+      fmt(a * b),
+      `Zerlege ${b} in ${zehner} + ${einer} und rechne zweimal kurz aus.`,
+      `${a} × ${zehner} = ${a * zehner} und ${a} × ${einer} = ${a * einer}. Zusammen ergibt das ${fmt(a * b)}.`,
+      thema
+    );
+  }
+
+  if (art === 'division') {
+    const divisor = zufall(3, 12);
+    const quotient = zufall(8, 25);
+    const dividend = divisor * quotient;
+    return aufgabe(
+      `${dividend} ÷ ${divisor}`,
+      quotient,
+      fmt(quotient),
+      `Frage dich: ${divisor} × wie viel ergibt ${dividend}?`,
+      `Die Umkehraufgabe lautet ${divisor} × ${quotient} = ${dividend}. Also ist das Ergebnis ${fmt(quotient)}.`,
+      thema
+    );
+  }
+
+  if (art === 'rabatt' || art === 'steigerung' || art === 'prozent') {
+    const g = wahl([80, 120, 150, 200, 240, 300, 360, 400, 480, 500, 600, 750]);
+    const p = wahl([5, 10, 15, 20, 25, 30, 40]);
+    const prozentwert = round2((g * p) / 100);
+
+    if (art === 'rabatt') {
+      const neu = round2(g - prozentwert);
+      return aufgabe(
+        `Ein Artikel kostet ${g} €. Es gibt ${p} % Rabatt. Wie hoch ist der neue Preis?`,
+        neu,
+        `${fmt(neu)} €`,
+        'Berechne zuerst den Rabatt und ziehe ihn dann vom alten Preis ab.',
+        `Rabatt = ${g} × ${p} ÷ 100 = ${fmt(prozentwert)} €. Neuer Preis = ${g} - ${fmt(prozentwert)} = ${fmt(neu)} €.`,
+        thema
+      );
+    }
+
+    if (art === 'steigerung') {
+      const neu = round2(g + prozentwert);
+      return aufgabe(
+        `Ein Artikel kostet ${g} €. Der Preis steigt um ${p} %. Wie hoch ist der neue Preis?`,
+        neu,
+        `${fmt(neu)} €`,
+        'Berechne zuerst die Erhöhung und addiere sie danach zum alten Preis.',
+        `Erhöhung = ${g} × ${p} ÷ 100 = ${fmt(prozentwert)} €. Neuer Preis = ${g} + ${fmt(prozentwert)} = ${fmt(neu)} €.`,
+        thema
+      );
+    }
+
+    return aufgabe(
+      `${p} % von ${g} € sind wie viel?`,
+      prozentwert,
+      `${fmt(prozentwert)} €`,
+      'Prozentwert = Grundwert × Prozentsatz ÷ 100.',
+      `${g} × ${p} ÷ 100 = ${fmt(prozentwert)} €.`,
+      thema
+    );
+  }
+
+  if (art === 'bruch') {
+    const variante = wahl(['von', 'plus', 'minus']);
+
+    if (variante === 'von') {
+      const n = zufall(1, 5);
+      const d = wahl([2, 3, 4, 5, 6, 8]);
+      const g = d * zufall(2, 12);
+      const wert = (g / d) * n;
+      return aufgabe(
+        `Wie viel ist ${n}/${d} von ${g}?`,
+        wert,
+        fmt(wert),
+        'Teile zuerst durch den Nenner und multipliziere dann mit dem Zähler.',
+        `${g} ÷ ${d} = ${g / d}. Davon ${n} Teile: ${g / d} × ${n} = ${fmt(wert)}.`,
+        thema
+      );
+    }
+
+    const d = wahl([2, 3, 4, 5, 6, 8, 10]);
+    let z1 = zufall(1, d - 1);
+    let z2 = zufall(1, d - 1);
+    if (variante === 'minus' && z2 > z1) [z1, z2] = [z2, z1];
+
+    const wert = variante === 'plus' ? (z1 + z2) / d : (z1 - z2) / d;
+    const zeichen = variante === 'plus' ? '+' : '-';
+    return aufgabe(
+      `Berechne ${z1}/${d} ${zeichen} ${z2}/${d}.`,
+      wert,
+      bruchText(Math.round(wert * d), d),
+      'Die Nenner sind schon gleich. Addiere oder subtrahiere nur die Zähler.',
+      `${z1}/${d} ${zeichen} ${z2}/${d} = ${bruchText(Math.round(wert * d), d)}.`,
+      thema
+    );
+  }
+
+  if (art === 'gleichung') {
+    const x = zufall(2, 12);
+    const a = zufall(2, 9);
+    const b = zufall(1, 20);
+    const minus = Math.random() < 0.5;
+    const rechts = minus ? a * x - b : a * x + b;
+    const zeichen = minus ? '-' : '+';
+    return aufgabe(
+      `Löse nach x auf: ${a}x ${zeichen} ${b} = ${rechts}`,
+      x,
+      `x = ${x}`,
+      `Bringe ${b} auf die andere Seite und teile danach durch ${a}.`,
+      `${a}x = ${rechts} ${minus ? '+' : '-'} ${b} = ${a * x}, also x = ${x}.`,
+      thema
+    );
+  }
+
+  if (art === 'pythagoras') {
+    const triple = wahl([[3, 4, 5], [6, 8, 10], [5, 12, 13], [8, 15, 17], [9, 12, 15], [7, 24, 25]]);
+    const [a, b, c] = triple;
+    if (Math.random() < 0.5) {
+      return aufgabe(
+        `Ein rechtwinkliges Dreieck hat die Katheten ${a} cm und ${b} cm. Wie lang ist die Hypotenuse?`,
+        c,
+        `${c} cm`,
+        'Nutze a² + b² = c².',
+        `${a}² + ${b}² = ${a * a} + ${b * b} = ${c * c}, also c = ${c} cm.`,
+        thema
+      );
+    }
+    const gegeben = Math.random() < 0.5 ? a : b;
+    const gesucht = gegeben === a ? b : a;
+    return aufgabe(
+      `Ein rechtwinkliges Dreieck hat die Hypotenuse ${c} cm und eine Kathete ${gegeben} cm. Wie lang ist die andere Kathete?`,
+      gesucht,
+      `${gesucht} cm`,
+      'Nutze a² + b² = c² und ziehe dann die Wurzel.',
+      `Die andere Kathete ist ${gesucht} cm, denn ${gegeben}² + ${gesucht}² = ${gegeben * gegeben} + ${gesucht * gesucht} = ${c * c}.`,
+      thema
+    );
+  }
+
+  if (art === 'flaeche') {
+    if (/quadrat/.test(String(thema).toLowerCase())) {
+      const a = zufall(4, 25);
+      return aufgabe(
+        `Ein Quadrat hat die Seitenlänge ${a} cm. Wie groß ist der Flächeninhalt?`,
+        a * a,
+        `${a * a} cm²`,
+        'Flächeninhalt eines Quadrats = Seite × Seite.',
+        `${a} cm × ${a} cm = ${a * a} cm².`,
+        thema
+      );
+    }
+    const a = zufall(4, 25);
+    const b = zufall(3, 18);
+    return aufgabe(
+      `Ein Rechteck ist ${a} cm lang und ${b} cm breit. Wie groß ist der Flächeninhalt?`,
+      a * b,
+      `${a * b} cm²`,
+      'Flächeninhalt eines Rechtecks = Länge × Breite.',
+      `${a} cm × ${b} cm = ${a * b} cm².`,
+      thema
+    );
+  }
+
+  if (art === 'umfang') {
+    const a = zufall(4, 25);
+    const b = zufall(3, 18);
+    return aufgabe(
+      `Ein Rechteck ist ${a} cm lang und ${b} cm breit. Wie groß ist der Umfang?`,
+      2 * (a + b),
+      `${2 * (a + b)} cm`,
+      'Umfang eines Rechtecks = 2 × (Länge + Breite).',
+      `2 × (${a} + ${b}) = 2 × ${a + b} = ${2 * (a + b)} cm.`,
+      thema
+    );
+  }
+
+  if (art === 'volumen') {
+    const a = zufall(3, 15);
+    const b = zufall(2, 12);
+    const c = zufall(2, 10);
+    return aufgabe(
+      `Ein Quader hat die Maße ${a} cm, ${b} cm und ${c} cm. Wie groß ist sein Volumen?`,
+      a * b * c,
+      `${a * b * c} cm³`,
+      'Volumen eines Quaders = Länge × Breite × Höhe.',
+      `${a} × ${b} × ${c} = ${a * b * c} cm³.`,
+      thema
+    );
+  }
+
+  if (art === 'durchschnitt') {
+    const werte = [zufall(4, 20), zufall(4, 20), zufall(4, 20), zufall(4, 20)];
+    const summe = werte.reduce((a, b) => a + b, 0);
+    return aufgabe(
+      `Berechne den Durchschnitt von ${werte.join(', ')}.`,
+      summe / 4,
+      fmt(summe / 4),
+      'Durchschnitt = Summe aller Werte ÷ Anzahl der Werte.',
+      `Die Summe ist ${summe}. ${summe} ÷ 4 = ${fmt(summe / 4)}.`,
+      thema
+    );
+  }
+
+  if (art === 'geschwindigkeit') {
+    const v = zufall(20, 90);
+    const t = zufall(2, 6);
+    const s = v * t;
+    return aufgabe(
+      `Ein Zug fährt ${s} km in ${t} Stunden. Wie hoch ist die Durchschnittsgeschwindigkeit?`,
+      v,
+      `${v} km/h`,
+      'Geschwindigkeit = Weg ÷ Zeit.',
+      `${s} km ÷ ${t} h = ${v} km/h.`,
+      thema
+    );
+  }
+
+  // Allgemeines Rechnen für Begriffe wie „Mathe“ oder „Rechnen“.
+  const a = zufall(20, 120);
+  const b = zufall(3, 19);
+  const operation = wahl(['+', '-', '×', '÷']);
+  if (operation === '+') {
+    return aufgabe(`${a} + ${b}`, a + b, fmt(a + b), 'Addiere Schritt für Schritt.', `${a} + ${b} = ${fmt(a + b)}.`, thema);
+  }
+  if (operation === '-') {
+    return aufgabe(`${a} - ${b}`, a - b, fmt(a - b), 'Subtrahiere Schritt für Schritt.', `${a} - ${b} = ${fmt(a - b)}.`, thema);
+  }
+  if (operation === '×') {
+    return aufgabe(`${a} × ${b}`, a * b, fmt(a * b), 'Zerlege eine Zahl in Zehner und Einer.', `${a} × ${b} = ${fmt(a * b)}.`, thema);
+  }
+  const quotient = zufall(4, 15);
+  const dividend = b * quotient;
+  return aufgabe(`${dividend} ÷ ${b}`, quotient, fmt(quotient), `Frage dich: ${b} × wie viel ergibt ${dividend}?`, `${dividend} ÷ ${b} = ${quotient}.`, thema);
+}
+
+const server = http.createServer(async (req, res) => {
   // Healthcheck — wird auch vom Kurs-Check genutzt
   if (req.method === 'GET' && req.url === '/api/health') {
     return json(res, 200, { ok: true });
@@ -47,25 +428,68 @@ const server = http.createServer((req, res) => {
 
   // Fortschritt speichern
   if (req.method === 'POST' && req.url === '/api/fortschritt') {
-    let body = '';
-    req.on('data', c => {
-      body += c;
-      if (body.length > 10000) req.destroy();
-    });
-    req.on('end', () => {
-      try {
-        const daten = JSON.parse(body);
-        schreiben({
-          richtig: Number(daten.richtig) || 0,
-          gesamt: Number(daten.gesamt) || 0,
-          stand: new Date().toISOString()
+    try {
+      const daten = JSON.parse(await readBody(req, 10000));
+      schreiben({
+        richtig: Number(daten.richtig) || 0,
+        gesamt: Number(daten.gesamt) || 0,
+        stand: new Date().toISOString()
+      });
+      return json(res, 200, { gespeichert: true });
+    } catch (e) {
+      return json(res, 400, { fehler: 'Ungueltiges JSON' });
+    }
+  }
+
+  // Aufgabe zu einem selbst gewaehlten Thema erstellen (lokal, ohne API-Schluessel)
+  if (req.method === 'POST' && req.url === '/api/aufgabe/erstellen') {
+    try {
+      const daten = JSON.parse(await readBody(req));
+      const thema = String(daten.thema || '').trim().slice(0, 120);
+      if (!thema) return json(res, 400, { fehler: 'Bitte gib ein Thema ein.' });
+
+      if (!erkenneThema(thema)) {
+        return json(res, 400, {
+          fehler: 'Für dieses Thema kann der lokale Generator noch keine Aufgabe erstellen. Versuche z. B. Addition, Prozent, Rabatt, Brüche, lineare Gleichungen, Pythagoras, Fläche, Umfang, Volumen, Durchschnitt oder Geschwindigkeit.'
         });
-        json(res, 200, { gespeichert: true });
-      } catch (e) {
-        json(res, 400, { fehler: 'Ungueltiges JSON' });
       }
-    });
-    return;
+
+      return json(res, 200, erstelleAufgabe(thema));
+    } catch (e) {
+      return json(res, 400, { fehler: 'Ungueltige Anfrage' });
+    }
+  }
+
+  // Antwort lokal pruefen (tolerant bei Komma, Leerzeichen, Einheiten und x = ...)
+  if (req.method === 'POST' && req.url === '/api/antwort/pruefen') {
+    try {
+      const daten = JSON.parse(await readBody(req));
+      const nutzerAntwort = String(daten.nutzerAntwort || '').trim();
+      const muster = String(daten.musterAntwort || '').trim();
+      const erklaerung = String(daten.erklaerung || '').trim();
+
+      if (!nutzerAntwort) return json(res, 400, { fehler: 'Bitte gib eine Antwort ein.' });
+      if (!muster) return json(res, 400, { fehler: 'Die Aufgabe hat keine Musterloesung.' });
+
+      const antwort = parseZahl(nutzerAntwort);
+      const erwartet = parseZahl(muster);
+
+      if (Number.isNaN(antwort) || Number.isNaN(erwartet)) {
+        return json(res, 200, {
+          richtig: false,
+          feedback: `Bitte gib eine Zahl ein. Die gesuchte Antwort ist ${muster}.`
+        });
+      }
+
+      const richtig = Math.abs(antwort - erwartet) < 0.011;
+      const feedback = richtig
+        ? `Richtig! ${wahl(['Stark!', 'Gut gemacht!', 'Das sitzt!', 'Weiter so!'])}`
+        : `Leider falsch. Richtig ist ${muster}. ${erklaerung}`;
+
+      return json(res, 200, { richtig, feedback });
+    } catch (e) {
+      return json(res, 400, { fehler: 'Ungueltige Anfrage' });
+    }
   }
 
   json(res, 404, { fehler: 'Route nicht gefunden', hinweis: 'Routen brauchen das Praefix /api/' });
