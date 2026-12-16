@@ -1026,6 +1026,7 @@ body[data-design="glas"] .shop-info { text-align: left; }
     <canvas id="spiel-canvas" class="spiel-canvas" width="640" height="260" aria-label="Spielfeld"></canvas>
     <p id="spiel-msg" class="stufen-info" role="status" aria-live="polite"></p>
     <button id="spiel-start" type="button" class="primary-btn">Spielen (5 Coins)</button>
+    <button id="musik-btn" type="button" class="text-btn" aria-pressed="true">Musik: an</button>
   </section>
 
   <section id="gluecksrad-screen" class="card" hidden>
@@ -1585,6 +1586,7 @@ const taskLabelEl = document.getElementById("task-label");
 const kiTopicEl = document.getElementById("ki-topic");
 const kiStartBtn = document.getElementById("ki-start-btn");
 const kiStartErrorEl = document.getElementById("ki-start-error");
+const notesEl = document.getElementById("notes");
 
 const FORTSCHRITT_KEY = "mathe-fortschritt";
 let fortschritt = ladeFortschritt();
@@ -1602,13 +1604,14 @@ function ladeFortschritt() {
         coins: Number.isFinite(Number(d.coins)) && Number(d.coins) > 0 ? Math.floor(Number(d.coins)) : 0,
         designs: Array.isArray(d.designs) ? d.designs.filter((id) => typeof id === "string") : [],
         design: typeof d.design === "string" ? d.design : "standard",
-        spielRekord: Number.isFinite(Number(d.spielRekord)) && Number(d.spielRekord) > 0 ? Math.floor(Number(d.spielRekord)) : 0
+        spielRekord: Number.isFinite(Number(d.spielRekord)) && Number(d.spielRekord) > 0 ? Math.floor(Number(d.spielRekord)) : 0,
+        musik: d.musik !== false
       };
     }
   } catch (e) {
     /* localStorage nicht verfügbar */
   }
-  return { punkte: 0, richtig: 0, gesamt: 0, coins: 0, designs: [], design: "standard", spielRekord: 0 };
+  return { punkte: 0, richtig: 0, gesamt: 0, coins: 0, designs: [], design: "standard", spielRekord: 0, musik: true };
 }
 
 function speichereFortschritt() {
@@ -2081,6 +2084,152 @@ function spielZeichne() {
   }
 }
 
+// ---------------------------------------------------------------------------
+// Musik zum Spiel: ein selbst gebauter Breakbeat. Alle Töne entstehen direkt
+// im Browser (Web Audio), es wird keine Musikdatei geladen.
+// ---------------------------------------------------------------------------
+const MUSIK_BPM = 108;
+const MUSIK_SCHRITT = 60 / MUSIK_BPM / 4; // Dauer einer Sechzehntel in Sekunden
+// Zwei Takte mit je 16 Schritten. 1 = normal, 0.4 = leiser Zwischenschlag.
+const MUSIK_KICK =  [1,0,1,0, 0,0,0,0, 0,0,1,1, 0,0,0,0,   1,0,1,0, 0,0,0,0, 1,0,1,0, 0,0,0,0];
+const MUSIK_SNARE = [0,0,0,0, 1,0,0,0.4, 0,0.4,0,0, 1,0,0,0,   0,0,0,0, 1,0,0,0.4, 0,0,0,0, 1,0,0,1];
+const MUSIK_HAT =   [1,0,1,0, 1,0,1,1, 1,0,1,0, 1,0,2,0,   1,0,1,0, 1,0,1,1, 1,0,1,0, 1,1,2,0]; // 2 = offene Hi-Hat
+// Basslinie in e-Moll (MIDI-Nummern, 0 = Pause)
+const MUSIK_BASS =  [28,0,0,28, 0,0,31,0, 33,0,0,28, 0,0,38,0,   28,0,0,40, 0,0,38,0, 35,0,33,0, 31,0,28,0];
+// Kurze Akkord-Tupfer (Em7)
+const MUSIK_AKKORD = [0,0,0,0, 0,0,1,0, 0,0,0,0, 0,1,0,0,   0,0,0,0, 0,0,1,0, 0,0,0,0, 0,0,0,0];
+
+const musik = { ctx: null, ausgang: null, rauschen: null, timer: 0, schritt: 0, naechsteZeit: 0 };
+
+function musikBereit() {
+  if (musik.ctx) return true;
+  const Klasse = window.AudioContext || window.webkitAudioContext;
+  if (!Klasse) return false;
+  try {
+    musik.ctx = new Klasse();
+    const presse = musik.ctx.createDynamicsCompressor();
+    musik.ausgang = musik.ctx.createGain();
+    musik.ausgang.gain.value = 0.55;
+    musik.ausgang.connect(presse);
+    presse.connect(musik.ctx.destination);
+    // eine Sekunde Rauschen für Snare und Hi-Hat
+    const laenge = musik.ctx.sampleRate;
+    musik.rauschen = musik.ctx.createBuffer(1, laenge, laenge);
+    const daten = musik.rauschen.getChannelData(0);
+    for (let i = 0; i < laenge; i++) daten[i] = Math.random() * 2 - 1;
+    return true;
+  } catch (e) {
+    musik.ctx = null;
+    return false;
+  }
+}
+
+function musikHuelle(zeit, laut, dauer) {
+  const g = musik.ctx.createGain();
+  g.gain.setValueAtTime(laut, zeit);
+  g.gain.exponentialRampToValueAtTime(0.001, zeit + dauer);
+  g.connect(musik.ausgang);
+  return g;
+}
+
+function musikKick(zeit) {
+  const o = musik.ctx.createOscillator();
+  o.type = "sine";
+  o.frequency.setValueAtTime(150, zeit);
+  o.frequency.exponentialRampToValueAtTime(42, zeit + 0.12);
+  o.connect(musikHuelle(zeit, 1, 0.28));
+  o.start(zeit);
+  o.stop(zeit + 0.3);
+}
+
+function musikRauschen(zeit, laut, dauer, filterTyp, frequenz) {
+  const q = musik.ctx.createBufferSource();
+  q.buffer = musik.rauschen;
+  const f = musik.ctx.createBiquadFilter();
+  f.type = filterTyp;
+  f.frequency.value = frequenz;
+  q.connect(f);
+  f.connect(musikHuelle(zeit, laut, dauer));
+  q.start(zeit, Math.random() * 0.5, dauer + 0.02);
+}
+
+function musikSnare(zeit, staerke) {
+  musikRauschen(zeit, 0.7 * staerke, 0.16, "highpass", 1400);
+  const o = musik.ctx.createOscillator();
+  o.type = "triangle";
+  o.frequency.setValueAtTime(210, zeit);
+  o.frequency.exponentialRampToValueAtTime(140, zeit + 0.08);
+  o.connect(musikHuelle(zeit, 0.5 * staerke, 0.1));
+  o.start(zeit);
+  o.stop(zeit + 0.12);
+}
+
+function musikTon(zeit, midi, typ, laut, dauer, filterFrequenz) {
+  const o = musik.ctx.createOscillator();
+  o.type = typ;
+  o.frequency.value = 440 * Math.pow(2, (midi - 69) / 12);
+  const f = musik.ctx.createBiquadFilter();
+  f.type = "lowpass";
+  f.frequency.setValueAtTime(filterFrequenz, zeit);
+  f.frequency.exponentialRampToValueAtTime(Math.max(80, filterFrequenz / 4), zeit + dauer);
+  o.connect(f);
+  f.connect(musikHuelle(zeit, laut, dauer));
+  o.start(zeit);
+  o.stop(zeit + dauer + 0.02);
+}
+
+function musikSchritt(i, zeit) {
+  // jede zweite Sechzehntel etwas später: das gibt den Groove
+  const t = zeit + (i % 2 === 1 ? MUSIK_SCHRITT * 0.14 : 0);
+  if (MUSIK_KICK[i]) musikKick(t);
+  if (MUSIK_SNARE[i]) musikSnare(t, MUSIK_SNARE[i]);
+  if (MUSIK_HAT[i] === 1) musikRauschen(t, 0.16, 0.04, "highpass", 7000);
+  if (MUSIK_HAT[i] === 2) musikRauschen(t, 0.16, 0.22, "highpass", 6000);
+  if (MUSIK_BASS[i]) musikTon(t, MUSIK_BASS[i] + 12, "sawtooth", 0.5, MUSIK_SCHRITT * 2.4, 500);
+  if (MUSIK_AKKORD[i]) [52, 55, 59, 62].forEach((midi) => musikTon(t, midi + 12, "square", 0.06, 0.16, 2200));
+}
+
+function musikPlanen() {
+  if (!musik.ctx) return;
+  // immer ein kleines Stück im Voraus planen, damit der Takt nicht stolpert
+  while (musik.naechsteZeit < musik.ctx.currentTime + 0.12) {
+    musikSchritt(musik.schritt, musik.naechsteZeit);
+    musik.schritt = (musik.schritt + 1) % MUSIK_KICK.length;
+    musik.naechsteZeit += MUSIK_SCHRITT;
+  }
+}
+
+function musikStart() {
+  if (!fortschritt.musik || musik.timer || !musikBereit()) return;
+  if (musik.ctx.state === "suspended") musik.ctx.resume();
+  musik.schritt = 0;
+  musik.naechsteZeit = musik.ctx.currentTime + 0.06;
+  musikPlanen();
+  musik.timer = setInterval(musikPlanen, 25);
+}
+
+function musikStopp() {
+  if (musik.timer) clearInterval(musik.timer);
+  musik.timer = 0;
+}
+
+function musikKnopf() {
+  const btn = document.getElementById("musik-btn");
+  btn.textContent = fortschritt.musik ? "Musik: an" : "Musik: aus";
+  btn.setAttribute("aria-pressed", fortschritt.musik ? "true" : "false");
+}
+
+function musikUmschalten() {
+  fortschritt.musik = !fortschritt.musik;
+  speichereFortschritt();
+  musikKnopf();
+  if (!fortschritt.musik) {
+    musikStopp();
+  } else if (spiel.laeuft) {
+    musikStart();
+  }
+}
+
 function spielKnopf() {
   const btn = document.getElementById("spiel-start");
   const nochmal = spiel.strecke > 0 ? "Nochmal" : "Spielen";
@@ -2098,6 +2247,7 @@ function spielKnopf() {
 
 function spielEnde() {
   spiel.laeuft = false;
+  musikStopp();
   if (spiel.raf) cancelAnimationFrame(spiel.raf);
   spiel.raf = 0;
   const meter = spielMeter();
@@ -2142,6 +2292,7 @@ function spielStart() {
   zeigeCoins();
   spielReset();
   spiel.laeuft = true;
+  musikStart();
   spiel.letzteZeit = performance.now();
   document.getElementById("spiel-msg").textContent = "Los! Spring über die Boxen.";
   spielKnopf();
@@ -2624,6 +2775,7 @@ function resetTaskView() {
   fortschrittGezaehlt = false;
   currentRetryKey = "";
   answerEl.value = "";
+  notesEl.value = "";
   answerEl.disabled = false;
   checkBtn.disabled = false;
   checkBtn.textContent = "Prüfen";
@@ -3046,6 +3198,8 @@ document.getElementById("shop-back-btn").addEventListener("click", schliesseExtr
 document.getElementById("spiel-btn").addEventListener("click", oeffneSpiel);
 document.getElementById("spiel-back-btn").addEventListener("click", schliesseExtra);
 document.getElementById("spiel-start").addEventListener("click", spielStart);
+document.getElementById("musik-btn").addEventListener("click", musikUmschalten);
+musikKnopf();
 document.getElementById("gluecksrad-btn").addEventListener("click", oeffneGluecksrad);
 document.getElementById("gluecksrad-back-btn").addEventListener("click", schliesseExtra);
 document.getElementById("rad-dreh-btn").addEventListener("click", radDrehen);
