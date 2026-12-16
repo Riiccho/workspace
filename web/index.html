@@ -163,6 +163,34 @@ input:disabled {
   color: var(--muted);
 }
 
+.notes-label {
+  display: block;
+  margin: 14px 0 6px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.notes {
+  width: 100%;
+  min-height: 84px;
+  border: 2px solid var(--line);
+  border-radius: 14px;
+  padding: 12px 14px;
+  font: inherit;
+  font-size: 1rem;
+  color: var(--ink);
+  background: #fff;
+  outline: none;
+  resize: vertical;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+.notes:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 4px rgba(79, 70, 229, 0.14);
+}
+
 button {
   font: inherit;
   cursor: pointer;
@@ -994,6 +1022,7 @@ body[data-design="glas"] .shop-info { text-align: left; }
     <p class="task-label">Mini-Spiel</p>
     <h2 class="start-title">Beat-Hüpfer</h2>
     <p class="start-text">Dein Ball rollt von allein los. Spring über die Lautsprecherboxen: Leertaste, Pfeil nach oben oder auf das Spielfeld tippen. Es wird immer schneller. Eine Runde kostet 5 Coins.</p>
+    <p class="stufen-info">Unterwegs kommt Neues dazu: Unter <strong>Scheinwerfern</strong> nicht springen. Das <strong>Trampolin</strong> wirft dich von allein über den Boxenturm. Am <strong>Ring</strong> in der Luft nochmal drücken für einen zweiten Sprung. <strong>Noten</strong> (♪) bringen 10 Bonus-Meter.</p>
     <canvas id="spiel-canvas" class="spiel-canvas" width="640" height="260" aria-label="Spielfeld"></canvas>
     <p id="spiel-msg" class="stufen-info" role="status" aria-live="polite"></p>
     <button id="spiel-start" type="button" class="primary-btn">Spielen (5 Coins)</button>
@@ -1075,6 +1104,9 @@ body[data-design="glas"] .shop-info { text-align: left; }
     </form>
 
     <div id="choices" class="choices" role="group" aria-label="Antwortmöglichkeiten" hidden></div>
+
+    <label class="notes-label" for="notes">Notizen (nur für dich, wird nicht geprüft)</label>
+    <textarea id="notes" class="notes" rows="3" placeholder="Hier kannst du nebenbei rechnen oder dir etwas notieren …"></textarea>
 
     <div class="solution-area">
       <button id="solution-btn" type="button" class="text-btn">Formel anzeigen</button>
@@ -1752,10 +1784,22 @@ const SPIEL_SPRUNG = -11.5;
 const SPIEL_SCHWERKRAFT = 0.62;
 const SPIEL_FLUGZEIT = (2 * -SPIEL_SPRUNG) / SPIEL_SCHWERKRAFT; // Dauer eines Sprungs in Bildern
 
-const spiel = { laeuft: false, raf: 0, letzteZeit: 0, y: 0, vy: 0, amBoden: true, tempo: 5, strecke: 0, hindernisse: [], naechstesIn: 0 };
+const SPIEL_TRAMPOLIN = -14.5; // Absprung vom Trampolin (höher als ein normaler Sprung)
+const SPIEL_TRAMPOLIN_FLUG = (2 * -SPIEL_TRAMPOLIN) / SPIEL_SCHWERKRAFT;
+const SPIEL_RING = -11; // zweiter Sprung an einem Sprung-Ring
+const SPIEL_RING_NAEHE = 42;
+const SPIEL_LAMPE_UNTEN = SPIEL_BODEN - 46; // so tief hängt ein Scheinwerfer
+
+// teile: alles, was auf der Strecke liegt.
+//   box / turm  – Hindernis am Boden (turm ist nur mit Trampolin zu schaffen)
+//   lampe       – hängt von oben: hier darf man NICHT springen
+//   trampolin   – wirft den Ball von allein hoch
+//   ring        – in der Luft nochmal drücken = zweiter Sprung
+//   note        – einsammeln gibt 10 Bonus-Meter
+const spiel = { laeuft: false, raf: 0, letzteZeit: 0, y: 0, vy: 0, amBoden: true, tempo: 5, strecke: 0, bonus: 0, wunsch: 0, teile: [], naechstesIn: 0 };
 
 function spielMeter() {
-  return Math.floor(spiel.strecke / 20);
+  return Math.floor(spiel.strecke / 20) + spiel.bonus * 10;
 }
 
 function spielReset() {
@@ -1764,22 +1808,90 @@ function spielReset() {
   spiel.amBoden = true;
   spiel.tempo = 5;
   spiel.strecke = 0;
-  spiel.hindernisse = [];
+  spiel.bonus = 0;
+  spiel.wunsch = 0;
+  spiel.teile = [];
   spiel.naechstesIn = 420;
 }
 
+// Merkt sich den Tastendruck kurz, damit ein Sprung knapp vor dem Landen trotzdem zählt.
 function spielSprung() {
-  if (!spiel.laeuft || !spiel.amBoden) return;
-  spiel.vy = SPIEL_SPRUNG;
-  spiel.amBoden = false;
+  if (!spiel.laeuft) return;
+  spiel.wunsch = 7;
+}
+
+// Legt das nächste Stück Strecke an. Neue Arten kommen erst nach und nach dazu.
+function spielNeuesMuster() {
+  const x0 = SPIEL_BREITE + 10;
+  const t = spiel.tempo;
+  const meter = spiel.strecke / 20;
+  const zufall = Math.random();
+  let laenge = 0;
+
+  if (meter > 120 && zufall < 0.18) {
+    const w = 40 + Math.random() * 50;
+    spiel.teile.push({ typ: "lampe", x: x0, w });
+    laenge = w;
+  } else if (meter > 250 && zufall < 0.34) {
+    spiel.teile.push({ typ: "trampolin", x: x0, w: 34 });
+    spiel.teile.push({ typ: "turm", x: x0 + (t * SPIEL_TRAMPOLIN_FLUG) / 2 - 15, w: 30, h: 118 });
+    laenge = t * SPIEL_TRAMPOLIN_FLUG;
+  } else if (meter > 400 && zufall < 0.5) {
+    const w = t * 36; // zu lang für einen einzelnen Sprung
+    spiel.teile.push({ typ: "box", x: x0, w, h: 30, lang: true });
+    spiel.teile.push({ typ: "ring", x: x0 + w * 0.35, hoehe: 90, benutzt: false });
+    laenge = t * 56;
+  } else {
+    const doppelt = Math.random() < 0.25;
+    const w = doppelt ? 56 : 24 + Math.random() * 14;
+    const h = doppelt ? 26 + Math.random() * 14 : 24 + Math.random() * 34;
+    spiel.teile.push({ typ: "box", x: x0, w, h });
+    if (Math.random() < 0.35) spiel.teile.push({ typ: "note", x: x0 + w / 2, hoehe: 92 });
+  }
+  // Abstand so groß, dass man sicher landet, bevor das nächste Stück kommt
+  spiel.naechstesIn = laenge + t * SPIEL_FLUGZEIT * 1.25 + Math.random() * t * 30;
 }
 
 // Rechnet das Spiel um f Bilder weiter (1 = ein Bild bei 60 Bildern pro Sekunde).
-// Gibt true zurück, wenn der Ball eine Box berührt hat.
+// Gibt true zurück, wenn der Ball ein Hindernis berührt hat.
 function spielSchritt(f) {
   spiel.tempo = Math.min(9.5, 5 + spiel.strecke / 2500);
   const weg = spiel.tempo * f;
   spiel.strecke += weg;
+
+  spiel.naechstesIn -= weg;
+  if (spiel.naechstesIn <= 0) spielNeuesMuster();
+  spiel.teile.forEach((teil) => { teil.x -= weg; });
+  spiel.teile = spiel.teile.filter((teil) => teil.x + (teil.w || 0) > -60 && !teil.weg);
+
+  const mx = SPIEL_X;
+  let my = SPIEL_BODEN - SPIEL_RADIUS + spiel.y;
+
+  // Trampolin: wirft den Ball hoch, sobald er darüber rollt
+  if (spiel.amBoden && spiel.teile.some((teil) => teil.typ === "trampolin" && mx >= teil.x - 4 && mx <= teil.x + teil.w + 4)) {
+    spiel.vy = SPIEL_TRAMPOLIN;
+    spiel.amBoden = false;
+    spiel.wunsch = 0;
+  }
+
+  // Sprung: am Boden normal, in der Luft nur an einem unbenutzten Ring
+  if (spiel.wunsch > 0) {
+    if (spiel.amBoden) {
+      spiel.vy = SPIEL_SPRUNG;
+      spiel.amBoden = false;
+      spiel.wunsch = 0;
+    } else {
+      const ring = spiel.teile.find((teil) => teil.typ === "ring" && !teil.benutzt &&
+        Math.hypot(mx - teil.x, my - (SPIEL_BODEN - SPIEL_RADIUS - teil.hoehe)) < SPIEL_RING_NAEHE);
+      if (ring) {
+        ring.benutzt = true;
+        spiel.vy = SPIEL_RING;
+        spiel.wunsch = 0;
+      } else {
+        spiel.wunsch -= f;
+      }
+    }
+  }
 
   if (!spiel.amBoden) {
     spiel.vy += SPIEL_SCHWERKRAFT * f;
@@ -1790,30 +1902,32 @@ function spielSchritt(f) {
       spiel.amBoden = true;
     }
   }
+  my = SPIEL_BODEN - SPIEL_RADIUS + spiel.y;
 
-  spiel.naechstesIn -= weg;
-  if (spiel.naechstesIn <= 0) {
-    const doppelt = Math.random() < 0.25;
-    spiel.hindernisse.push({
-      x: SPIEL_BREITE + 10,
-      w: doppelt ? 56 : 24 + Math.random() * 14,
-      h: doppelt ? 26 + Math.random() * 14 : 24 + Math.random() * 34
-    });
-    // Abstand so groß, dass man nach einem Sprung sicher landet, bevor die nächste Box kommt
-    spiel.naechstesIn = spiel.tempo * SPIEL_FLUGZEIT * 1.25 + Math.random() * spiel.tempo * 30;
-  }
-
-  const mx = SPIEL_X;
-  const my = SPIEL_BODEN - SPIEL_RADIUS + spiel.y;
   const r = SPIEL_RADIUS - 3; // etwas gnädig
   let getroffen = false;
-  spiel.hindernisse.forEach((h) => {
-    h.x -= weg;
-    const nx = Math.max(h.x, Math.min(mx, h.x + h.w));
-    const ny = Math.max(SPIEL_BODEN - h.h, Math.min(my, SPIEL_BODEN));
+  spiel.teile.forEach((teil) => {
+    if (teil.typ === "note") {
+      if (Math.hypot(mx - teil.x, my - (SPIEL_BODEN - SPIEL_RADIUS - teil.hoehe)) < 28) {
+        teil.weg = true;
+        spiel.bonus += 1;
+      }
+      return;
+    }
+    let oben, unten;
+    if (teil.typ === "box" || teil.typ === "turm") {
+      oben = SPIEL_BODEN - teil.h;
+      unten = SPIEL_BODEN;
+    } else if (teil.typ === "lampe") {
+      oben = -400;
+      unten = SPIEL_LAMPE_UNTEN;
+    } else {
+      return;
+    }
+    const nx = Math.max(teil.x, Math.min(mx, teil.x + teil.w));
+    const ny = Math.max(oben, Math.min(my, unten));
     if ((mx - nx) ** 2 + (my - ny) ** 2 < r * r) getroffen = true;
   });
-  spiel.hindernisse = spiel.hindernisse.filter((h) => h.x + h.w > -10);
   return getroffen;
 }
 
@@ -1854,19 +1968,87 @@ function spielZeichne() {
     ctx.fillRect(x, SPIEL_BODEN + 14, 24, 3);
   }
 
-  // Lautsprecherboxen
-  spiel.hindernisse.forEach((h) => {
-    ctx.fillStyle = tinte;
-    ctx.fillRect(h.x, SPIEL_BODEN - h.h, h.w, h.h);
+  const lautsprecher = (cx, cy, rad) => {
     ctx.fillStyle = hell;
-    const rad = Math.min(h.w, h.h) * 0.28;
     ctx.beginPath();
-    ctx.arc(h.x + h.w / 2, SPIEL_BODEN - h.h / 2, rad, 0, Math.PI * 2);
+    ctx.arc(cx, cy, rad, 0, Math.PI * 2);
     ctx.fill();
     ctx.fillStyle = tinte;
     ctx.beginPath();
-    ctx.arc(h.x + h.w / 2, SPIEL_BODEN - h.h / 2, rad * 0.4, 0, Math.PI * 2);
+    ctx.arc(cx, cy, rad * 0.4, 0, Math.PI * 2);
     ctx.fill();
+  };
+
+  spiel.teile.forEach((teil) => {
+    if (teil.typ === "box") {
+      // Lautsprecherbox (die lange Box hat mehrere Lautsprecher)
+      ctx.fillStyle = tinte;
+      ctx.fillRect(teil.x, SPIEL_BODEN - teil.h, teil.w, teil.h);
+      const anzahl = Math.max(1, Math.round(teil.w / 45));
+      for (let i = 0; i < anzahl; i++) {
+        lautsprecher(teil.x + (teil.w / anzahl) * (i + 0.5), SPIEL_BODEN - teil.h / 2, Math.min(teil.w / anzahl, teil.h) * 0.28);
+      }
+    } else if (teil.typ === "turm") {
+      // Boxenturm: drei Lautsprecher übereinander
+      ctx.fillStyle = tinte;
+      ctx.fillRect(teil.x, SPIEL_BODEN - teil.h, teil.w, teil.h);
+      for (let i = 0; i < 3; i++) lautsprecher(teil.x + teil.w / 2, SPIEL_BODEN - (teil.h / 3) * (i + 0.5), 8);
+    } else if (teil.typ === "lampe") {
+      // Scheinwerfer an einer Stange von der Decke
+      ctx.fillStyle = tinte;
+      ctx.fillRect(teil.x + teil.w / 2 - 2, 0, 4, SPIEL_LAMPE_UNTEN - 22);
+      ctx.beginPath();
+      ctx.moveTo(teil.x + teil.w * 0.25, SPIEL_LAMPE_UNTEN - 22);
+      ctx.lineTo(teil.x + teil.w * 0.75, SPIEL_LAMPE_UNTEN - 22);
+      ctx.lineTo(teil.x + teil.w, SPIEL_LAMPE_UNTEN);
+      ctx.lineTo(teil.x, SPIEL_LAMPE_UNTEN);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = akzent;
+      ctx.globalAlpha = 0.22;
+      ctx.beginPath();
+      ctx.moveTo(teil.x, SPIEL_LAMPE_UNTEN);
+      ctx.lineTo(teil.x + teil.w, SPIEL_LAMPE_UNTEN);
+      ctx.lineTo(teil.x + teil.w + 14, SPIEL_BODEN);
+      ctx.lineTo(teil.x - 14, SPIEL_BODEN);
+      ctx.closePath();
+      ctx.fill();
+      ctx.globalAlpha = 1;
+    } else if (teil.typ === "trampolin") {
+      // Trampolin: Platte auf zwei Federn
+      ctx.fillStyle = akzent;
+      ctx.fillRect(teil.x, SPIEL_BODEN - 10, teil.w, 5);
+      ctx.strokeStyle = tinte;
+      ctx.lineWidth = 2;
+      [teil.x + 8, teil.x + teil.w - 8].forEach((fx) => {
+        ctx.beginPath();
+        ctx.moveTo(fx, SPIEL_BODEN - 5);
+        ctx.lineTo(fx - 4, SPIEL_BODEN - 3);
+        ctx.lineTo(fx + 4, SPIEL_BODEN - 1);
+        ctx.lineTo(fx, SPIEL_BODEN);
+        ctx.stroke();
+      });
+    } else if (teil.typ === "ring") {
+      // Sprung-Ring in der Luft
+      const cy = SPIEL_BODEN - SPIEL_RADIUS - teil.hoehe;
+      ctx.strokeStyle = akzent;
+      ctx.globalAlpha = teil.benutzt ? 0.25 : 1;
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.arc(teil.x, cy, 17, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(teil.x, cy, 25 + Math.sin(spiel.strecke / 40) * 3, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+    } else if (teil.typ === "note") {
+      // Note zum Einsammeln
+      ctx.fillStyle = akzent;
+      ctx.font = "700 26px system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("♪", teil.x, SPIEL_BODEN - SPIEL_RADIUS - teil.hoehe + 9);
+    }
   });
 
   // Ball mit Gesicht
@@ -2473,6 +2655,7 @@ function resetTaskView() {
 function startTask() {
   quizMode = "builtin";
   resetTaskView();
+  answerEl.inputMode = "decimal"; // feste Aufgaben: Zahlentastatur am Handy
   modeSwitchEl.hidden = false;
   solutionBtn.hidden = false;
   zeigeStufe();
@@ -2527,6 +2710,7 @@ function zeigeKiAuswertung() {
 async function startKiTask() {
   quizMode = "ki";
   resetTaskView();
+  answerEl.inputMode = "text"; // KI-Aufgaben: Antworten wie „x = 4“ brauchen Buchstaben
   modeSwitchEl.hidden = true;
   setMode("input");
   solutionBtn.hidden = true;
@@ -2874,6 +3058,21 @@ document.addEventListener("keydown", (event) => {
   if (event.code === "Space" || event.code === "ArrowUp") {
     event.preventDefault();
     spielSprung();
+  }
+});
+
+// Cheat fürs Handy (dort gibt es bei festen Aufgaben nur die Zahlentastatur):
+// 5-mal schnell auf die Coin-Anzeige tippen gibt ebenfalls Coins.
+let cheatTipps = [];
+document.getElementById("coin-badge").addEventListener("click", () => {
+  const jetzt = Date.now();
+  cheatTipps = cheatTipps.filter((t) => jetzt - t < 2000);
+  cheatTipps.push(jetzt);
+  if (cheatTipps.length >= 5) {
+    cheatTipps = [];
+    fortschritt.coins += CHEAT_COINS;
+    speichereFortschritt();
+    zeigeCoins();
   }
 });
 
