@@ -1,0 +1,8 @@
+{
+  "name": "pruefer",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Automatischer Fehler-Pruefer fuer die Mathe-Lern-App",
+  "scripts": { "pruefen": "node pruefen.js" },
+  "dependencies": { "jsdom": "^24.1.0" }
+}

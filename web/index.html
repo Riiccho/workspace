@@ -863,6 +863,46 @@ body[data-design="glas"] {
   --btn-shadow: 0 10px 30px rgba(0, 0, 0, 0.2); --focus: rgba(255, 255, 255, 0.4);
 }
 
+/* Hip-Hop Gold: gibt es nur am Glücksrad. Schwarze Mauer, Gold, Graffiti-Pink und -Cyan. */
+body[data-design="hiphop"] {
+  --bg: #0d0d0f; --card: #17171c; --ink: #f5f1e6; --muted: #b9b2a0;
+  --accent: #f5c518; --accent-dark: #ffdd55;
+  --success-bg: #0f2a1a; --success-ink: #5dfc9b; --error-bg: #2e0f14; --error-ink: #ff7a8a;
+  --tip-bg: #2a1a33; --tip-border: #ff2e93; --line: #3a3526;
+  --shadow: 10px 10px 0 #ff2e93, 20px 20px 0 #19e3ff;
+  --page-bg:
+    linear-gradient(rgba(13, 13, 15, 0.82), rgba(13, 13, 15, 0.82)),
+    repeating-linear-gradient(0deg, transparent 0 26px, #000000 26px 30px),
+    repeating-linear-gradient(90deg, #3b2a22 0 56px, #000000 56px 60px);
+  --surface: #202027; --surface-hover: #2e2a16; --field: #0d0d0f;
+  --on-accent: #0d0d0f; --accent-strong: #ffdd55;
+  --badge-bg: #f5c518; --badge-ink: #0d0d0f; --tip-ink: #ffd1e8;
+  --next-bg: #ff2e93; --next-ink: #ffffff;
+  --radius: 4px; --radius-s: 2px; --bw: 3px; --card-line: #f5c518;
+  --font: Impact, Haettenschweiler, "Arial Narrow Bold", "Arial Black", system-ui, sans-serif;
+  --btn-shadow: 4px 4px 0 #ff2e93; --focus: rgba(245, 197, 24, 0.35);
+}
+body[data-design="hiphop"] h1 {
+  text-transform: uppercase; letter-spacing: 0.03em; color: #f5c518;
+  transform: rotate(-2deg); text-shadow: 3px 3px 0 #ff2e93, 6px 6px 0 #19e3ff;
+}
+body[data-design="hiphop"] .eyebrow,
+body[data-design="hiphop"] .task-label { color: #19e3ff; letter-spacing: 0.18em; }
+body[data-design="hiphop"] #question { text-transform: uppercase; letter-spacing: 0.02em; }
+body[data-design="hiphop"] .start-title { text-transform: uppercase; }
+body[data-design="hiphop"] #check,
+body[data-design="hiphop"] .primary-btn,
+body[data-design="hiphop"] .shop-btn { text-transform: uppercase; letter-spacing: 0.06em; background: linear-gradient(180deg, #ffe566, #f5c518 55%, #b8860b); }
+body[data-design="hiphop"] .coin-badge { border: 3px double #0d0d0f; }
+body[data-design="hiphop"] .topic-btn.selected { border-color: #ff2e93; box-shadow: inset 0 0 0 1px #ff2e93; }
+body[data-design="hiphop"] .card { border-style: solid; }
+body[data-design="hiphop"] p,
+body[data-design="hiphop"] input,
+body[data-design="hiphop"] textarea { font-family: "Trebuchet MS", "Segoe UI", system-ui, sans-serif; }
+
+.shop-item.selten { border-color: #f5c518; }
+.shop-selten { color: #b8860b; font-weight: 700; }
+
 body[data-design] { font-family: var(--font); background: var(--page-bg); }
 body[data-design] .card { border: var(--bw) solid var(--card-line); border-radius: var(--radius); }
 body[data-design] button { border-radius: var(--radius-s); }
@@ -1035,8 +1075,7 @@ body[data-design="glas"] .shop-info { text-align: left; }
     <p class="subtitle">Eine Aufgabe, eine Antwort, direktes Feedback.</p>
     <p id="coin-badge" class="coin-badge" title="Coins bekommst du, wenn du eine Aufgabe beim ersten Versuch richtig löst: leicht 1, mittel 2, schwer 5.">🪙 <span id="coin-text">0</span> Coins</p>
     <button id="shop-btn" type="button" class="shop-btn">Shop</button>
-    <button id="spiel-btn" type="button" class="shop-btn">Spiel</button>
-    <button id="rhythmus-btn" type="button" class="shop-btn">Rhythmus</button>
+    <button id="spiele-btn" type="button" class="shop-btn">Spiele</button>
     <button id="gluecksrad-btn" type="button" class="shop-btn">Glücksrad</button>
   </header>
 
@@ -1051,9 +1090,22 @@ body[data-design="glas"] .shop-info { text-align: left; }
     <p id="shop-msg" class="stufen-info" role="status" aria-live="polite"></p>
   </section>
 
+  <section id="spiele-screen" class="card" hidden>
+    <div class="quiz-top">
+      <button id="spiele-back-btn" type="button" class="text-btn back-btn">← Zurück</button>
+    </div>
+    <p class="task-label">Spiele</p>
+    <h2 class="start-title">Was willst du spielen?</h2>
+    <p class="start-text">Die Spiele sind deine Belohnung fürs Üben. Du bezahlst sie mit Coins.</p>
+    <div class="topic-list">
+      <button id="spiel-btn" type="button" class="topic-btn">Beat-Hüpfer<span id="spiel-btn-info" class="topic-count"></span></button>
+      <button id="rhythmus-btn" type="button" class="topic-btn">Takt-Treffer<span id="rhythmus-btn-info" class="topic-count"></span></button>
+    </div>
+  </section>
+
   <section id="spiel-screen" class="card" hidden>
     <div class="spiel-top">
-      <button id="spiel-back-btn" type="button" class="text-btn back-btn">← Zurück</button>
+      <button id="spiel-back-btn" type="button" class="text-btn back-btn">← Zu den Spielen</button>
       <div class="spiel-aktionen">
         <button id="spiel-gross-btn" type="button" class="text-btn" aria-pressed="false">Großformat</button>
       </div>
@@ -1065,12 +1117,13 @@ body[data-design="glas"] .shop-info { text-align: left; }
     <canvas id="spiel-canvas" class="spiel-canvas" width="640" height="260" aria-label="Spielfeld"></canvas>
     <p id="spiel-msg" class="stufen-info" role="status" aria-live="polite"></p>
     <button id="spiel-start" type="button" class="primary-btn">Spielen (5 Coins)</button>
+    <button id="spiel-abbruch" type="button" class="next-btn" hidden>Runde abbrechen</button>
     <button id="musik-btn" type="button" class="text-btn" aria-pressed="true">Musik: an</button>
   </section>
 
   <section id="rhythmus-screen" class="card" hidden>
     <div class="quiz-top">
-      <button id="rhythmus-back-btn" type="button" class="text-btn back-btn">← Zurück</button>
+      <button id="rhythmus-back-btn" type="button" class="text-btn back-btn">← Zu den Spielen</button>
     </div>
     <p class="task-label">Mini-Spiel</p>
     <h2 class="start-title">Takt-Treffer</h2>
@@ -1085,6 +1138,7 @@ body[data-design="glas"] .shop-info { text-align: left; }
       <canvas id="rhythmus-canvas" class="spiel-canvas" width="640" height="360" aria-label="Spielfeld"></canvas>
       <p id="rhythmus-msg" class="stufen-info" role="status" aria-live="polite"></p>
       <button id="rhythmus-start" type="button" class="primary-btn">Spielen</button>
+      <button id="rhythmus-abbruch" type="button" class="next-btn" hidden>Lied abbrechen</button>
       <button id="rhythmus-musik-btn" type="button" class="text-btn" aria-pressed="true">Musik: an</button>
     </div>
   </section>
@@ -1095,7 +1149,7 @@ body[data-design="glas"] .shop-info { text-align: left; }
     </div>
     <p class="task-label">Glücksrad</p>
     <h2 class="start-title">Dreh das Rad</h2>
-    <p class="start-text">Ein Dreh kostet 10 Coins. Gewinnen kannst du Coins zurück oder einen Gratis-Dreh.</p>
+    <p class="start-text">Ein Dreh kostet 10 Coins. Gewinnen kannst du Coins zurück oder einen Gratis-Dreh. Auf dem schmalen schwarzen Feld mit dem Stern wartet das Design „Hip-Hop Gold“. Es ist sehr selten (etwa 1 von 50 Drehs) und nirgends zu kaufen.</p>
     <div class="rad-wrap">
       <div class="rad-zeiger" aria-hidden="true"></div>
       <canvas id="rad-canvas" class="rad-canvas" width="320" height="320" aria-label="Glücksrad"></canvas>
@@ -1690,6 +1744,8 @@ function speichereFortschritt() {
 const COINS_PRO_STUFE = { leicht: 1, mittel: 2, schwer: 5 };
 const CHEAT_CODE = "bassboost";
 const CHEAT_COINS = 1000;
+const GLUECK_CODE = "goldkette"; // schaltet 100 % Glück am Glücksrad an und wieder aus
+let glueckCheat = false; // gilt nur, bis die Seite neu geladen wird
 
 function zeigeCoins() {
   document.getElementById("coin-text").textContent = String(fortschritt.coins);
@@ -1723,7 +1779,8 @@ const DESIGNS = [
   { id: "gameboy", name: "8-Bit", text: "Vier Grüntöne wie auf einer alten Spielkonsole, alles fett und groß geschrieben.", preis: 60, farben: ["#9bbc0f", "#8bac0f", "#0f380f"] },
   { id: "zeitung", name: "Zeitung", text: "Breite Seite in Schwarz-Weiß mit großer Schlagzeile, Linien und Spalten.", preis: 70, farben: ["#f4f1ea", "#ffffff", "#111111"] },
   { id: "zucker", name: "Zuckerwatte", text: "Rosa und extra rund, mit schiefen Knöpfen zum Reindrücken.", preis: 90, farben: ["#ffd6ec", "#ffffff", "#ff5fa2"] },
-  { id: "glas", name: "Sonnenuntergang", text: "Durchsichtige Glas-Karte über einem Farbverlauf, alles weiß und zentriert.", preis: 120, farben: ["#c850c0", "#feb47b", "#ffffff"] }
+  { id: "glas", name: "Sonnenuntergang", text: "Durchsichtige Glas-Karte über einem Farbverlauf, alles weiß und zentriert.", preis: 120, farben: ["#c850c0", "#feb47b", "#ffffff"] },
+  { id: "hiphop", name: "Hip-Hop Gold", text: "Schwarze Mauer, Gold und Graffiti-Farben, alles fett und schräg. Kann man nicht kaufen.", preis: 0, nurRad: true, farben: ["#0d0d0f", "#17171c", "#f5c518"] }
 ];
 
 function besitztDesign(id) {
@@ -1748,7 +1805,7 @@ function renderShop(meldung = "") {
     const gekauft = besitztDesign(design.id);
 
     const item = document.createElement("div");
-    item.className = "shop-item" + (aktiv ? " aktiv" : "");
+    item.className = "shop-item" + (aktiv ? " aktiv" : "") + (design.nurRad ? " selten" : "");
 
     const vorschau = document.createElement("div");
     vorschau.className = "shop-vorschau";
@@ -1762,7 +1819,8 @@ function renderShop(meldung = "") {
     info.className = "shop-info";
     const name = document.createElement("p");
     name.className = "shop-name";
-    name.textContent = design.name + (design.preis > 0 ? ` · ${design.preis} Coins` : " · kostenlos");
+    name.textContent = design.name + (design.nurRad ? " · sehr selten" : design.preis > 0 ? ` · ${design.preis} Coins` : " · kostenlos");
+    if (design.nurRad) name.classList.add("shop-selten");
     const text = document.createElement("p");
     text.className = "shop-text";
     text.textContent = design.text;
@@ -1782,6 +1840,9 @@ function renderShop(meldung = "") {
         wendeDesignAn();
         renderShop(`Design „${design.name}“ ist jetzt aktiv.`);
       });
+    } else if (design.nurRad) {
+      btn.textContent = "Nur am Glücksrad";
+      btn.disabled = true;
     } else if (fortschritt.coins < design.preis) {
       btn.textContent = `Noch ${design.preis - fortschritt.coins} Coins`;
       btn.disabled = true;
@@ -1814,12 +1875,14 @@ function oeffneExtra(id) {
   const spielSeite = document.getElementById("spiel-screen");
   const radSeite = document.getElementById("gluecksrad-screen");
   const rhythmusSeite = document.getElementById("rhythmus-screen");
-  if (shop.hidden && spielSeite.hidden && radSeite.hidden && rhythmusSeite.hidden) {
+  const spieleSeite = document.getElementById("spiele-screen");
+  if (shop.hidden && spielSeite.hidden && radSeite.hidden && rhythmusSeite.hidden && spieleSeite.hidden) {
     bildschirmVorExtra = startScreen.hidden ? quizScreen : startScreen;
   }
   spielStopp();
   rhythmusStopp();
   rhythmusSeite.hidden = id !== "rhythmus-screen";
+  spieleSeite.hidden = id !== "spiele-screen";
   startScreen.hidden = true;
   quizScreen.hidden = true;
   shop.hidden = id !== "shop-screen";
@@ -1831,6 +1894,7 @@ function schliesseExtra() {
   spielStopp();
   rhythmusStopp();
   document.getElementById("rhythmus-screen").hidden = true;
+  document.getElementById("spiele-screen").hidden = true;
   document.getElementById("shop-screen").hidden = true;
   document.getElementById("spiel-screen").hidden = true;
   document.getElementById("gluecksrad-screen").hidden = true;
@@ -2610,6 +2674,7 @@ function rhythmusAnzeige(meldung = "") {
     liste.appendChild(btn);
   });
 
+  document.getElementById("rhythmus-abbruch").hidden = !rhythmus.laeuft;
   const start = document.getElementById("rhythmus-start");
   start.disabled = rhythmus.laeuft;
   start.textContent = rhythmus.laeuft ? "Läuft …" : `${rhythmus.genre.name} spielen`;
@@ -2714,7 +2779,18 @@ async function spielGrossUmschalten() {
   }
 }
 
+// Übersicht „Spiele“ mit beiden Mini-Spielen
+function oeffneSpiele() {
+  oeffneExtra("spiele-screen");
+  document.getElementById("spiel-btn-info").textContent =
+    `Jump-and-Run · ${SPIEL_PREIS} Coins pro Runde · Rekord ${fortschritt.spielRekord} m`;
+  document.getElementById("rhythmus-btn-info").textContent = fortschritt.rhythmusFrei
+    ? "Rhythmus-Spiel · freigeschaltet"
+    : `Rhythmus-Spiel · einmal ${RHYTHMUS_PREIS} Coins zum Freischalten`;
+}
+
 function spielKnopf() {
+  document.getElementById("spiel-abbruch").hidden = !spiel.laeuft;
   const btn = document.getElementById("spiel-start");
   const nochmal = spiel.strecke > 0 ? "Nochmal" : "Spielen";
   if (spiel.laeuft) {
@@ -2803,13 +2879,39 @@ const RAD_FELDER = [
   { label: "Niete", text: "Niete – diesmal nichts", coins: 0, gratis: 0, farbe: "#fca5a5" },
   { label: "+25", text: "+25 Coins", coins: 25, gratis: 0, farbe: "#93c5fd" },
   { label: "Gratis", text: "Gratis-Dreh!", coins: 0, gratis: 1, farbe: "#c4b5fd" },
-  { label: "+10", text: "+10 Coins", coins: 10, gratis: 0, farbe: "#fcd34d" }
+  { label: "+10", text: "+10 Coins", coins: 10, gratis: 0, farbe: "#fcd34d" },
+  // Sehr seltenes Feld: so schmal gezeichnet, wie die Chance wirklich ist (etwa 1 von 50 Drehs).
+  { label: "★", text: "Hip-Hop Gold – das seltene Design!", coins: 0, gratis: 0, design: "hiphop", ersatzCoins: 25, gewicht: 0.16, farbe: "#111111", schrift: "#f5c518" }
 ];
+const RAD_GEWICHT_SUMME = RAD_FELDER.reduce((summe, feld) => summe + (feld.gewicht || 1), 0);
+
+// Winkelanteil eines Feldes: Die Breite auf dem Rad entspricht genau der Gewinnchance.
+function radFeldWinkel(index) {
+  return ((RAD_FELDER[index].gewicht || 1) / RAD_GEWICHT_SUMME) * Math.PI * 2;
+}
+
+function radFeldStart(index) {
+  let start = 0;
+  for (let i = 0; i < index; i++) start += radFeldWinkel(i);
+  return start;
+}
+
+function radZieheIndex() {
+  if (glueckCheat) {
+    const stern = RAD_FELDER.findIndex((feld) => feld.design);
+    if (stern !== -1) return stern;
+  }
+  let z = Math.random() * RAD_GEWICHT_SUMME;
+  for (let i = 0; i < RAD_FELDER.length; i++) {
+    z -= RAD_FELDER[i].gewicht || 1;
+    if (z < 0) return i;
+  }
+  return RAD_FELDER.length - 1;
+}
 const rad = { dreht: false, winkel: 0, gratis: 0 };
 
 function radWinkelFuerIndex(index) {
-  const seg = (Math.PI * 2) / RAD_FELDER.length;
-  return -(index * seg + seg / 2) - Math.PI / 2;
+  return -(radFeldStart(index) + radFeldWinkel(index) / 2) - Math.PI / 2;
 }
 
 function radKnopf() {
@@ -2838,11 +2940,11 @@ function radZeichne() {
   const ctx = canvas.getContext ? canvas.getContext("2d") : null;
   if (!ctx) return;
   const r = canvas.width / 2;
-  const seg = (Math.PI * 2) / RAD_FELDER.length;
   ctx.clearRect(0, 0, canvas.width, canvas.height);
 
   for (let i = 0; i < RAD_FELDER.length; i++) {
-    const start = rad.winkel + i * seg;
+    const seg = radFeldWinkel(i);
+    const start = rad.winkel + radFeldStart(i);
     ctx.beginPath();
     ctx.moveTo(r, r);
     ctx.arc(r, r, r - 4, start, start + seg);
@@ -2857,7 +2959,7 @@ function radZeichne() {
     ctx.translate(r, r);
     ctx.rotate(start + seg / 2);
     ctx.textAlign = "right";
-    ctx.fillStyle = "#1f2937";
+    ctx.fillStyle = RAD_FELDER[i].schrift || "#1f2937";
     ctx.font = "bold 16px system-ui, sans-serif";
     ctx.fillText(RAD_FELDER[i].label, r - 16, 5);
     ctx.restore();
@@ -2887,7 +2989,7 @@ function radDrehen() {
     zeigeCoins();
   }
 
-  const index = Math.floor(Math.random() * RAD_FELDER.length);
+  const index = radZieheIndex();
   const ziel = radWinkelFuerIndex(index);
   const aktuelle = ((rad.winkel % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
   const zielNorm = ((ziel % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
@@ -2918,6 +3020,26 @@ function radDrehen() {
     }
     if (feld.gratis > 0) rad.gratis += feld.gratis;
 
+    if (feld.design) {
+      let seltenMsg;
+      if (besitztDesign(feld.design)) {
+        // Design schon gewonnen: stattdessen Coins, damit das Feld nie wertlos ist
+        fortschritt.coins += feld.ersatzCoins;
+        seltenMsg = `Wieder das seltene Feld! Hip-Hop Gold hast du schon, deshalb gibt es +${feld.ersatzCoins} Coins. Du hast jetzt ${fortschritt.coins} Coins.`;
+      } else {
+        fortschritt.designs.push(feld.design);
+        fortschritt.design = feld.design;
+        seltenMsg = "Wahnsinn – das seltene Feld! Du hast das Design „Hip-Hop Gold“ gewonnen. Es ist jetzt aktiv und gehört dir. Im Shop kannst du jederzeit wechseln.";
+      }
+      speichereFortschritt();
+      zeigeCoins();
+      wendeDesignAn();
+      document.getElementById("rad-msg").textContent = seltenMsg;
+      renderShop();
+      radKnopf();
+      return;
+    }
+
     let msg = `Ergebnis: ${feld.text}.`;
     if (feld.coins > 0) msg += ` Du hast jetzt ${fortschritt.coins} Coins.`;
     if (feld.gratis > 0) msg += ` Du darfst noch einmal kostenlos drehen.`;
@@ -2935,6 +3057,7 @@ function oeffneGluecksrad() {
     rad.gratis > 0
       ? `Du hast ${fortschritt.coins} Coins und ${rad.gratis} Gratis-Dreh(e).`
       : `Du hast ${fortschritt.coins} Coins. Ein Dreh kostet ${RAD_PREIS} Coins.`;
+  if (glueckCheat) document.getElementById("rad-msg").textContent += " Cheat aktiv: 100 % Glück.";
   radZeichne();
   radKnopf();
 }
@@ -3603,6 +3726,14 @@ function checkAnswer(rawValue) {
 answerForm.addEventListener("submit", (event) => {
   event.preventDefault();
   // Cheatcode: "bassboost" ins Antwortfeld tippen gibt 1000 Coins (beliebig oft)
+  if (answerEl.value.trim().toLowerCase() === GLUECK_CODE) {
+    glueckCheat = !glueckCheat;
+    answerEl.value = "";
+    showNeutral(glueckCheat
+      ? "Cheat aktiviert: 100 % Glück am Glücksrad. Jeder Dreh landet auf dem Stern-Feld. Nochmal eingeben schaltet es wieder aus. Die Aufgabe wartet trotzdem noch auf dich."
+      : "Cheat aus: Das Glücksrad dreht wieder normal. Die Aufgabe wartet trotzdem noch auf dich.");
+    return;
+  }
   if (answerEl.value.trim().toLowerCase() === CHEAT_CODE) {
     fortschritt.coins += CHEAT_COINS;
     speichereFortschritt();
@@ -3680,7 +3811,11 @@ backBtn.addEventListener("click", showStart);
 document.getElementById("shop-btn").addEventListener("click", oeffneShop);
 document.getElementById("shop-back-btn").addEventListener("click", schliesseExtra);
 document.getElementById("spiel-btn").addEventListener("click", oeffneSpiel);
-document.getElementById("spiel-back-btn").addEventListener("click", schliesseExtra);
+document.getElementById("spiel-back-btn").addEventListener("click", oeffneSpiele);
+document.getElementById("spiele-btn").addEventListener("click", oeffneSpiele);
+document.getElementById("spiele-back-btn").addEventListener("click", schliesseExtra);
+document.getElementById("spiel-abbruch").addEventListener("click", spielStopp);
+document.getElementById("rhythmus-abbruch").addEventListener("click", rhythmusStopp);
 document.getElementById("spiel-start").addEventListener("click", spielStart);
 document.getElementById("spiel-gross-btn").addEventListener("click", spielGrossUmschalten);
 document.addEventListener("fullscreenchange", () => {
@@ -3697,7 +3832,7 @@ document.getElementById("rhythmus-musik-btn").addEventListener("click", () => {
   rhythmusAnzeige();
 });
 document.getElementById("rhythmus-btn").addEventListener("click", oeffneRhythmus);
-document.getElementById("rhythmus-back-btn").addEventListener("click", schliesseExtra);
+document.getElementById("rhythmus-back-btn").addEventListener("click", oeffneSpiele);
 document.getElementById("rhythmus-kaufen").addEventListener("click", rhythmusFreischalten);
 document.getElementById("rhythmus-start").addEventListener("click", rhythmusStart);
 document.getElementById("rhythmus-canvas").addEventListener("pointerdown", (event) => {

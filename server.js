@@ -90,7 +90,7 @@ async function piJson(prompt) {
 
   try {
     const { stdout, stderr } = await execAsync(cmd, {
-      timeout: 45000,
+      timeout: 90000,
       maxBuffer: 200000,
       cwd: __dirname
     });
@@ -684,37 +684,97 @@ const server = http.createServer(async (req, res) => {
       const thema = String(daten.thema || '').trim().slice(0, 120);
       if (!thema) return json(res, 400, { fehler: 'Bitte gib ein Thema ein.' });
 
+      // Schwierigkeit waehlt der Nutzer selbst (leicht, mittel, schwer). Unbekanntes = mittel.
+      // Die drei Stufen muessen sich klar unterscheiden: Anzahl der Schritte, Zahlen, Einkleidung.
+      const stufenText = {
+        leicht: `LEICHT.
+- Die einfachste sinnvolle Aufgabe zu diesem Thema: Grundwissen abfragen oder Werte direkt in die Grundformel einsetzen. Hoechstens ZWEI kleine Schritte.
+- Nur kleine, glatte ganze Zahlen. Das Ergebnis ist eine ganze Zahl.
+- Keine Geschichte drumherum, die Aufgabe ist ein kurzer Satz.`,
+        mittel: `MITTEL.
+- Typische Uebungsaufgabe aus dem Schulbuch mit ZWEI bis DREI Schritten, z. B. Formel umstellen, Klammern aufloesen oder eine kurze Sachaufgabe (hoechstens zwei Saetze).
+- Groessere Zahlen oder Kommazahlen kommen vor, das Ergebnis geht aber glatt auf.
+- Deutlich schwerer als reines Einsetzen. Aber KEINE verschachtelte Aufgabe mit mehreren Bedingungen, das waere schon schwer.`,
+        schwer: `SEHR SCHWER (Niveau Klassenarbeit Klasse 10-12, letzte Aufgabe).
+- VIER bis FUENF Schritte, als Sachaufgabe eingekleidet. Der Schueler muss den Ansatz selbst finden und eine Gleichung aufstellen.
+- Rueckwaertsdenken, Umstellen der Formel UND zwei Ideen kombinieren. Eine typische Falle einbauen, bei der der naheliegende Rechenweg falsch ist.
+- Die Aufgabe muss trotzdem eindeutig loesbar sein. Wenn du dich verrechnest, ist die Aufgabe wertlos: Baue sie deshalb streng rueckwaerts aus der Loesung.`
+      };
+      const stufe = Object.keys(stufenText).includes(daten.stufe) ? daten.stufe : 'mittel';
+
+      // Anzahl: ohne Angabe eine Aufgabe (wie bisher), sonst 1 bis 5 in einer Runde
+      const alsListe = daten.anzahl !== undefined;
+      const anzahl = Math.min(5, Math.max(1, Math.round(Number(daten.anzahl)) || 1));
+      const vermeiden = (Array.isArray(daten.vermeiden) ? daten.vermeiden : [])
+        .map((f) => String(f || '').replace(/\s+/g, ' ').trim().slice(0, 200))
+        .filter(Boolean)
+        .slice(-15);
+      const schluessel = (frage) => String(frage).toLowerCase().replace(/\s+/g, ' ').trim();
+      const antworte = (liste, extra) => {
+        const fertig = liste.map((a) => ({ ...a, ...extra }));
+        return json(res, 200, alsListe ? { aufgaben: fertig, thema, ...extra } : fertig[0]);
+      };
+
+      // Bei einer Runde zwei Aufgaben mehr bestellen: Aufgaben, bei denen Pi sich in der
+      // Loesung selbst korrigiert oder widerspricht, werden unten aussortiert.
+      const bestellt = anzahl > 1 ? anzahl + 2 : 1;
+      const unsicher = (a) => a.erklaerung.length > 700
+        || /\b(moment|widerspruch|hm+|ugh|nochmal|rechne neu|ich gebe auf|ich nehme|ich waehle|ich wähle|lass mich|lasse mich)\b/i.test(a.erklaerung);
+
       const prompt = `Du bist ein Lern-Tutor fuer Schueler (Klasse 9-12).
-Erstelle genau EINE Uebungsaufgabe zum Thema: "${thema}".
-Schwierigkeit: mittel. Die Aufgabe muss fachlich richtig, eindeutig und verstaendlich sein.
-Gib NUR ein JSON-Objekt zurueck (ohne Markdown) mit genau diesen Feldern:
-{"frage":"...","musterAntwort":"...","hinweis":"...","erklaerung":"..."}
-- musterAntwort: kurze richtige Antwort, bei Zahlen nach Moeglichkeit mit Einheit.
+Erstelle genau ${bestellt} ${bestellt === 1 ? 'Uebungsaufgabe' : 'VERSCHIEDENE Uebungsaufgaben'} zum Thema: "${thema}".
+Schwierigkeit: ${stufenText[stufe]}. Halte dich bei jeder Aufgabe genau an diese Schwierigkeit.
+Jede Aufgabe muss fachlich richtig, eindeutig und verstaendlich sein. Rechne jede Loesung nach.
+${bestellt > 1 ? 'Die Aufgaben muessen sich deutlich unterscheiden: andere Zahlen, andere Situation und, wo es geht, ein anderer Aufgabentyp. Keine Aufgabe darf nur eine Umformulierung einer anderen sein.\n' : ''}${vermeiden.length ? `Diese Aufgaben gab es schon, erstelle keine davon noch einmal:\n${vermeiden.map((f) => `- ${f}`).join('\n')}\n` : ''}Gib NUR ein JSON-Objekt zurueck (ohne Markdown) in genau dieser Form:
+{"aufgaben":[{"frage":"...","erklaerung":"...","musterAntwort":"...","hinweis":"..."}]}
+- aufgaben: genau ${bestellt} Eintraege.
+- frage: der VOLLSTAENDIGE Aufgabentext mit allen Angaben und Zahlen, die man zum Loesen braucht, und am Ende genau EINE Frage nach genau EINEM Ergebnis (eine Zahl oder ein kurzer Begriff). Keine Teilaufgaben, kein "erklaere" oder "begruende".
+- erklaerung: der Loesungsweg zur frage, Schritt fuer Schritt gerechnet, in 1-3 kurzen Saetzen. Nur der fertige richtige Weg: keine Wiederholung des Aufgabentexts, keine Korrekturen, kein "Moment" oder "Rueckwaerts".
+- musterAntwort: genau das Endergebnis aus der erklaerung, kurz, bei Zahlen nach Moeglichkeit mit Einheit. Sie darf der erklaerung nie widersprechen.
 - hinweis: hilft weiter, ohne die Loesung zu verraten.
-- erklaerung: kurzer Loesungsweg in 1-2 Saetzen.
+Waehle die Zahlen so, dass die Ergebnisse glatt aufgehen oder hoechstens zwei Nachkommastellen haben und keine Personen oder Stueckzahlen gerundet werden muessen. Rechne jede Aufgabe vor dem Aufschreiben selbst durch.
 Keine weiteren Felder.`;
 
       try {
         const ki = await piJson(prompt);
-        const aufgabe = {
-          frage: String(ki.frage || '').trim(),
-          musterAntwort: String(ki.musterAntwort ?? '').trim(),
-          hinweis: String(ki.hinweis || '').trim(),
-          erklaerung: String(ki.erklaerung || '').trim(),
-          thema,
-          quelle: 'Pi'
-        };
-        if (!aufgabe.frage || !aufgabe.musterAntwort) {
-          throw new Error('Pi hat eine unvollstaendige Aufgabe geliefert.');
+        const roh = Array.isArray(ki.aufgaben) ? ki.aufgaben : [ki];
+        const gesehen = new Set(vermeiden.map(schluessel));
+        const liste = [];
+        for (const eintrag of roh) {
+          const a = {
+            frage: String((eintrag && eintrag.frage) || '').trim(),
+            musterAntwort: String((eintrag && eintrag.musterAntwort) ?? '').trim(),
+            hinweis: String((eintrag && eintrag.hinweis) || '').trim(),
+            erklaerung: String((eintrag && eintrag.erklaerung) || '').trim(),
+            thema
+          };
+          if (!a.frage || !a.musterAntwort || unsicher(a) || gesehen.has(schluessel(a.frage))) continue;
+          gesehen.add(schluessel(a.frage));
+          liste.push(a);
+          if (liste.length === anzahl) break;
         }
-        return json(res, 200, aufgabe);
+        if (liste.length === 0) {
+          throw new Error('Pi hat keine vollstaendige Aufgabe geliefert.');
+        }
+        return antworte(liste, { stufe, quelle: 'Pi' });
       } catch (piFehler) {
         if (erkenneThema(thema)) {
-          const lokal = erstelleAufgabe(thema);
-          lokal.quelle = 'Lokal';
-          lokal.fallback = true;
-          lokal.piFehler = String(piFehler.message || 'Pi nicht erreichbar').slice(0, 160);
-          return json(res, 200, lokal);
+          // Lokaler Ersatz: kennt keine Stufen, deshalb wird keine Stufe gemeldet
+          const gesehen = new Set(vermeiden.map(schluessel));
+          const liste = [];
+          for (let versuch = 0; versuch < 60 && liste.length < anzahl; versuch++) {
+            const lokal = erstelleAufgabe(thema);
+            if (gesehen.has(schluessel(lokal.frage))) continue;
+            gesehen.add(schluessel(lokal.frage));
+            liste.push(lokal);
+          }
+          if (liste.length > 0) {
+            return antworte(liste, {
+              quelle: 'Lokal',
+              fallback: true,
+              piFehler: String(piFehler.message || 'Pi nicht erreichbar').slice(0, 160)
+            });
+          }
         }
         return json(res, 502, {
           fehler: `Pi konnte zu „${thema}“ keine Aufgabe erstellen: ${String(piFehler.message || 'unbekannter Fehler').slice(0, 200)}`
