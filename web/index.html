@@ -374,6 +374,17 @@ button {
   white-space: nowrap;
 }
 
+.coin-badge {
+  display: inline-block;
+  margin: 10px 0 0;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: #fef7c3;
+  color: #854a0e;
+  font-size: 0.95rem;
+  font-weight: 700;
+}
+
 .divider {
   border: 0;
   border-top: 1px solid var(--line);
@@ -508,6 +519,414 @@ button {
   border: 0;
 }
 
+.shop-btn {
+  margin: 10px 0 0 8px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: #fff;
+  font-size: 0.95rem;
+  font-weight: 700;
+}
+
+.shop-btn:hover {
+  background: var(--accent-dark);
+}
+
+.spiel-canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin-bottom: 12px;
+  border: 2px solid var(--line);
+  border-radius: 14px;
+  touch-action: manipulation;
+  cursor: pointer;
+}
+
+.rad-wrap {
+  position: relative;
+  width: min(320px, 100%);
+  margin: 0 auto 12px;
+}
+
+.rad-canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.rad-zeiger {
+  position: absolute;
+  top: -6px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 0;
+  height: 0;
+  border-left: 12px solid transparent;
+  border-right: 12px solid transparent;
+  border-top: 22px solid var(--accent);
+  z-index: 1;
+}
+
+.shop-item {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px;
+  margin-bottom: 10px;
+  border: 2px solid var(--line);
+  border-radius: 14px;
+  background: #f8fafc;
+}
+
+.shop-item.aktiv {
+  border-color: var(--accent);
+}
+
+.shop-vorschau {
+  flex: 0 0 auto;
+  width: 72px;
+  height: 56px;
+  display: grid;
+  place-items: center;
+  border: 1px solid rgba(0, 0, 0, 0.25);
+  border-radius: 8px;
+}
+
+.shop-vorschau span {
+  display: block;
+  width: 46px;
+  height: 30px;
+  border-radius: 4px;
+  border-bottom: 8px solid transparent;
+}
+
+.shop-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.shop-name {
+  margin: 0 0 2px;
+  font-weight: 700;
+}
+
+.shop-text {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.88rem;
+  line-height: 1.4;
+}
+
+.shop-kaufen {
+  flex: 0 0 auto;
+  width: auto;
+  height: 44px;
+  padding: 0 14px;
+  font-size: 0.9rem;
+  white-space: nowrap;
+}
+
+.shop-kaufen:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+@media (max-width: 520px) {
+  .shop-item {
+    flex-wrap: wrap;
+  }
+
+  .shop-kaufen {
+    width: 100%;
+  }
+}
+
+/* ------------------------------------------------------------------
+   Designs aus dem Shop. Jedes Design setzt eigene Farben, Schrift,
+   Ecken, Rahmen und Schatten. Ohne data-design gilt das Standard-Design.
+   ------------------------------------------------------------------ */
+body[data-design="nacht"] {
+  --bg: #0b1020; --card: #151b2e; --ink: #e6e9f2; --muted: #98a2b8;
+  --accent: #7c8cff; --accent-dark: #96a3ff;
+  --success-bg: #0f2a1f; --success-ink: #6ee7a8; --error-bg: #32161a; --error-ink: #ff9d94;
+  --tip-bg: #2c2410; --tip-border: #6b5518; --line: #2a3350;
+  --shadow: 0 24px 60px rgba(0, 0, 0, 0.5);
+  --page-bg: radial-gradient(circle at top, #1c2550, #0b1020 60%);
+  --surface: #1c2440; --surface-hover: #27325a; --field: #0f1528;
+  --on-accent: #0b1020; --accent-strong: #b4beff;
+  --badge-bg: #3a2f0c; --badge-ink: #ffd666; --tip-ink: #ffe2a0;
+  --next-bg: #e6e9f2; --next-ink: #0b1020;
+  --radius: 24px; --radius-s: 14px; --bw: 2px; --card-line: #2a3350;
+  --font: system-ui, -apple-system, "Segoe UI", sans-serif;
+  --btn-shadow: none; --focus: rgba(124, 140, 255, 0.3);
+}
+
+body[data-design="neon"] {
+  --bg: #05010d; --card: #0d0520; --ink: #f5eaff; --muted: #b79ad6;
+  --accent: #ff2bd6; --accent-dark: #ff6be3;
+  --success-bg: #031f18; --success-ink: #39ffb0; --error-bg: #2a0512; --error-ink: #ff6b8b;
+  --tip-bg: #1a1503; --tip-border: #ffe600; --line: #3b1a6b;
+  --shadow: 0 0 40px rgba(0, 229, 255, 0.45);
+  --page-bg:
+    repeating-linear-gradient(0deg, rgba(255, 43, 214, 0.1) 0 1px, transparent 1px 40px),
+    repeating-linear-gradient(90deg, rgba(0, 229, 255, 0.1) 0 1px, transparent 1px 40px),
+    #05010d;
+  --surface: #160a33; --surface-hover: #26104f; --field: #05010d;
+  --on-accent: #05010d; --accent-strong: #00e5ff;
+  --badge-bg: #1a1503; --badge-ink: #ffe600; --tip-ink: #ffe600;
+  --next-bg: #00e5ff; --next-ink: #05010d;
+  --radius: 4px; --radius-s: 2px; --bw: 2px; --card-line: #00e5ff;
+  --font: "Courier New", ui-monospace, monospace;
+  --btn-shadow: 0 0 18px rgba(255, 43, 214, 0.7); --focus: rgba(0, 229, 255, 0.4);
+}
+
+body[data-design="papier"] {
+  --bg: #f6efdc; --card: #fffdf5; --ink: #2b2a33; --muted: #6f6a5c;
+  --accent: #1d4ed8; --accent-dark: #1e3a8a;
+  --success-bg: #eaf5e4; --success-ink: #2f6b1f; --error-bg: #fbe9e4; --error-ink: #b3261e;
+  --tip-bg: #fff6c9; --tip-border: #e5c84a; --line: #b9c6dc;
+  --shadow: 5px 7px 0 rgba(43, 42, 51, 0.18);
+  --page-bg:
+    repeating-linear-gradient(0deg, rgba(29, 78, 216, 0.13) 0 1px, transparent 1px 24px),
+    repeating-linear-gradient(90deg, rgba(29, 78, 216, 0.13) 0 1px, transparent 1px 24px),
+    #f6efdc;
+  --surface: #f4eed9; --surface-hover: #e6ecfb; --field: #fffdf5;
+  --on-accent: #ffffff; --accent-strong: #1e3a8a;
+  --badge-bg: #fff6c9; --badge-ink: #7a5b00; --tip-ink: #5c4400;
+  --next-bg: #2b2a33; --next-ink: #fffdf5;
+  --radius: 6px; --radius-s: 4px; --bw: 2px; --card-line: #2b2a33;
+  --font: Georgia, "Times New Roman", serif;
+  --btn-shadow: none; --focus: rgba(29, 78, 216, 0.2);
+}
+
+body[data-design="comic"] {
+  --bg: #ffd60a; --card: #ffffff; --ink: #111111; --muted: #444444;
+  --accent: #ff3b30; --accent-dark: #d92a20;
+  --success-bg: #b8f5c8; --success-ink: #0b5a23; --error-bg: #ffc9c4; --error-ink: #8f1209;
+  --tip-bg: #cfe8ff; --tip-border: #111111; --line: #111111;
+  --shadow: 8px 8px 0 #111111;
+  --page-bg: radial-gradient(rgba(17, 17, 17, 0.22) 1.5px, transparent 1.6px) 0 0 / 18px 18px, #ffd60a;
+  --surface: #ffffff; --surface-hover: #7ee0ff; --field: #ffffff;
+  --on-accent: #ffffff; --accent-strong: #111111;
+  --badge-bg: #111111; --badge-ink: #ffd60a; --tip-ink: #111111;
+  --next-bg: #111111; --next-ink: #ffd60a;
+  --radius: 0px; --radius-s: 0px; --bw: 3px; --card-line: #111111;
+  --font: "Trebuchet MS", "Segoe UI", system-ui, sans-serif;
+  --btn-shadow: 4px 4px 0 #111111; --focus: rgba(255, 59, 48, 0.3);
+}
+
+body[data-design="terminal"] {
+  --bg: #000000; --card: #000000; --ink: #33ff66; --muted: #1faa44;
+  --accent: #33ff66; --accent-dark: #7dffa0;
+  --success-bg: #001a08; --success-ink: #7dffa0; --error-bg: #1a0000; --error-ink: #ff5555;
+  --tip-bg: #0a0a00; --tip-border: #cccc33; --line: #1faa44;
+  --shadow: none;
+  --page-bg: repeating-linear-gradient(0deg, rgba(51, 255, 102, 0.07) 0 1px, transparent 1px 3px), #000000;
+  --surface: #000000; --surface-hover: #06310f; --field: #000000;
+  --on-accent: #000000; --accent-strong: #7dffa0;
+  --badge-bg: #000000; --badge-ink: #cccc33; --tip-ink: #cccc33;
+  --next-bg: #33ff66; --next-ink: #000000;
+  --radius: 0px; --radius-s: 0px; --bw: 1px; --card-line: #33ff66;
+  --font: "Courier New", ui-monospace, monospace;
+  --btn-shadow: none; --focus: rgba(51, 255, 102, 0.35);
+}
+
+body[data-design="gameboy"] {
+  --bg: #9bbc0f; --card: #8bac0f; --ink: #0f380f; --muted: #306230;
+  --accent: #0f380f; --accent-dark: #306230;
+  --success-bg: #cfe38a; --success-ink: #0f380f; --error-bg: #306230; --error-ink: #e3f0a8;
+  --tip-bg: #cfe38a; --tip-border: #0f380f; --line: #306230;
+  --shadow: 0 0 0 6px #0f380f, 14px 14px 0 #306230;
+  --page-bg: repeating-linear-gradient(0deg, rgba(15, 56, 15, 0.09) 0 2px, transparent 2px 4px), #9bbc0f;
+  --surface: #9bbc0f; --surface-hover: #cfe38a; --field: #cfe38a;
+  --on-accent: #9bbc0f; --accent-strong: #0f380f;
+  --badge-bg: #0f380f; --badge-ink: #9bbc0f; --tip-ink: #0f380f;
+  --next-bg: #0f380f; --next-ink: #9bbc0f;
+  --radius: 0px; --radius-s: 0px; --bw: 4px; --card-line: #0f380f;
+  --font: "Courier New", ui-monospace, monospace;
+  --btn-shadow: 4px 4px 0 #306230; --focus: rgba(15, 56, 15, 0.3);
+}
+
+body[data-design="zeitung"] {
+  --bg: #f4f1ea; --card: #f4f1ea; --ink: #111111; --muted: #555555;
+  --accent: #111111; --accent-dark: #333333;
+  --success-bg: #e4eadb; --success-ink: #1f4d1a; --error-bg: #f1dcd6; --error-ink: #8a1c10;
+  --tip-bg: #ebe6d8; --tip-border: #111111; --line: #111111;
+  --shadow: none;
+  --page-bg: #f4f1ea;
+  --surface: #f4f1ea; --surface-hover: #e3dece; --field: #ffffff;
+  --on-accent: #f4f1ea; --accent-strong: #111111;
+  --badge-bg: #111111; --badge-ink: #f4f1ea; --tip-ink: #111111;
+  --next-bg: #111111; --next-ink: #f4f1ea;
+  --radius: 0px; --radius-s: 0px; --bw: 1px; --card-line: #111111;
+  --font: "Times New Roman", Georgia, serif;
+  --btn-shadow: none; --focus: rgba(0, 0, 0, 0.2);
+}
+
+body[data-design="zucker"] {
+  --bg: #ffe4f1; --card: #ffffff; --ink: #5b2a6e; --muted: #a070b0;
+  --accent: #ff5fa2; --accent-dark: #f03d88;
+  --success-bg: #dcfff0; --success-ink: #0f7a52; --error-bg: #ffe1e6; --error-ink: #c2255c;
+  --tip-bg: #fff4c2; --tip-border: #ffd43b; --line: #ffc2dd;
+  --shadow: 0 14px 0 #ffb3d4, 0 34px 50px rgba(255, 95, 162, 0.25);
+  --page-bg:
+    radial-gradient(circle at 15% 18%, rgba(255, 255, 255, 0.9) 0 46px, transparent 47px),
+    radial-gradient(circle at 85% 72%, rgba(255, 255, 255, 0.7) 0 80px, transparent 81px),
+    linear-gradient(180deg, #ffd6ec, #d6e8ff);
+  --surface: #fff0f7; --surface-hover: #ffd6ea; --field: #ffffff;
+  --on-accent: #ffffff; --accent-strong: #c2255c;
+  --badge-bg: #fff4c2; --badge-ink: #b06a00; --tip-ink: #8a5a00;
+  --next-bg: #7c4dff; --next-ink: #ffffff;
+  --radius: 40px; --radius-s: 22px; --bw: 3px; --card-line: #ffb3d4;
+  --font: "Comic Sans MS", "Chalkboard SE", "Trebuchet MS", sans-serif;
+  --btn-shadow: 0 6px 0 #d63384; --focus: rgba(255, 95, 162, 0.3);
+}
+
+body[data-design="glas"] {
+  --bg: #c850c0; --card: rgba(255, 255, 255, 0.18); --ink: #ffffff; --muted: rgba(255, 255, 255, 0.85);
+  --accent: #ffffff; --accent-dark: #ffe9d6;
+  --success-bg: rgba(6, 95, 70, 0.55); --success-ink: #eafff5; --error-bg: rgba(159, 18, 57, 0.6); --error-ink: #fff0f2;
+  --tip-bg: rgba(0, 0, 0, 0.22); --tip-border: rgba(255, 255, 255, 0.5); --line: rgba(255, 255, 255, 0.45);
+  --shadow: 0 30px 80px rgba(60, 20, 80, 0.4);
+  --page-bg: linear-gradient(160deg, #ff7e5f 0%, #feb47b 30%, #c850c0 65%, #4158d0 100%) fixed;
+  --surface: rgba(255, 255, 255, 0.16); --surface-hover: rgba(255, 255, 255, 0.34); --field: rgba(0, 0, 0, 0.18);
+  --on-accent: #b4307a; --accent-strong: #ffffff;
+  --badge-bg: rgba(0, 0, 0, 0.25); --badge-ink: #ffffff; --tip-ink: #ffffff;
+  --next-bg: #ffffff; --next-ink: #7c2d92;
+  --radius: 36px; --radius-s: 22px; --bw: 1px; --card-line: rgba(255, 255, 255, 0.5);
+  --font: "Avenir Next", "Segoe UI", system-ui, sans-serif;
+  --btn-shadow: 0 10px 30px rgba(0, 0, 0, 0.2); --focus: rgba(255, 255, 255, 0.4);
+}
+
+body[data-design] { font-family: var(--font); background: var(--page-bg); }
+body[data-design] .card { border: var(--bw) solid var(--card-line); border-radius: var(--radius); }
+body[data-design] button { border-radius: var(--radius-s); }
+body[data-design] .mode-switch { background: var(--surface); border-radius: var(--radius-s); }
+body[data-design] .mode-btn.active { background: var(--card); box-shadow: none; }
+body[data-design] input { background: var(--field); border-width: var(--bw); border-radius: var(--radius-s); }
+body[data-design] input:focus { box-shadow: 0 0 0 4px var(--focus); }
+body[data-design] input:disabled { background: var(--surface); }
+body[data-design] #check,
+body[data-design] .primary-btn,
+body[data-design] .shop-btn { color: var(--on-accent); box-shadow: var(--btn-shadow); }
+body[data-design] .choice-btn,
+body[data-design] .topic-btn,
+body[data-design] .shop-item { background: var(--surface); border-width: var(--bw); border-radius: var(--radius-s); }
+body[data-design] .choice-btn:hover,
+body[data-design] .topic-btn:hover { background: var(--surface-hover); border-color: var(--accent); }
+body[data-design] .topic-btn.selected { background: var(--surface-hover); color: var(--accent-strong); }
+body[data-design] .topic-badge { background: var(--surface-hover); color: var(--accent-strong); }
+body[data-design] .level-badge,
+body[data-design] .coin-badge { background: var(--badge-bg); color: var(--badge-ink); }
+body[data-design] .solution,
+body[data-design] .feedback.neutral { background: var(--surface); border-color: var(--line); color: var(--ink); border-radius: var(--radius-s); }
+body[data-design] .feedback { border-width: var(--bw); border-radius: var(--radius-s); }
+body[data-design] .feedback.success { border-color: var(--success-ink); }
+body[data-design] .feedback.error { border-color: var(--error-ink); }
+body[data-design] .tip { color: var(--tip-ink); border-width: var(--bw); border-radius: var(--radius-s); }
+body[data-design] .next-btn,
+body[data-design] .next-btn:hover { background: var(--next-bg); color: var(--next-ink); }
+body[data-design] .level-badge,
+body[data-design] .coin-badge,
+body[data-design] .topic-badge,
+body[data-design] .shop-btn { border-radius: var(--radius-s); }
+
+body[data-design="neon"] h1 { text-transform: uppercase; letter-spacing: 0.04em; color: #00e5ff; text-shadow: 0 0 12px #00e5ff, 0 0 30px #ff2bd6; }
+body[data-design="neon"] #question { text-shadow: 0 0 10px rgba(255, 43, 214, 0.6); }
+body[data-design="papier"] h1 { font-style: italic; letter-spacing: 0; text-decoration: underline wavy var(--accent) 2px; text-underline-offset: 8px; }
+body[data-design="papier"] .topic-btn,
+body[data-design="papier"] .choice-btn,
+body[data-design="papier"] .shop-item { border-style: dashed; }
+body[data-design="comic"] h1 { text-transform: uppercase; font-weight: 900; letter-spacing: 0; text-shadow: 3px 3px 0 #ffffff; }
+body[data-design="comic"] #check,
+body[data-design="comic"] .primary-btn,
+body[data-design="comic"] .next-btn,
+body[data-design="comic"] .shop-btn,
+body[data-design="comic"] .coin-badge { border: 3px solid #111111; }
+body[data-design="comic"] .task-label,
+body[data-design="comic"] .eyebrow { color: #111111; font-weight: 900; }
+
+/* Terminal: keine Karte, alles linksbündig, wie eine Kommandozeile */
+body[data-design="terminal"] { place-items: start center; }
+body[data-design="terminal"] .app { width: min(100%, 900px); }
+body[data-design="terminal"] header { text-align: left; }
+body[data-design="terminal"] .subtitle { margin-left: 0; }
+body[data-design="terminal"] h1::before { content: "> "; }
+body[data-design="terminal"] h1::after { content: "_"; }
+body[data-design="terminal"] #question::before { content: "$ "; color: var(--muted); }
+body[data-design="terminal"] .task-label::before { content: "// "; }
+body[data-design="terminal"] .card { border-style: dashed; padding: 18px; }
+body[data-design="terminal"] .topic-btn,
+body[data-design="terminal"] .choice-btn { text-align: left; }
+body[data-design="terminal"] .topic-btn::before,
+body[data-design="terminal"] .choice-btn::before { content: "[ ] "; }
+body[data-design="terminal"] .topic-btn.selected::before { content: "[x] "; }
+body[data-design="terminal"] .text-btn { text-decoration: none; }
+body[data-design="terminal"] .text-btn::before { content: "["; }
+body[data-design="terminal"] .text-btn::after { content: "]"; }
+
+/* 8-Bit: alles fett, groß geschrieben, klobige Rahmen */
+body[data-design="gameboy"] { font-weight: 700; }
+body[data-design="gameboy"] h1,
+body[data-design="gameboy"] button,
+body[data-design="gameboy"] .task-label { text-transform: uppercase; letter-spacing: 0.06em; }
+body[data-design="gameboy"] #question { padding: 14px; border: 4px solid #0f380f; background: #cfe38a; }
+body[data-design="gameboy"] .eyebrow { color: #306230; }
+body[data-design="gameboy"] .topic-list,
+body[data-design="gameboy"] .choices { grid-template-columns: 1fr; }
+body[data-design="gameboy"] button:active { transform: translate(3px, 3px); box-shadow: none; }
+
+/* Zeitung: breite Seite, Kopfzeile mit Linien, keine Karte, drei Spalten */
+body[data-design="zeitung"] { place-items: start center; }
+body[data-design="zeitung"] .app { width: min(100%, 880px); }
+body[data-design="zeitung"] header { padding: 14px 0; border-top: 6px double #111111; border-bottom: 2px solid #111111; }
+body[data-design="zeitung"] h1 { font-size: clamp(2.4rem, 8vw, 4rem); text-transform: uppercase; letter-spacing: 0.02em; font-weight: 900; }
+body[data-design="zeitung"] .subtitle { font-style: italic; }
+body[data-design="zeitung"] .card { border: 0; border-bottom: 6px double #111111; padding: 8px 0 24px; }
+body[data-design="zeitung"] #question { font-style: italic; font-size: clamp(1.7rem, 5vw, 2.5rem); border-left: 6px solid #111111; padding-left: 16px; }
+body[data-design="zeitung"] .start-title { font-size: clamp(1.6rem, 5vw, 2.3rem); border-bottom: 1px solid #111111; padding-bottom: 6px; }
+body[data-design="zeitung"] .topic-list { grid-template-columns: repeat(3, 1fr); gap: 0; }
+body[data-design="zeitung"] .topic-list .topic-btn + .topic-btn { border-left-width: 0; }
+body[data-design="zeitung"] .start-text::first-letter { font-size: 2.6em; font-weight: 900; float: left; line-height: 0.9; padding-right: 6px; }
+body[data-design="zeitung"] .text-btn { font-style: italic; }
+
+/* Zuckerwatte: extra rund, schiefe Überschrift, Knöpfe zum Reindrücken */
+body[data-design="zucker"] h1 { color: var(--accent); transform: rotate(-2deg); text-shadow: 3px 3px 0 #ffffff; }
+body[data-design="zucker"] #check,
+body[data-design="zucker"] .primary-btn,
+body[data-design="zucker"] .next-btn,
+body[data-design="zucker"] .shop-btn { border-radius: 999px; }
+body[data-design="zucker"] .next-btn { box-shadow: 0 6px 0 #5a2fd0; }
+body[data-design="zucker"] button:active { transform: translateY(4px); box-shadow: none; }
+body[data-design="zucker"] .topic-btn:nth-child(odd) { transform: rotate(-1deg); }
+body[data-design="zucker"] .topic-btn:nth-child(even) { transform: rotate(1deg); }
+body[data-design="zucker"] #question { text-align: center; }
+
+/* Glas: durchsichtige Karte über Farbverlauf, alles weiß und zentriert */
+body[data-design="glas"] .card { backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); text-align: center; }
+body[data-design="glas"] .eyebrow { color: #ffffff; }
+body[data-design="glas"] h1 { font-weight: 300; letter-spacing: 0.02em; }
+body[data-design="glas"] input::placeholder { color: rgba(255, 255, 255, 0.7); }
+body[data-design="glas"] input { text-align: center; }
+body[data-design="glas"] #check,
+body[data-design="glas"] .primary-btn,
+body[data-design="glas"] .next-btn,
+body[data-design="glas"] .shop-btn,
+body[data-design="glas"] .mode-switch,
+body[data-design="glas"] .mode-btn { border-radius: 999px; }
+body[data-design="glas"] .mode-btn.active { background: rgba(255, 255, 255, 0.35); }
+body[data-design="glas"] .topic-btn,
+body[data-design="glas"] .shop-info { text-align: center; }
+body[data-design="glas"] .quiz-top { justify-content: center; }
+body[data-design="glas"] .shop-info { text-align: left; }
+
+@media (max-width: 520px) {
+  body[data-design="zeitung"] .topic-list { grid-template-columns: 1fr; }
+  body[data-design="zeitung"] .topic-list .topic-btn + .topic-btn { border-left-width: 1px; border-top-width: 0; }
+}
+
 [hidden] {
   display: none !important;
 }
@@ -551,7 +970,49 @@ button {
     <p class="eyebrow">Mathe-Training</p>
     <h1>Rechnen üben</h1>
     <p class="subtitle">Eine Aufgabe, eine Antwort, direktes Feedback.</p>
+    <p id="coin-badge" class="coin-badge" title="Coins bekommst du, wenn du eine Aufgabe beim ersten Versuch richtig löst: leicht 1, mittel 2, schwer 5.">🪙 <span id="coin-text">0</span> Coins</p>
+    <button id="shop-btn" type="button" class="shop-btn">Shop</button>
+    <button id="spiel-btn" type="button" class="shop-btn">Spiel</button>
+    <button id="gluecksrad-btn" type="button" class="shop-btn">Glücksrad</button>
   </header>
+
+  <section id="shop-screen" class="card" hidden>
+    <div class="quiz-top">
+      <button id="shop-back-btn" type="button" class="text-btn back-btn">← Zurück</button>
+    </div>
+    <p class="task-label">Shop</p>
+    <h2 class="start-title">Designs für deine Seite</h2>
+    <p class="start-text">Kaufe mit deinen Coins ein neues Design. Es verändert die ganze Seite. Gekaufte Designs gehören dir, du kannst jederzeit wechseln.</p>
+    <div id="shop-list"></div>
+    <p id="shop-msg" class="stufen-info" role="status" aria-live="polite"></p>
+  </section>
+
+  <section id="spiel-screen" class="card" hidden>
+    <div class="quiz-top">
+      <button id="spiel-back-btn" type="button" class="text-btn back-btn">← Zurück</button>
+    </div>
+    <p class="task-label">Mini-Spiel</p>
+    <h2 class="start-title">Beat-Hüpfer</h2>
+    <p class="start-text">Dein Ball rollt von allein los. Spring über die Lautsprecherboxen: Leertaste, Pfeil nach oben oder auf das Spielfeld tippen. Es wird immer schneller. Eine Runde kostet 5 Coins.</p>
+    <canvas id="spiel-canvas" class="spiel-canvas" width="640" height="260" aria-label="Spielfeld"></canvas>
+    <p id="spiel-msg" class="stufen-info" role="status" aria-live="polite"></p>
+    <button id="spiel-start" type="button" class="primary-btn">Spielen (5 Coins)</button>
+  </section>
+
+  <section id="gluecksrad-screen" class="card" hidden>
+    <div class="quiz-top">
+      <button id="gluecksrad-back-btn" type="button" class="text-btn back-btn">← Zurück</button>
+    </div>
+    <p class="task-label">Glücksrad</p>
+    <h2 class="start-title">Dreh das Rad</h2>
+    <p class="start-text">Ein Dreh kostet 10 Coins. Gewinnen kannst du Coins zurück oder einen Gratis-Dreh.</p>
+    <div class="rad-wrap">
+      <div class="rad-zeiger" aria-hidden="true"></div>
+      <canvas id="rad-canvas" class="rad-canvas" width="320" height="320" aria-label="Glücksrad"></canvas>
+    </div>
+    <p id="rad-msg" class="stufen-info" role="status" aria-live="polite"></p>
+    <button id="rad-dreh-btn" type="button" class="primary-btn">Drehen (10 Coins)</button>
+  </section>
 
   <section id="start-screen" class="card">
     <p class="task-label">Thema wählen</p>
@@ -575,7 +1036,7 @@ button {
 
     <p class="task-label">Eigenes Thema (KI mit Pi)</p>
     <h2 class="start-title">Beliebiges Thema üben</h2>
-    <p class="start-text">Gib ein beliebiges Thema ein, z. B. „lineare Gleichungen“, „Pythagoras“ oder „Quantenphysik“. Pi erstellt eine Aufgabe und prüft deine Antwort.</p>
+    <p class="start-text">Gib ein beliebiges Thema ein, z. B. „lineare Gleichungen“, „Pythagoras“ oder „Quantenphysik“. Pi erstellt dazu 5 verschiedene Aufgaben und prüft deine Antworten.</p>
     <p class="task-label">Schwierigkeit der KI-Aufgaben</p>
     <div id="ki-stufen-wahl" class="stufen-wahl" role="group" aria-label="Schwierigkeit der KI-Aufgaben">
       <button type="button" class="topic-btn stufe-btn" data-stufe="leicht">Leicht</button>
@@ -586,7 +1047,7 @@ button {
     <div class="ki-row">
       <label class="sr-only" for="ki-topic">Dein Thema</label>
       <input id="ki-topic" type="text" maxlength="120" placeholder="z. B. Quantenphysik">
-      <button id="ki-start-btn" type="button" class="primary-btn ki-start-btn">KI-Aufgabe mit Pi erstellen</button>
+      <button id="ki-start-btn" type="button" class="primary-btn ki-start-btn">5 KI-Aufgaben mit Pi erstellen</button>
     </div>
     <p class="ki-note">Für die Web-App brauchst du keinen eigenen API-Schlüssel. Falls Pi gerade nicht erreichbar ist, übernimmt bei bekannten Themen der lokale Generator (Rechnen, Prozent, Brüche, Gleichungen, Geometrie, Physik).</p>
     <p id="ki-start-error" class="start-error" role="status" aria-live="polite" hidden></p>
@@ -604,7 +1065,7 @@ button {
       <button type="button" class="mode-btn" data-mode="choices" aria-pressed="false">Vier Antworten</button>
     </div>
 
-    <p class="task-label">Deine Aufgabe</p>
+    <p id="task-label" class="task-label">Deine Aufgabe</p>
     <h2 id="question">Aufgabe wird geladen …</h2>
 
     <form id="answer-form" class="answer-row" novalidate>
@@ -1088,6 +1549,7 @@ const stufenWahlButtons = Array.from(document.querySelectorAll("#stufen-wahl .st
 const kiStufenWahlButtons = Array.from(document.querySelectorAll("#ki-stufen-wahl .stufe-btn"));
 const stufenInfoEl = document.getElementById("stufen-info");
 const hintEl = document.getElementById("hint");
+const taskLabelEl = document.getElementById("task-label");
 const kiTopicEl = document.getElementById("ki-topic");
 const kiStartBtn = document.getElementById("ki-start-btn");
 const kiStartErrorEl = document.getElementById("ki-start-error");
@@ -1104,13 +1566,17 @@ function ladeFortschritt() {
       return {
         punkte: Number.isFinite(Number(d.punkte)) ? Number(d.punkte) : 0,
         richtig: Number.isFinite(Number(d.richtig)) ? Number(d.richtig) : 0,
-        gesamt: Number.isFinite(Number(d.gesamt)) ? Number(d.gesamt) : 0
+        gesamt: Number.isFinite(Number(d.gesamt)) ? Number(d.gesamt) : 0,
+        coins: Number.isFinite(Number(d.coins)) && Number(d.coins) > 0 ? Math.floor(Number(d.coins)) : 0,
+        designs: Array.isArray(d.designs) ? d.designs.filter((id) => typeof id === "string") : [],
+        design: typeof d.design === "string" ? d.design : "standard",
+        spielRekord: Number.isFinite(Number(d.spielRekord)) && Number(d.spielRekord) > 0 ? Math.floor(Number(d.spielRekord)) : 0
       };
     }
   } catch (e) {
     /* localStorage nicht verfügbar */
   }
-  return { punkte: 0, richtig: 0, gesamt: 0 };
+  return { punkte: 0, richtig: 0, gesamt: 0, coins: 0, designs: [], design: "standard", spielRekord: 0 };
 }
 
 function speichereFortschritt() {
@@ -1121,15 +1587,544 @@ function speichereFortschritt() {
   }
 }
 
-function zaehleFortschritt(richtig) {
-  if (fortschrittGezaehlt) return;
+// Coins pro Aufgabe, abhängig von der Schwierigkeit
+const COINS_PRO_STUFE = { leicht: 1, mittel: 2, schwer: 5 };
+const CHEAT_CODE = "bassboost";
+const CHEAT_COINS = 1000;
+
+function zeigeCoins() {
+  document.getElementById("coin-text").textContent = String(fortschritt.coins);
+}
+
+// Zählt nur den ersten Versuch pro Aufgabe. Gibt die verdienten Coins zurück (0, wenn es keine gab).
+function zaehleFortschritt(richtig, stufe) {
+  if (fortschrittGezaehlt) return 0;
   fortschrittGezaehlt = true;
   fortschritt.gesamt += 1;
+  let coins = 0;
   if (richtig) {
+    coins = COINS_PRO_STUFE[stufe] || COINS_PRO_STUFE.mittel;
     fortschritt.richtig += 1;
     fortschritt.punkte += 10;
+    fortschritt.coins += coins;
   }
   speichereFortschritt();
+  zeigeCoins();
+  return coins;
+}
+
+// Shop: Designs, die man mit Coins kauft. farben = [Seite, Karte, Akzent] für die kleine Vorschau.
+const DESIGNS = [
+  { id: "standard", name: "Standard", text: "Hell und freundlich, mit runden Ecken.", preis: 0, farben: ["#eef2ff", "#ffffff", "#4f46e5"] },
+  { id: "nacht", name: "Nacht", text: "Dunkles Design, angenehm für die Augen am Abend.", preis: 20, farben: ["#0b1020", "#151b2e", "#7c8cff"] },
+  { id: "papier", name: "Karopapier", text: "Wie ein Matheheft: Karos, Tinte, Schreibschrift-Gefühl.", preis: 35, farben: ["#f6efdc", "#fffdf5", "#1d4ed8"] },
+  { id: "neon", name: "Neon Arcade", text: "Schwarz mit leuchtendem Pink und Cyan, eckig wie ein Spielautomat.", preis: 50, farben: ["#05010d", "#0d0520", "#ff2bd6"] },
+  { id: "comic", name: "Comic", text: "Knallgelb, dicke schwarze Rahmen, harte Schatten.", preis: 80, farben: ["#ffd60a", "#ffffff", "#ff3b30"] },
+  { id: "terminal", name: "Terminal", text: "Grüne Schrift auf Schwarz, keine Karte, alles wie in einer Kommandozeile.", preis: 40, farben: ["#000000", "#06310f", "#33ff66"] },
+  { id: "gameboy", name: "8-Bit", text: "Vier Grüntöne wie auf einer alten Spielkonsole, alles fett und groß geschrieben.", preis: 60, farben: ["#9bbc0f", "#8bac0f", "#0f380f"] },
+  { id: "zeitung", name: "Zeitung", text: "Breite Seite in Schwarz-Weiß mit großer Schlagzeile, Linien und Spalten.", preis: 70, farben: ["#f4f1ea", "#ffffff", "#111111"] },
+  { id: "zucker", name: "Zuckerwatte", text: "Rosa und extra rund, mit schiefen Knöpfen zum Reindrücken.", preis: 90, farben: ["#ffd6ec", "#ffffff", "#ff5fa2"] },
+  { id: "glas", name: "Sonnenuntergang", text: "Durchsichtige Glas-Karte über einem Farbverlauf, alles weiß und zentriert.", preis: 120, farben: ["#c850c0", "#feb47b", "#ffffff"] }
+];
+
+function besitztDesign(id) {
+  return id === "standard" || fortschritt.designs.includes(id);
+}
+
+function wendeDesignAn() {
+  const bekannt = DESIGNS.some((d) => d.id === fortschritt.design) && besitztDesign(fortschritt.design);
+  if (!bekannt) fortschritt.design = "standard";
+  if (fortschritt.design === "standard") {
+    document.body.removeAttribute("data-design");
+  } else {
+    document.body.setAttribute("data-design", fortschritt.design);
+  }
+}
+
+function renderShop(meldung = "") {
+  const liste = document.getElementById("shop-list");
+  liste.replaceChildren();
+  DESIGNS.forEach((design) => {
+    const aktiv = fortschritt.design === design.id;
+    const gekauft = besitztDesign(design.id);
+
+    const item = document.createElement("div");
+    item.className = "shop-item" + (aktiv ? " aktiv" : "");
+
+    const vorschau = document.createElement("div");
+    vorschau.className = "shop-vorschau";
+    vorschau.style.background = design.farben[0];
+    const karte = document.createElement("span");
+    karte.style.background = design.farben[1];
+    karte.style.borderBottomColor = design.farben[2];
+    vorschau.appendChild(karte);
+
+    const info = document.createElement("div");
+    info.className = "shop-info";
+    const name = document.createElement("p");
+    name.className = "shop-name";
+    name.textContent = design.name + (design.preis > 0 ? ` · ${design.preis} Coins` : " · kostenlos");
+    const text = document.createElement("p");
+    text.className = "shop-text";
+    text.textContent = design.text;
+    info.append(name, text);
+
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "primary-btn shop-kaufen";
+    if (aktiv) {
+      btn.textContent = "Aktiv";
+      btn.disabled = true;
+    } else if (gekauft) {
+      btn.textContent = "Anwenden";
+      btn.addEventListener("click", () => {
+        fortschritt.design = design.id;
+        speichereFortschritt();
+        wendeDesignAn();
+        renderShop(`Design „${design.name}“ ist jetzt aktiv.`);
+      });
+    } else if (fortschritt.coins < design.preis) {
+      btn.textContent = `Noch ${design.preis - fortschritt.coins} Coins`;
+      btn.disabled = true;
+    } else {
+      btn.textContent = `Kaufen (${design.preis})`;
+      btn.addEventListener("click", () => {
+        if (fortschritt.coins < design.preis || besitztDesign(design.id)) return;
+        fortschritt.coins -= design.preis;
+        fortschritt.designs.push(design.id);
+        fortschritt.design = design.id;
+        speichereFortschritt();
+        zeigeCoins();
+        wendeDesignAn();
+        renderShop(`Gekauft! Design „${design.name}“ ist jetzt aktiv. Du hast noch ${fortschritt.coins} Coins.`);
+      });
+    }
+
+    item.append(vorschau, info, btn);
+    liste.appendChild(item);
+  });
+  document.getElementById("shop-msg").textContent =
+    meldung || `Du hast ${fortschritt.coins} Coins. Coins bekommst du für richtig gelöste Aufgaben: leicht 1, mittel 2, schwer 5.`;
+}
+
+let bildschirmVorExtra = null;
+
+// Öffnet Shop, Spiel oder Glücksrad und merkt sich, wo man vorher war (Startseite oder Aufgabe).
+function oeffneExtra(id) {
+  const shop = document.getElementById("shop-screen");
+  const spielSeite = document.getElementById("spiel-screen");
+  const radSeite = document.getElementById("gluecksrad-screen");
+  if (shop.hidden && spielSeite.hidden && radSeite.hidden) {
+    bildschirmVorExtra = startScreen.hidden ? quizScreen : startScreen;
+  }
+  spielStopp();
+  startScreen.hidden = true;
+  quizScreen.hidden = true;
+  shop.hidden = id !== "shop-screen";
+  spielSeite.hidden = id !== "spiel-screen";
+  radSeite.hidden = id !== "gluecksrad-screen";
+}
+
+function schliesseExtra() {
+  spielStopp();
+  document.getElementById("shop-screen").hidden = true;
+  document.getElementById("spiel-screen").hidden = true;
+  document.getElementById("gluecksrad-screen").hidden = true;
+  (bildschirmVorExtra || startScreen).hidden = false;
+}
+
+function oeffneShop() {
+  oeffneExtra("shop-screen");
+  renderShop();
+}
+
+// ---------------------------------------------------------------------------
+// Mini-Spiel „Beat-Hüpfer“: Ein Ball rollt von allein, man springt über Boxen.
+// Eigene Grafik, nur mit Canvas gezeichnet. Eine Runde kostet Coins.
+// ---------------------------------------------------------------------------
+const SPIEL_PREIS = 5;
+const SPIEL_BREITE = 640;
+const SPIEL_HOEHE = 260;
+const SPIEL_BODEN = 210;
+const SPIEL_X = 90; // feste Position des Balls
+const SPIEL_RADIUS = 16;
+const SPIEL_SPRUNG = -11.5;
+const SPIEL_SCHWERKRAFT = 0.62;
+const SPIEL_FLUGZEIT = (2 * -SPIEL_SPRUNG) / SPIEL_SCHWERKRAFT; // Dauer eines Sprungs in Bildern
+
+const spiel = { laeuft: false, raf: 0, letzteZeit: 0, y: 0, vy: 0, amBoden: true, tempo: 5, strecke: 0, hindernisse: [], naechstesIn: 0 };
+
+function spielMeter() {
+  return Math.floor(spiel.strecke / 20);
+}
+
+function spielReset() {
+  spiel.y = 0;
+  spiel.vy = 0;
+  spiel.amBoden = true;
+  spiel.tempo = 5;
+  spiel.strecke = 0;
+  spiel.hindernisse = [];
+  spiel.naechstesIn = 420;
+}
+
+function spielSprung() {
+  if (!spiel.laeuft || !spiel.amBoden) return;
+  spiel.vy = SPIEL_SPRUNG;
+  spiel.amBoden = false;
+}
+
+// Rechnet das Spiel um f Bilder weiter (1 = ein Bild bei 60 Bildern pro Sekunde).
+// Gibt true zurück, wenn der Ball eine Box berührt hat.
+function spielSchritt(f) {
+  spiel.tempo = Math.min(9.5, 5 + spiel.strecke / 2500);
+  const weg = spiel.tempo * f;
+  spiel.strecke += weg;
+
+  if (!spiel.amBoden) {
+    spiel.vy += SPIEL_SCHWERKRAFT * f;
+    spiel.y += spiel.vy * f;
+    if (spiel.y >= 0) {
+      spiel.y = 0;
+      spiel.vy = 0;
+      spiel.amBoden = true;
+    }
+  }
+
+  spiel.naechstesIn -= weg;
+  if (spiel.naechstesIn <= 0) {
+    const doppelt = Math.random() < 0.25;
+    spiel.hindernisse.push({
+      x: SPIEL_BREITE + 10,
+      w: doppelt ? 56 : 24 + Math.random() * 14,
+      h: doppelt ? 26 + Math.random() * 14 : 24 + Math.random() * 34
+    });
+    // Abstand so groß, dass man nach einem Sprung sicher landet, bevor die nächste Box kommt
+    spiel.naechstesIn = spiel.tempo * SPIEL_FLUGZEIT * 1.25 + Math.random() * spiel.tempo * 30;
+  }
+
+  const mx = SPIEL_X;
+  const my = SPIEL_BODEN - SPIEL_RADIUS + spiel.y;
+  const r = SPIEL_RADIUS - 3; // etwas gnädig
+  let getroffen = false;
+  spiel.hindernisse.forEach((h) => {
+    h.x -= weg;
+    const nx = Math.max(h.x, Math.min(mx, h.x + h.w));
+    const ny = Math.max(SPIEL_BODEN - h.h, Math.min(my, SPIEL_BODEN));
+    if ((mx - nx) ** 2 + (my - ny) ** 2 < r * r) getroffen = true;
+  });
+  spiel.hindernisse = spiel.hindernisse.filter((h) => h.x + h.w > -10);
+  return getroffen;
+}
+
+function spielZeichne() {
+  const canvas = document.getElementById("spiel-canvas");
+  const ctx = canvas.getContext ? canvas.getContext("2d") : null;
+  if (!ctx) return;
+  const stil = getComputedStyle(document.body);
+  const farbe = (name, ersatz) => stil.getPropertyValue(name).trim() || ersatz;
+  const hell = farbe("--card", "#ffffff");
+  const tinte = farbe("--ink", "#172033");
+  const akzent = farbe("--accent", "#4f46e5");
+  const grau = farbe("--muted", "#667085");
+
+  ctx.fillStyle = hell;
+  ctx.fillRect(0, 0, SPIEL_BREITE, SPIEL_HOEHE);
+
+  // Hintergrund: Takt-Striche, die langsam mitlaufen
+  ctx.strokeStyle = grau;
+  ctx.globalAlpha = 0.25;
+  ctx.lineWidth = 2;
+  for (let i = 0; i < 9; i++) {
+    const x = ((i * 90 - spiel.strecke * 0.3) % 720 + 720) % 720 - 40;
+    const hoehe = 30 + ((i * 37) % 50);
+    ctx.beginPath();
+    ctx.moveTo(x, SPIEL_BODEN - 20);
+    ctx.lineTo(x, SPIEL_BODEN - 20 - hoehe);
+    ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+
+  // Boden
+  ctx.fillStyle = tinte;
+  ctx.fillRect(0, SPIEL_BODEN, SPIEL_BREITE, 4);
+  ctx.fillStyle = grau;
+  for (let i = 0; i < 12; i++) {
+    const x = ((i * 60 - spiel.strecke) % 720 + 720) % 720 - 40;
+    ctx.fillRect(x, SPIEL_BODEN + 14, 24, 3);
+  }
+
+  // Lautsprecherboxen
+  spiel.hindernisse.forEach((h) => {
+    ctx.fillStyle = tinte;
+    ctx.fillRect(h.x, SPIEL_BODEN - h.h, h.w, h.h);
+    ctx.fillStyle = hell;
+    const rad = Math.min(h.w, h.h) * 0.28;
+    ctx.beginPath();
+    ctx.arc(h.x + h.w / 2, SPIEL_BODEN - h.h / 2, rad, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = tinte;
+    ctx.beginPath();
+    ctx.arc(h.x + h.w / 2, SPIEL_BODEN - h.h / 2, rad * 0.4, 0, Math.PI * 2);
+    ctx.fill();
+  });
+
+  // Ball mit Gesicht
+  const my = SPIEL_BODEN - SPIEL_RADIUS + spiel.y;
+  ctx.fillStyle = akzent;
+  ctx.beginPath();
+  ctx.arc(SPIEL_X, my, SPIEL_RADIUS, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = hell;
+  ctx.beginPath();
+  ctx.arc(SPIEL_X + 4, my - 4, 4.5, 0, Math.PI * 2);
+  ctx.arc(SPIEL_X + 12, my - 4, 3.5, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = tinte;
+  ctx.beginPath();
+  ctx.arc(SPIEL_X + 5.5, my - 4, 2, 0, Math.PI * 2);
+  ctx.arc(SPIEL_X + 13, my - 4, 1.6, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Anzeige
+  ctx.fillStyle = tinte;
+  ctx.font = "700 18px system-ui, sans-serif";
+  ctx.textAlign = "left";
+  ctx.fillText(`${spielMeter()} m`, 14, 28);
+  ctx.textAlign = "right";
+  ctx.fillText(`Rekord: ${Math.max(fortschritt.spielRekord, spielMeter())} m`, SPIEL_BREITE - 14, 28);
+  if (!spiel.laeuft) {
+    ctx.textAlign = "center";
+    ctx.fillText(spiel.strecke > 0 ? "Autsch! Runde vorbei." : "Bereit?", SPIEL_BREITE / 2, 100);
+  }
+}
+
+function spielKnopf() {
+  const btn = document.getElementById("spiel-start");
+  const nochmal = spiel.strecke > 0 ? "Nochmal" : "Spielen";
+  if (spiel.laeuft) {
+    btn.textContent = "Läuft … spring mit Leertaste oder Tippen";
+    btn.disabled = true;
+  } else if (fortschritt.coins < SPIEL_PREIS) {
+    btn.textContent = `Noch ${SPIEL_PREIS - fortschritt.coins} Coins bis zur nächsten Runde`;
+    btn.disabled = true;
+  } else {
+    btn.textContent = `${nochmal} (${SPIEL_PREIS} Coins)`;
+    btn.disabled = false;
+  }
+}
+
+function spielEnde() {
+  spiel.laeuft = false;
+  if (spiel.raf) cancelAnimationFrame(spiel.raf);
+  spiel.raf = 0;
+  const meter = spielMeter();
+  const neuerRekord = meter > fortschritt.spielRekord;
+  if (neuerRekord) {
+    fortschritt.spielRekord = meter;
+    speichereFortschritt();
+  }
+  document.getElementById("spiel-msg").textContent = neuerRekord
+    ? `Neuer Rekord: ${meter} m! Du hast noch ${fortschritt.coins} Coins.`
+    : `Geschafft: ${meter} m. Dein Rekord: ${fortschritt.spielRekord} m. Du hast noch ${fortschritt.coins} Coins.`;
+  spielKnopf();
+  spielZeichne();
+}
+
+// Bricht eine laufende Runde ab, z. B. wenn man das Spiel verlässt.
+function spielStopp() {
+  if (spiel.laeuft) spielEnde();
+}
+
+function spielBild(zeit) {
+  if (!spiel.laeuft) return;
+  const f = Math.min(3, (zeit - spiel.letzteZeit) / (1000 / 60));
+  spiel.letzteZeit = zeit;
+  if (spielSchritt(f)) {
+    spielEnde();
+    return;
+  }
+  spielZeichne();
+  spiel.raf = requestAnimationFrame(spielBild);
+}
+
+function spielStart() {
+  if (spiel.laeuft || fortschritt.coins < SPIEL_PREIS) return;
+  const canvas = document.getElementById("spiel-canvas");
+  if (!canvas.getContext || !canvas.getContext("2d")) {
+    document.getElementById("spiel-msg").textContent = "Dein Browser kann das Spielfeld nicht anzeigen. Es wurden keine Coins abgezogen.";
+    return;
+  }
+  fortschritt.coins -= SPIEL_PREIS;
+  speichereFortschritt();
+  zeigeCoins();
+  spielReset();
+  spiel.laeuft = true;
+  spiel.letzteZeit = performance.now();
+  document.getElementById("spiel-msg").textContent = "Los! Spring über die Boxen.";
+  spielKnopf();
+  spiel.raf = requestAnimationFrame(spielBild);
+}
+
+function oeffneSpiel() {
+  oeffneExtra("spiel-screen");
+  document.getElementById("spiel-msg").textContent =
+    `Du hast ${fortschritt.coins} Coins. Dein Rekord: ${fortschritt.spielRekord} m.`;
+  spielKnopf();
+  spielZeichne();
+}
+
+// ---------------------------------------------------------------------------
+// Glücksrad: kostet Coins pro Dreh, kann Coins oder einen Gratis-Dreh geben.
+// ---------------------------------------------------------------------------
+const RAD_PREIS = 10;
+const RAD_FELDER = [
+  { label: "+5", text: "+5 Coins", coins: 5, gratis: 0, farbe: "#fde68a" },
+  { label: "0", text: "Leider nichts", coins: 0, gratis: 0, farbe: "#e5e7eb" },
+  { label: "+15", text: "+15 Coins", coins: 15, gratis: 0, farbe: "#86efac" },
+  { label: "+5", text: "+5 Coins", coins: 5, gratis: 0, farbe: "#fde68a" },
+  { label: "Niete", text: "Niete – diesmal nichts", coins: 0, gratis: 0, farbe: "#fca5a5" },
+  { label: "+25", text: "+25 Coins", coins: 25, gratis: 0, farbe: "#93c5fd" },
+  { label: "Gratis", text: "Gratis-Dreh!", coins: 0, gratis: 1, farbe: "#c4b5fd" },
+  { label: "+10", text: "+10 Coins", coins: 10, gratis: 0, farbe: "#fcd34d" }
+];
+const rad = { dreht: false, winkel: 0, gratis: 0 };
+
+function radWinkelFuerIndex(index) {
+  const seg = (Math.PI * 2) / RAD_FELDER.length;
+  return -(index * seg + seg / 2) - Math.PI / 2;
+}
+
+function radKnopf() {
+  const btn = document.getElementById("rad-dreh-btn");
+  if (rad.dreht) {
+    btn.textContent = "Rad dreht …";
+    btn.disabled = true;
+    return;
+  }
+  if (rad.gratis > 0) {
+    btn.textContent = `Gratis drehen (${rad.gratis})`;
+    btn.disabled = false;
+    return;
+  }
+  if (fortschritt.coins < RAD_PREIS) {
+    btn.textContent = `Noch ${RAD_PREIS - fortschritt.coins} Coins bis zum Dreh`;
+    btn.disabled = true;
+    return;
+  }
+  btn.textContent = `Drehen (${RAD_PREIS} Coins)`;
+  btn.disabled = false;
+}
+
+function radZeichne() {
+  const canvas = document.getElementById("rad-canvas");
+  const ctx = canvas.getContext ? canvas.getContext("2d") : null;
+  if (!ctx) return;
+  const r = canvas.width / 2;
+  const seg = (Math.PI * 2) / RAD_FELDER.length;
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  for (let i = 0; i < RAD_FELDER.length; i++) {
+    const start = rad.winkel + i * seg;
+    ctx.beginPath();
+    ctx.moveTo(r, r);
+    ctx.arc(r, r, r - 4, start, start + seg);
+    ctx.closePath();
+    ctx.fillStyle = RAD_FELDER[i].farbe;
+    ctx.fill();
+    ctx.strokeStyle = "#ffffff";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    ctx.save();
+    ctx.translate(r, r);
+    ctx.rotate(start + seg / 2);
+    ctx.textAlign = "right";
+    ctx.fillStyle = "#1f2937";
+    ctx.font = "bold 16px system-ui, sans-serif";
+    ctx.fillText(RAD_FELDER[i].label, r - 16, 5);
+    ctx.restore();
+  }
+
+  ctx.beginPath();
+  ctx.arc(r, r, 28, 0, Math.PI * 2);
+  ctx.fillStyle = "#ffffff";
+  ctx.fill();
+  ctx.strokeStyle = "#d1d5db";
+  ctx.lineWidth = 3;
+  ctx.stroke();
+  ctx.fillStyle = "#4f46e5";
+  ctx.font = "bold 14px system-ui, sans-serif";
+  ctx.textAlign = "center";
+  ctx.fillText("Dreh!", r, r + 5);
+}
+
+function radDrehen() {
+  if (rad.dreht) return;
+  if (rad.gratis > 0) {
+    rad.gratis -= 1;
+  } else {
+    if (fortschritt.coins < RAD_PREIS) return;
+    fortschritt.coins -= RAD_PREIS;
+    speichereFortschritt();
+    zeigeCoins();
+  }
+
+  const index = Math.floor(Math.random() * RAD_FELDER.length);
+  const ziel = radWinkelFuerIndex(index);
+  const aktuelle = ((rad.winkel % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+  const zielNorm = ((ziel % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+  const extra = (zielNorm - aktuelle + Math.PI * 2) % (Math.PI * 2);
+  const start = rad.winkel;
+  const ende = rad.winkel + Math.PI * 2 * 5 + extra;
+  const dauer = 3200;
+  const startZeit = performance.now();
+  rad.dreht = true;
+  radKnopf();
+  document.getElementById("rad-msg").textContent = "Das Rad dreht sich …";
+
+  function schritt(zeit) {
+    const t = Math.min(1, (zeit - startZeit) / dauer);
+    const ease = 1 - Math.pow(1 - t, 3);
+    rad.winkel = start + (ende - start) * ease;
+    radZeichne();
+    if (t < 1) {
+      requestAnimationFrame(schritt);
+      return;
+    }
+    rad.dreht = false;
+    const feld = RAD_FELDER[index];
+    if (feld.coins > 0) {
+      fortschritt.coins += feld.coins;
+      speichereFortschritt();
+      zeigeCoins();
+    }
+    if (feld.gratis > 0) rad.gratis += feld.gratis;
+
+    let msg = `Ergebnis: ${feld.text}.`;
+    if (feld.coins > 0) msg += ` Du hast jetzt ${fortschritt.coins} Coins.`;
+    if (feld.gratis > 0) msg += ` Du darfst noch einmal kostenlos drehen.`;
+    if (feld.coins === 0 && feld.gratis === 0) msg += ` Du hast jetzt ${fortschritt.coins} Coins.`;
+    document.getElementById("rad-msg").textContent = msg;
+    renderShop();
+    radKnopf();
+  }
+  requestAnimationFrame(schritt);
+}
+
+function oeffneGluecksrad() {
+  oeffneExtra("gluecksrad-screen");
+  document.getElementById("rad-msg").textContent =
+    rad.gratis > 0
+      ? `Du hast ${fortschritt.coins} Coins und ${rad.gratis} Gratis-Dreh(e).`
+      : `Du hast ${fortschritt.coins} Coins. Ein Dreh kostet ${RAD_PREIS} Coins.`;
+  radZeichne();
+  radKnopf();
+}
+
+function coinText(coins) {
+  if (coins > 0) return ` +${coins} ${coins === 1 ? "Coin" : "Coins"}.`;
+  return " Coins gibt es nur, wenn der erste Versuch stimmt.";
 }
 
 function shuffle(array) {
@@ -1294,6 +2289,9 @@ let currentChoices = [];
 let quizMode = "builtin"; // "builtin" | "ki"
 let kiTopic = "";
 let currentKiTask = null;
+let kiQueue = []; // noch offene Aufgaben der aktuellen KI-Runde
+let kiRunde = null; // { gesamt, nr, richtig, falsch } der aktuellen KI-Runde
+let kiGeseheneFragen = []; // damit Pi keine Aufgabe doppelt erstellt
 
 const FEHLER_KEY = "mathe-fehler-wiederholung";
 const WIEDERHOLUNG_NACH = 3;
@@ -1439,6 +2437,7 @@ function disableAnswers() {
 
 function resetTaskView() {
   answeredCorrectly = false;
+  taskLabelEl.textContent = "Deine Aufgabe";
   aufgabeGewertet = false;
   fortschrittGezaehlt = false;
   currentRetryKey = "";
@@ -1501,6 +2500,30 @@ function zeigeKiAufgabe(data) {
   feedbackEl.hidden = true;
 }
 
+const KI_ANZAHL = 5; // so viele verschiedene Aufgaben erstellt Pi pro Runde
+
+function zeigeKiAuswertung() {
+  const runde = kiRunde;
+  kiRunde = null;
+  answeredCorrectly = true; // in der Auswertung gibt es nichts zu beantworten
+  answerForm.hidden = true;
+  kiTipBtn.hidden = true;
+  taskLabelEl.textContent = "Auswertung";
+  questionEl.textContent = `Runde fertig: ${runde.richtig} von ${runde.gesamt} Aufgaben richtig.`;
+  let text;
+  if (runde.falsch === 0) {
+    text = kiStufe === "schwer"
+      ? "Alles richtig – und das auf Schwer. Stark!"
+      : "Alles richtig! Probier auf der Startseite ruhig eine schwerere Stufe.";
+  } else {
+    text = `${runde.falsch} ${runde.falsch === 1 ? "Aufgabe war" : "Aufgaben waren"} falsch. Sie ${runde.falsch === 1 ? "kommt" : "kommen"} in der nächsten Runde nochmal dran.`;
+  }
+  showNeutral(text);
+  nextBtn.hidden = false;
+  nextBtn.textContent = `${KI_ANZAHL} neue Aufgaben`;
+  nextBtn.focus();
+}
+
 async function startKiTask() {
   quizMode = "ki";
   resetTaskView();
@@ -1510,32 +2533,62 @@ async function startKiTask() {
   zeigeKiStufe(null);
   topicBadgeEl.textContent = `Pi · ${kiTopic}`;
 
+  // Runde zu Ende: erst ehrlich auswerten
+  if (kiRunde && kiQueue.length === 0) {
+    zeigeKiAuswertung();
+    return;
+  }
+
   if (kiSeitFehler >= WIEDERHOLUNG_NACH) {
     const wiederholung = naechsterFehler("ki", kiTopic);
     if (wiederholung) {
       kiSeitFehler = 0;
       currentRetryKey = wiederholung.eintrag.key;
+      taskLabelEl.textContent = "Wiederholung (vorhin falsch)";
       zeigeKiAufgabe(wiederholung.task);
       return;
     }
   }
 
-  kiSeitFehler += 1;
   currentRetryKey = "";
-  questionEl.textContent = "Aufgabe wird erstellt …";
-  answerEl.disabled = true;
-  checkBtn.disabled = true;
-  showNeutral("Pi erstellt gerade eine Aufgabe. Bitte kurz warten …");
 
-  try {
-    const data = await apiPost("/api/aufgabe/erstellen", { thema: kiTopic, stufe: kiStufe });
-    zeigeKiAufgabe(data);
-  } catch (e) {
-    questionEl.textContent = "Aufgabe konnte nicht erstellt werden.";
-    showNeutral(e.message);
-    nextBtn.hidden = false;
-    nextBtn.textContent = "Erneut versuchen";
+  if (!kiRunde) {
+    taskLabelEl.textContent = "Deine Aufgaben";
+    questionEl.textContent = "Aufgaben werden erstellt …";
+    answerEl.disabled = true;
+    checkBtn.disabled = true;
+    showNeutral(`Pi erstellt gerade ${KI_ANZAHL} verschiedene Aufgaben. Das kann bis zu einer Minute dauern …`);
+
+    try {
+      const data = await apiPost("/api/aufgabe/erstellen", {
+        thema: kiTopic,
+        stufe: kiStufe,
+        anzahl: KI_ANZAHL,
+        vermeiden: kiGeseheneFragen.slice(-15)
+      });
+      const neu = [];
+      (Array.isArray(data.aufgaben) ? data.aufgaben : [data]).forEach((a) => {
+        if (!a || !a.frage || !a.musterAntwort) return;
+        if (neu.some((n) => n.frage === a.frage) || kiGeseheneFragen.includes(a.frage)) return;
+        neu.push(a);
+      });
+      if (neu.length === 0) throw new Error("Pi hat keine neue Aufgabe geliefert. Bitte versuch es nochmal.");
+      neu.forEach((a) => kiGeseheneFragen.push(a.frage));
+      kiQueue = neu;
+      kiRunde = { gesamt: neu.length, nr: 0, richtig: 0, falsch: 0 };
+    } catch (e) {
+      questionEl.textContent = "Aufgaben konnten nicht erstellt werden.";
+      showNeutral(e.message);
+      nextBtn.hidden = false;
+      nextBtn.textContent = "Erneut versuchen";
+      return;
+    }
   }
+
+  kiSeitFehler += 1;
+  kiRunde.nr += 1;
+  taskLabelEl.textContent = `Aufgabe ${kiRunde.nr} von ${kiRunde.gesamt}`;
+  zeigeKiAufgabe(kiQueue.shift());
 }
 
 async function checkKiAnswer(raw) {
@@ -1560,7 +2613,12 @@ async function checkKiAnswer(raw) {
     });
 
     answeredCorrectly = data.richtig === true;
-    zaehleFortschritt(answeredCorrectly);
+    const letzteDerRunde = Boolean(kiRunde) && kiQueue.length === 0;
+    if (kiRunde && currentRetryKey === "") {
+      if (answeredCorrectly) kiRunde.richtig += 1;
+      else kiRunde.falsch += 1;
+    }
+    const kiCoins = zaehleFortschritt(answeredCorrectly, currentKiTask.stufe);
 
     const key = `ki:${currentKiTask.frage}::${currentKiTask.musterAntwort}`;
     if (answeredCorrectly) {
@@ -1582,13 +2640,13 @@ async function checkKiAnswer(raw) {
       });
     }
 
-    showFeedback(answeredCorrectly ? "success" : "error", data.feedback);
+    showFeedback(answeredCorrectly ? "success" : "error", data.feedback + (answeredCorrectly ? coinText(kiCoins) : ""));
     explainBox.hidden = false;
     explainTextEl.textContent = currentKiTask.erklaerung || "";
     tipBox.hidden = true;
     tipBtn.hidden = true;
     nextBtn.hidden = false;
-    nextBtn.textContent = "Weitere Aufgabe";
+    nextBtn.textContent = letzteDerRunde ? "Auswertung anzeigen" : "Nächste Aufgabe";
     nextBtn.focus();
   } catch (e) {
     showNeutral(e.message);
@@ -1636,6 +2694,9 @@ async function startKiTraining() {
   kiStartErrorEl.hidden = true;
   kiTopic = thema;
   kiSeitFehler = 0;
+  kiQueue = [];
+  kiRunde = null;
+  kiGeseheneFragen = [];
   startScreen.hidden = true;
   quizScreen.hidden = false;
   await startKiTask();
@@ -1687,8 +2748,8 @@ function checkAnswer(rawValue) {
     answeredCorrectly = true;
     entferneFehler(`builtin:${currentTask.frage}`);
     disableAnswers();
-    zaehleFortschritt(true);
-    showFeedback("success", `Richtig! ${randomPraise()}${werteFuerStufe(true)}`);
+    const coins = zaehleFortschritt(true, currentTask.level);
+    showFeedback("success", `Richtig! ${randomPraise()}${coinText(coins)}${werteFuerStufe(true)}`);
     tipBox.hidden = true;
     tipBtn.hidden = true;
     explainBox.hidden = true;
@@ -1700,7 +2761,7 @@ function checkAnswer(rawValue) {
       typ: "builtin",
       frage: currentTask.frage
     });
-    zaehleFortschritt(false);
+    zaehleFortschritt(false, currentTask.level);
     showFeedback("error", `Leider falsch. Lies die Erklärung und versuch es nochmal. Mit „Tipp anzeigen“ bekommst du Hilfe, mit „Lösung anzeigen“ siehst du das Ergebnis.${werteFuerStufe(false)}`);
     loesungErlaubt = true;
     solutionEl.hidden = true;
@@ -1721,6 +2782,15 @@ function checkAnswer(rawValue) {
 
 answerForm.addEventListener("submit", (event) => {
   event.preventDefault();
+  // Cheatcode: "bassboost" ins Antwortfeld tippen gibt 1000 Coins (beliebig oft)
+  if (answerEl.value.trim().toLowerCase() === CHEAT_CODE) {
+    fortschritt.coins += CHEAT_COINS;
+    speichereFortschritt();
+    zeigeCoins();
+    answerEl.value = "";
+    showNeutral(`Cheat aktiviert: +${CHEAT_COINS} Coins. Die Aufgabe wartet trotzdem noch auf dich.`);
+    return;
+  }
   if (answeredCorrectly) return;
   checkAnswer(answerEl.value);
 });
@@ -1787,7 +2857,29 @@ kiTopicEl.addEventListener("keydown", (event) => {
 });
 backBtn.addEventListener("click", showStart);
 
+document.getElementById("shop-btn").addEventListener("click", oeffneShop);
+document.getElementById("shop-back-btn").addEventListener("click", schliesseExtra);
+document.getElementById("spiel-btn").addEventListener("click", oeffneSpiel);
+document.getElementById("spiel-back-btn").addEventListener("click", schliesseExtra);
+document.getElementById("spiel-start").addEventListener("click", spielStart);
+document.getElementById("gluecksrad-btn").addEventListener("click", oeffneGluecksrad);
+document.getElementById("gluecksrad-back-btn").addEventListener("click", schliesseExtra);
+document.getElementById("rad-dreh-btn").addEventListener("click", radDrehen);
+document.getElementById("spiel-canvas").addEventListener("pointerdown", (event) => {
+  event.preventDefault();
+  spielSprung();
+});
+document.addEventListener("keydown", (event) => {
+  if (!spiel.laeuft) return;
+  if (event.code === "Space" || event.code === "ArrowUp") {
+    event.preventDefault();
+    spielSprung();
+  }
+});
+
 renderTopicList();
+zeigeCoins();
+wendeDesignAn();
 showStart();
 </script>
 </body>
