@@ -288,6 +288,25 @@ button {
   color: var(--muted);
 }
 
+.stufen-wahl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(105px, 1fr));
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.stufe-btn {
+  min-height: 48px;
+  text-align: center;
+}
+
+.stufen-info {
+  margin: 0 0 20px;
+  color: var(--muted);
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+
 .start-actions {
   display: flex;
   flex-direction: column;
@@ -318,6 +337,7 @@ button {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
+  flex-wrap: wrap;
   gap: 12px;
   margin-bottom: 12px;
 }
@@ -341,6 +361,17 @@ button {
   font-size: 0.82rem;
   font-weight: 700;
   text-align: right;
+}
+
+.level-badge {
+  margin: 0;
+  padding: 6px 10px;
+  border-radius: 999px;
+  background: #fffaeb;
+  color: #b54708;
+  font-size: 0.82rem;
+  font-weight: 700;
+  white-space: nowrap;
 }
 
 .divider {
@@ -527,6 +558,14 @@ button {
     <h2 class="start-title">Was willst du üben?</h2>
     <p class="start-text">Wähle ein oder mehrere Themen. Dann bekommst du dazu Aufgaben.</p>
     <div id="topic-list" class="topic-list" aria-label="Themen"></div>
+    <p class="task-label">Schwierigkeit</p>
+    <div id="stufen-wahl" class="stufen-wahl" role="group" aria-label="Schwierigkeit">
+      <button type="button" class="topic-btn stufe-btn" data-stufe="auto">Automatisch</button>
+      <button type="button" class="topic-btn stufe-btn" data-stufe="leicht">Leicht</button>
+      <button type="button" class="topic-btn stufe-btn" data-stufe="mittel">Mittel</button>
+      <button type="button" class="topic-btn stufe-btn" data-stufe="schwer">Schwer</button>
+    </div>
+    <p id="stufen-info" class="stufen-info"></p>
     <div class="start-actions">
       <button id="start-btn" type="button" class="primary-btn">Übung starten</button>
       <p id="start-error" class="start-error" role="status" aria-live="polite" hidden>Bitte wähle mindestens ein Thema aus.</p>
@@ -537,6 +576,13 @@ button {
     <p class="task-label">Eigenes Thema (KI mit Pi)</p>
     <h2 class="start-title">Beliebiges Thema üben</h2>
     <p class="start-text">Gib ein beliebiges Thema ein, z. B. „lineare Gleichungen“, „Pythagoras“ oder „Quantenphysik“. Pi erstellt eine Aufgabe und prüft deine Antwort.</p>
+    <p class="task-label">Schwierigkeit der KI-Aufgaben</p>
+    <div id="ki-stufen-wahl" class="stufen-wahl" role="group" aria-label="Schwierigkeit der KI-Aufgaben">
+      <button type="button" class="topic-btn stufe-btn" data-stufe="leicht">Leicht</button>
+      <button type="button" class="topic-btn stufe-btn" data-stufe="mittel">Mittel</button>
+      <button type="button" class="topic-btn stufe-btn" data-stufe="schwer">Schwer</button>
+    </div>
+    <p class="stufen-info">Bei KI-Aufgaben legst du die Schwierigkeit selbst fest. Sie ändert sich nicht automatisch.</p>
     <div class="ki-row">
       <label class="sr-only" for="ki-topic">Dein Thema</label>
       <input id="ki-topic" type="text" maxlength="120" placeholder="z. B. Quantenphysik">
@@ -549,6 +595,7 @@ button {
   <section id="quiz-screen" class="card" hidden>
     <div class="quiz-top">
       <button id="back-btn" type="button" class="text-btn back-btn">← Zur Startseite</button>
+      <p id="level-badge" class="level-badge">Stufe: Mittel</p>
       <p id="topic-badge" class="topic-badge"></p>
     </div>
 
@@ -595,7 +642,7 @@ button {
     </div>
   </section>
 
-  <p class="hint">Mit Enter prüfen. Bei falsch bekommst du einen Tipp.</p>
+  <p id="hint" class="hint">Mit Enter prüfen. Bei falsch bekommst du einen Tipp.</p>
 </main>
 <script>
 const tasks = [];
@@ -611,16 +658,9 @@ function fmt(n) {
   return text.replace(".", ",");
 }
 
-function makeExplanation(frage, tip, rechenweg) {
-  if (frage.includes("%")) {
-    if (frage.includes("Rabatt") || frage.includes("Anzahlung") || frage.toLowerCase().includes("gibst du aus") || frage.toLowerCase().includes("sind wie viel")) {
-      return "Häufiger Fehler: Der Prozentsatz wurde falsch umgerechnet oder der Prozentwert wurde nicht passend zum Aufgabentext weiterverwendet. Rechne zuerst den Prozentwert (Grundwert × Prozentsatz ÷ 100) und prüfe dann, ob du ihn abziehen, addieren oder als Ergebnis angeben musst.";
-    }
-    if (frage.includes("steigt") || frage.includes("teurer")) {
-      return "Häufiger Fehler: Die Erhöhung wurde berechnet, aber nicht zum alten Preis addiert (oder es wurde falsch gerechnet). Berechne zuerst die Erhöhung und addiere sie danach zum Ausgangspreis.";
-    }
-    return "Häufiger Fehler: Bei Prozenten stimmt oft die Umrechnung nicht. Merke: Prozentwert = Grundwert × Prozentsatz ÷ 100. Prüfe danach, ob die Aufgabe nach dem Prozentwert oder nach dem neuen Preis fragt.";
-  }
+// Erklärung bei falscher Antwort für reine Rechenaufgaben (Grundrechenarten).
+// Prozent- und Textaufgaben bringen ihre eigene Erklärung mit.
+function makeExplanation(frage) {
   if (frage.includes("×")) {
     return "Häufiger Fehler: Beim Multiplizieren wurde ein Teilprodukt vergessen oder das Komma falsch gesetzt. Zerlege die Rechnung in kleinere Schritte und prüfe das Ergebnis mit einer Überschlagsrechnung.";
   }
@@ -636,320 +676,384 @@ function makeExplanation(frage, tip, rechenweg) {
   return "Prüfe den Rechenschritt noch einmal: Rechne in kleinen Schritten und achte besonders auf Vorzeichen, Komma und die Reihenfolge der Rechnung.";
 }
 
+// So unterscheiden sich die drei Stufen (gilt für alle Themen):
+//   leicht – Kopfrechnen mit kleinen Zahlen, ein Rechenschritt
+//   mittel – größere Zahlen, Kommazahlen oder zwei Rechenschritte
+//   schwer – sehr schwer: vier und mehr Schritte, verschachtelte Rechnungen, Gleichung im Kopf aufstellen
 let currentTopic = "Sonstiges";
 
-function addTask(frage, antwort, tip, rechenweg, erklaerung) {
+function addTask(level, frage, antwort, tip, rechenweg, erklaerung) {
   if (seenQuestions.has(frage)) return;
   seenQuestions.add(frage);
-  tasks.push({ topic: currentTopic, frage, antwort: round2(antwort), tip, rechenweg, erklaerung: erklaerung || makeExplanation(frage, tip, rechenweg) });
+  tasks.push({
+    topic: currentTopic,
+    level,
+    frage,
+    antwort: round2(antwort),
+    tip,
+    rechenweg,
+    erklaerung: erklaerung || makeExplanation(frage)
+  });
 }
 
+// Reine Rechenaufgabe: Die Aufgabe selbst ist schon die Formel.
+function rechne(level, frage, antwort, tip, erklaerung) {
+  addTask(level, frage, antwort, tip, `${frage} = ${fmt(antwort)}`, erklaerung);
+}
+
+const E_PUNKT_VOR_STRICH = "Häufiger Fehler: Es wurde einfach von links nach rechts gerechnet. Es gilt aber Punkt vor Strich: Mal und Geteilt kommen vor Plus und Minus.";
+const E_KLAMMER = "Häufiger Fehler: Die Klammer wurde nicht zuerst gerechnet. Was in der Klammer steht, kommt immer zuerst.";
+
+// ---------------------------------------------------------------------------
+// Grundrechenarten
+// ---------------------------------------------------------------------------
 currentTopic = "Grundrechenarten";
-// Addition: 10 ganze Zahlen + 10 Dezimalzahlen
-for (let i = 0; i < 10; i++) {
-  const a = 120 + i * 37;
-  const b = 83 + i * 23;
-  const sum = a + b;
-  let roundedB = Math.ceil(b / 10) * 10;
-  if (roundedB === b) roundedB += 10;
-  const diff = roundedB - b;
-  addTask(
-    `${a} + ${b}`,
-    sum,
-    `Runde ${b} auf ${roundedB}: ${a} + ${roundedB} = ${a + roundedB}. Ziehe ${diff} wieder ab: ${a + roundedB} - ${diff} = ${sum}.`,
-    `${a} + ${b} = ${sum}`
-  );
-}
 
-for (let i = 0; i < 10; i++) {
-  const a = round2(1.2 + i * 0.7);
-  const b = round2(0.45 + i * 0.35);
-  const sum = round2(a + b);
-  addTask(
-    `${fmt(a)} + ${fmt(b)}`,
-    sum,
-    `Schreibe die Kommas untereinander und addiere Stelle für Stelle: ${fmt(a)} + ${fmt(b)}.`,
-    `${fmt(a)} + ${fmt(b)} = ${fmt(sum)}`
-  );
-}
+// leicht: Kopfrechnen, kleine ganze Zahlen
+rechne("leicht", "34 + 25", 59, "Erst die Zehner, dann die Einer: 30 + 20 = 50 und 4 + 5 = 9. Zusammen: 59.");
+rechne("leicht", "47 + 30", 77, "Es kommen nur Zehner dazu: Aus 4 Zehnern werden 7 Zehner, die 7 Einer bleiben. Ergebnis: 77.");
+rechne("leicht", "58 + 16", 74, "Fülle zuerst bis 60 auf: 58 + 2 = 60. Von der 16 bleiben 14 übrig: 60 + 14 = 74.");
+rechne("leicht", "63 + 29", 92, "Rechne mit 30 statt 29: 63 + 30 = 93. Ziehe 1 wieder ab: 92.");
+rechne("leicht", "78 - 35", 43, "Erst die Zehner, dann die Einer: 78 - 30 = 48, dann 48 - 5 = 43.");
+rechne("leicht", "90 - 46", 44, "Ziehe erst 40 ab: 90 - 40 = 50. Dann 6: 50 - 6 = 44.");
+rechne("leicht", "64 - 28", 36, "Rechne mit 30 statt 28: 64 - 30 = 34. Du hast 2 zu viel abgezogen, also 34 + 2 = 36.");
+rechne("leicht", "52 - 17", 35, "Ziehe erst 10 ab: 52 - 10 = 42. Dann 7 in zwei Schritten: 42 - 2 = 40, 40 - 5 = 35.");
+rechne("leicht", "7 × 8", 56, "Einmaleins: 7 × 7 = 49, noch eine 7 dazu: 56.");
+rechne("leicht", "6 × 9", 54, "Rechne 6 × 10 = 60 und ziehe einmal 6 ab: 60 - 6 = 54.");
+rechne("leicht", "12 × 5", 60, "Rechne 12 × 10 = 120 und nimm die Hälfte: 60.");
+rechne("leicht", "4 × 16", 64, "Verdopple zweimal: 16 × 2 = 32, 32 × 2 = 64.");
+rechne("leicht", "56 ÷ 7", 8, "Frage dich: 7 × wie viel ergibt 56? 7 × 8 = 56.");
+rechne("leicht", "72 ÷ 8", 9, "Frage dich: 8 × wie viel ergibt 72? 8 × 9 = 72.");
+rechne("leicht", "42 ÷ 6", 7, "Frage dich: 6 × wie viel ergibt 42? 6 × 7 = 42.");
+rechne("leicht", "90 ÷ 5", 18, "Teile erst durch 10 und verdopple dann: 90 ÷ 10 = 9, 9 × 2 = 18.");
 
+// mittel: dreistellige Zahlen mit Übertrag, einfache Kommazahlen
+rechne("mittel", "347 + 286", 633, "Zerlege 286 in 200 + 80 + 6: 347 + 200 = 547, 547 + 80 = 627, 627 + 6 = 633.");
+rechne("mittel", "568 + 275", 843, "Zerlege 275 in 200 + 70 + 5: 568 + 200 = 768, 768 + 70 = 838, 838 + 5 = 843.");
+rechne("mittel", "4,5 + 2,8", 7.3, "Erst die Ganzen: 4 + 2 = 6. Dann die Zehntel: 0,5 + 0,8 = 1,3. Zusammen: 7,3.");
+rechne("mittel", "12,6 + 7,9", 20.5, "Rechne mit 8 statt 7,9: 12,6 + 8 = 20,6. Ziehe 0,1 wieder ab: 20,5.");
+rechne("mittel", "632 - 258", 374, "Zerlege 258 in 200 + 50 + 8: 632 - 200 = 432, 432 - 50 = 382, 382 - 8 = 374.");
+rechne("mittel", "805 - 367", 438, "Zerlege 367 in 300 + 60 + 7: 805 - 300 = 505, 505 - 60 = 445, 445 - 7 = 438.");
+rechne("mittel", "9,4 - 3,7", 5.7, "Ziehe erst 3 ab: 9,4 - 3 = 6,4. Dann 0,7: 6,4 - 0,7 = 5,7.");
+rechne("mittel", "15,2 - 6,8", 8.4, "Rechne mit 7 statt 6,8: 15,2 - 7 = 8,2. Du hast 0,2 zu viel abgezogen: 8,2 + 0,2 = 8,4.");
+rechne("mittel", "23 × 7", 161, "Zerlege 23 in 20 + 3: 20 × 7 = 140 und 3 × 7 = 21. Zusammen: 161.");
+rechne("mittel", "14 × 12", 168, "Zerlege 12 in 10 + 2: 14 × 10 = 140 und 14 × 2 = 28. Zusammen: 168.");
+rechne("mittel", "36 × 8", 288, "Zerlege 36 in 30 + 6: 30 × 8 = 240 und 6 × 8 = 48. Zusammen: 288.");
+rechne("mittel", "2,5 × 6", 15, "Rechne 2 × 6 = 12 und 0,5 × 6 = 3. Zusammen: 15.");
+rechne("mittel", "144 ÷ 8", 18, "Zerlege 144 in 80 + 64: 80 ÷ 8 = 10 und 64 ÷ 8 = 8. Zusammen: 18.");
+rechne("mittel", "252 ÷ 7", 36, "Zerlege 252 in 210 + 42: 210 ÷ 7 = 30 und 42 ÷ 7 = 6. Zusammen: 36.");
+rechne("mittel", "195 ÷ 15", 13, "Zerlege 195 in 150 + 45: 150 ÷ 15 = 10 und 45 ÷ 15 = 3. Zusammen: 13.");
+rechne("mittel", "7,2 ÷ 4", 1.8, "Rechne erst ohne Komma: 72 ÷ 4 = 18. 7,2 ist ein Zehntel von 72, also ist das Ergebnis 1,8.");
+
+// ebenfalls mittel (frueher schwer): unbequeme Kommazahlen, große Zahlen, Punkt vor Strich, Klammern
+rechne("mittel", "12,75 + 8,6", 21.35, "Schreibe beide Zahlen mit zwei Nachkommastellen: 12,75 + 8,60. Ganze: 12 + 8 = 20. Nachkommastellen: 0,75 + 0,60 = 1,35. Zusammen: 21,35.");
+rechne("mittel", "1486 + 2797", 4283, "Rechne mit 2800 statt 2797: 1486 + 2800 = 4286. Ziehe 3 wieder ab: 4283.");
+rechne("mittel", "27,45 + 18,7", 46.15, "Schreibe 27,45 + 18,70. Ganze: 27 + 18 = 45. Nachkommastellen: 0,45 + 0,70 = 1,15. Zusammen: 46,15.");
+rechne("mittel", "1203 - 478", 725, "Rechne mit 500 statt 478: 1203 - 500 = 703. Du hast 22 zu viel abgezogen: 703 + 22 = 725.");
+rechne("mittel", "20,5 - 7,85", 12.65, "Schreibe 20,50 - 7,85. Ziehe erst 8 ab: 12,50. Du hast 0,15 zu viel abgezogen: 12,50 + 0,15 = 12,65.");
+rechne("mittel", "100 - 37,46", 62.54, "Ergänze von 37,46 bis 100: Bis 38 fehlen 0,54, von 38 bis 100 fehlen 62. Zusammen: 62,54.");
+rechne("mittel", "37 × 24", 888, "Zerlege 24 in 20 + 4: 37 × 20 = 740 und 37 × 4 = 148. Zusammen: 888.");
+rechne("mittel", "3,6 × 1,5", 5.4, "1,5 heißt: einmal die Zahl und noch die Hälfte dazu. 3,6 + 1,8 = 5,4.");
+rechne("mittel", "48 × 25", 1200, "25 ist ein Viertel von 100: 48 × 100 = 4800, dann durch 4: 1200.");
+rechne("mittel", "0,4 × 0,7", 0.28, "Rechne erst ohne Komma: 4 × 7 = 28. Beide Zahlen haben zusammen zwei Nachkommastellen, also 0,28.");
+rechne("mittel", "13,5 ÷ 6", 2.25, "Zerlege 13,5 in 12 + 1,5: 12 ÷ 6 = 2 und 1,5 ÷ 6 = 0,25. Zusammen: 2,25.");
+rechne("mittel", "7,5 ÷ 0,5", 15, "Durch 0,5 teilen heißt: Wie oft passt ein Halbes hinein? Das ist das Doppelte: 7,5 × 2 = 15.");
+rechne("mittel", "432 ÷ 12", 36, "Zerlege 432 in 360 + 72: 360 ÷ 12 = 30 und 72 ÷ 12 = 6. Zusammen: 36.");
+rechne("mittel", "9,6 ÷ 0,8", 12, "Verschiebe bei beiden Zahlen das Komma um eine Stelle: 96 ÷ 8 = 12.");
+rechne("mittel", "12 + 8 × 7", 68, "Punkt vor Strich: zuerst 8 × 7 = 56, dann 12 + 56 = 68.", E_PUNKT_VOR_STRICH);
+rechne("mittel", "(45 - 18) × 4", 108, "Zuerst die Klammer: 45 - 18 = 27. Dann 27 × 4 = 108.", E_KLAMMER);
+rechne("mittel", "96 ÷ 8 + 6 × 7", 54, "Punkt vor Strich: 96 ÷ 8 = 12 und 6 × 7 = 42. Dann addieren: 12 + 42 = 54.", E_PUNKT_VOR_STRICH);
+rechne("mittel", "250 - 3 × 45", 115, "Punkt vor Strich: zuerst 3 × 45 = 135, dann 250 - 135 = 115.", E_PUNKT_VOR_STRICH);
+
+// ---------------------------------------------------------------------------
+// Prozentrechnung
+// ---------------------------------------------------------------------------
+currentTopic = "Prozentrechnung";
+
+const E_PROZENTWERT = "Häufiger Fehler: Der Prozentsatz wurde falsch umgerechnet. Merke: Prozentwert = Grundwert × Prozentsatz ÷ 100. Gefragt ist hier nur der Prozentwert, kein neuer Preis.";
+const E_RABATT = "Häufiger Fehler: Der Rabatt wurde berechnet, aber nicht vom alten Preis abgezogen. Rechne zuerst den Rabatt in Euro aus und ziehe ihn dann vom Preis ab.";
+const E_ERHOEHUNG = "Häufiger Fehler: Die Erhöhung wurde berechnet, aber nicht zum alten Preis addiert. Rechne zuerst die Erhöhung in Euro aus und addiere sie dann zum Preis.";
+const E_GRUNDWERT = "Häufiger Fehler: Es wurde ein Prozentwert vom gegebenen Betrag berechnet. Hier ist aber das Ganze (100 %) gesucht: Rechne zuerst auf 10 % oder 5 % herunter und dann auf 100 % hoch.";
+const E_PROZENTSATZ = "Häufiger Fehler: Anteil und Ganzes wurden vertauscht. Merke: Prozentsatz = Anteil ÷ Ganzes × 100.";
+const E_AENDERUNG = "Häufiger Fehler: Es wurde durch den neuen Preis geteilt. Die Änderung bezieht sich aber immer auf den alten Preis: Unterschied ÷ alter Preis × 100.";
+const E_ZWEI_SCHRITTE = "Häufiger Fehler: Die beiden Prozentsätze wurden einfach zusammengezählt. Die zweite Änderung bezieht sich aber auf den neuen Preis, nicht auf den alten.";
+const E_ALTER_PREIS = "Häufiger Fehler: Der Rabatt wurde vom reduzierten Preis berechnet und dazugezählt. Der reduzierte Preis ist aber nur ein Teil (hier 80 %) des alten Preises. Rechne von dort auf 100 % hoch.";
+
+// leicht: Prozentwert mit bequemen Prozentsätzen, ein Schritt
+addTask("leicht", "Wie viel sind 10 % von 80 €?", 8, "10 % ist ein Zehntel. Teile durch 10: 80 ÷ 10 = 8 €.", "80 × 10 ÷ 100 = 8 €", E_PROZENTWERT);
+addTask("leicht", "Wie viel sind 50 % von 64 €?", 32, "50 % ist die Hälfte: 64 ÷ 2 = 32 €.", "64 × 50 ÷ 100 = 32 €", E_PROZENTWERT);
+addTask("leicht", "Wie viel sind 25 % von 200 €?", 50, "25 % ist ein Viertel: 200 ÷ 4 = 50 €.", "200 × 25 ÷ 100 = 50 €", E_PROZENTWERT);
+addTask("leicht", "Wie viel sind 20 % von 50 €?", 10, "20 % ist ein Fünftel: 50 ÷ 5 = 10 €.", "50 × 20 ÷ 100 = 10 €", E_PROZENTWERT);
+addTask("leicht", "Wie viel sind 10 % von 350 €?", 35, "10 % ist ein Zehntel. Teile durch 10: 350 ÷ 10 = 35 €.", "350 × 10 ÷ 100 = 35 €", E_PROZENTWERT);
+addTask("leicht", "Wie viel sind 1 % von 700 €?", 7, "1 % ist ein Hundertstel. Teile durch 100: 700 ÷ 100 = 7 €.", "700 × 1 ÷ 100 = 7 €", E_PROZENTWERT);
+addTask("leicht", "Wie viel sind 50 % von 190 €?", 95, "50 % ist die Hälfte: 190 ÷ 2 = 95 €.", "190 × 50 ÷ 100 = 95 €", E_PROZENTWERT);
+addTask("leicht", "Wie viel sind 25 % von 48 €?", 12, "25 % ist ein Viertel: 48 ÷ 4 = 12 €.", "48 × 25 ÷ 100 = 12 €", E_PROZENTWERT);
+addTask("leicht", "Wie viel sind 20 % von 300 €?", 60, "10 % sind 30 €. 20 % sind das Doppelte: 60 €.", "300 × 20 ÷ 100 = 60 €", E_PROZENTWERT);
+addTask("leicht", "Wie viel sind 10 % von 1200 €?", 120, "10 % ist ein Zehntel. Teile durch 10: 1200 ÷ 10 = 120 €.", "1200 × 10 ÷ 100 = 120 €", E_PROZENTWERT);
+
+// mittel: Prozentwert mit zusammengesetzten Prozentsätzen, Rabatt und Erhöhung mit glatten Zahlen (zwei Schritte)
+addTask("mittel", "Wie viel sind 15 % von 240 €?", 36, "10 % sind 24 €, 5 % sind die Hälfte davon: 12 €. Zusammen: 36 €.", "240 × 15 ÷ 100 = 36 €", E_PROZENTWERT);
+addTask("mittel", "Wie viel sind 30 % von 150 €?", 45, "10 % sind 15 €. 30 % sind dreimal so viel: 45 €.", "150 × 30 ÷ 100 = 45 €", E_PROZENTWERT);
+addTask("mittel", "Wie viel sind 5 % von 480 €?", 24, "10 % sind 48 €. 5 % sind die Hälfte davon: 24 €.", "480 × 5 ÷ 100 = 24 €", E_PROZENTWERT);
+addTask("mittel", "Wie viel sind 75 % von 120 €?", 90, "25 % ist ein Viertel: 120 ÷ 4 = 30 €. 75 % sind drei Viertel: 3 × 30 = 90 €.", "120 × 75 ÷ 100 = 90 €", E_PROZENTWERT);
+addTask("mittel", "Wie viel sind 40 % von 250 €?", 100, "10 % sind 25 €. 40 % sind viermal so viel: 100 €.", "250 × 40 ÷ 100 = 100 €", E_PROZENTWERT);
+addTask("mittel", "Ein Buch kostet 40 €. Es gibt 10 % Rabatt. Wie hoch ist der neue Preis?", 36, "10 % von 40 € sind 4 €. Ziehe den Rabatt ab: 40 - 4 = 36 €.", "40 - (40 × 10 ÷ 100) = 36 €", E_RABATT);
+addTask("mittel", "Ein Kopfhörer kostet 80 €. Es gibt 25 % Rabatt. Wie hoch ist der neue Preis?", 60, "25 % ist ein Viertel: 80 ÷ 4 = 20 € Rabatt. Ziehe ab: 80 - 20 = 60 €.", "80 - (80 × 25 ÷ 100) = 60 €", E_RABATT);
+addTask("mittel", "Ein Rucksack kostet 60 €. Es gibt 20 % Rabatt. Wie hoch ist der neue Preis?", 48, "10 % sind 6 €, 20 % sind 12 €. Ziehe ab: 60 - 12 = 48 €.", "60 - (60 × 20 ÷ 100) = 48 €", E_RABATT);
+addTask("mittel", "Eine Jacke kostet 90 €. Es gibt 30 % Rabatt. Wie hoch ist der neue Preis?", 63, "10 % sind 9 €, 30 % sind 27 €. Ziehe ab: 90 - 27 = 63 €.", "90 - (90 × 30 ÷ 100) = 63 €", E_RABATT);
+addTask("mittel", "Ein Kinoticket kostet 10 €. Der Preis steigt um 20 %. Wie hoch ist der neue Preis?", 12, "10 % sind 1 €, 20 % sind 2 €. Addiere: 10 + 2 = 12 €.", "10 + (10 × 20 ÷ 100) = 12 €", E_ERHOEHUNG);
+addTask("mittel", "Ein Bass kostet 300 €. Der Preis steigt um 10 %. Wie hoch ist der neue Preis?", 330, "10 % von 300 € sind 30 €. Addiere: 300 + 30 = 330 €.", "300 + (300 × 10 ÷ 100) = 330 €", E_ERHOEHUNG);
+addTask("mittel", "Ein Fahrrad kostet 400 €. Der Preis steigt um 5 %. Wie hoch ist der neue Preis?", 420, "10 % sind 40 €, 5 % sind die Hälfte: 20 €. Addiere: 400 + 20 = 420 €.", "400 + (400 × 5 ÷ 100) = 420 €", E_ERHOEHUNG);
+
+// ebenfalls mittel (frueher schwer): Grundwert oder Prozentsatz gesucht, unbequeme Prozentsätze, zwei Änderungen nacheinander
+addTask("mittel", "Ein Bass kostet 520 €. Es gibt 12 % Rabatt. Wie hoch ist der neue Preis?", 457.6, "10 % sind 52 €, 1 % sind 5,20 €. 12 % sind also 52 + 2 × 5,20 = 62,40 €. Ziehe ab: 520 - 62,40 = 457,60 €.", "520 - (520 × 12 ÷ 100) = 457,60 €", E_RABATT);
+addTask("mittel", "Ein Plattenspieler kostet 250 €. Es gibt 16 % Rabatt. Wie hoch ist der neue Preis?", 210, "10 % sind 25 €, 1 % sind 2,50 €. 16 % sind also 25 + 6 × 2,50 = 40 €. Ziehe ab: 250 - 40 = 210 €.", "250 - (250 × 16 ÷ 100) = 210 €", E_RABATT);
+addTask("mittel", "Wie viel sind 35 % von 260 €?", 91, "10 % sind 26 €, 30 % sind 78 €, 5 % sind 13 €. Zusammen: 78 + 13 = 91 €.", "260 × 35 ÷ 100 = 91 €", E_PROZENTWERT);
+addTask("mittel", "30 % eines Preises sind 45 €. Wie hoch ist der ganze Preis (100 %)?", 150, "Rechne zuerst auf 10 % herunter: 45 ÷ 3 = 15 €. Dann auf 100 % hoch: 15 × 10 = 150 €.", "45 ÷ 30 × 100 = 150 €", E_GRUNDWERT);
+addTask("mittel", "15 % eines Preises sind 36 €. Wie hoch ist der ganze Preis (100 %)?", 240, "Rechne zuerst auf 5 % herunter: 36 ÷ 3 = 12 €. 100 % sind 20-mal so viel: 12 × 20 = 240 €.", "36 ÷ 15 × 100 = 240 €", E_GRUNDWERT);
+addTask("mittel", "In einer Klasse mit 25 Schülern haben 8 ein Haustier. Wie viel Prozent sind das?", 32, "Prozentsatz = Anteil ÷ Ganzes × 100. Erweitere auf 100: 25 × 4 = 100, also 8 × 4 = 32. Das sind 32 %.", "8 ÷ 25 × 100 = 32 %", E_PROZENTSATZ);
+addTask("mittel", "Von 80 Schülern sind 12 krank. Wie viel Prozent sind das?", 15, "Rechne 12 ÷ 80 = 0,15 und dann mal 100: 15 %. Probe: 10 % von 80 sind 8, 5 % sind 4, zusammen 12.", "12 ÷ 80 × 100 = 15 %", E_PROZENTSATZ);
+addTask("mittel", "Ein Preis steigt von 80 € auf 92 €. Um wie viel Prozent ist er gestiegen?", 15, "Erhöhung: 92 - 80 = 12 €. Anteil am alten Preis: 12 ÷ 80 = 0,15. Das sind 15 %.", "(92 - 80) ÷ 80 × 100 = 15 %", E_AENDERUNG);
+addTask("mittel", "Ein Preis sinkt von 150 € auf 120 €. Um wie viel Prozent ist er gesunken?", 20, "Senkung: 150 - 120 = 30 €. Anteil am alten Preis: 30 ÷ 150 = 0,2. Das sind 20 %.", "(150 - 120) ÷ 150 × 100 = 20 %", E_AENDERUNG);
+addTask("mittel", "Ein Pullover kostet nach 20 % Rabatt noch 64 €. Wie hoch war der alte Preis?", 80, "Nach 20 % Rabatt sind noch 80 % übrig. 80 % sind 64 €, also sind 10 % genau 8 € und 100 % sind 80 €.", "64 ÷ 80 × 100 = 80 €", E_ALTER_PREIS);
+addTask("mittel", "Ein Laptop kostet 600 €. Der Preis steigt erst um 10 % und sinkt danach um 10 %. Wie hoch ist der Preis am Ende?", 594, "Erst +10 %: 600 + 60 = 660 €. Dann 10 % vom neuen Preis: 66 €. Ziehe ab: 660 - 66 = 594 €.", "600 × 1,1 × 0,9 = 594 €", E_ZWEI_SCHRITTE);
+addTask("mittel", "Ein Handy kostet 400 €. Es wird erst um 20 % reduziert, dann noch einmal um 10 %. Wie hoch ist der Preis am Ende?", 288, "Erst 20 %: 400 - 80 = 320 €. Dann 10 % vom neuen Preis: 32 €. Ziehe ab: 320 - 32 = 288 €.", "400 × 0,8 × 0,9 = 288 €", E_ZWEI_SCHRITTE);
+
+// ---------------------------------------------------------------------------
+// Textaufgaben – die Erklärung sagt, welche Rechnung gebraucht wird
+// ---------------------------------------------------------------------------
+currentTopic = "Textaufgaben";
+
+// leicht: ein Rechenschritt, kleine ganze Zahlen
+addTask("leicht", "Eine Breakdance-Stunde kostet 9 €. Du nimmst 8 Stunden. Wie viel zahlst du?", 72,
+  "Rechne 8 × 9. Hilfe: 8 × 10 = 80, dann einmal 8 abziehen: 80 - 8 = 72 €.",
+  "8 × 9 = 72 €",
+  "Hier brauchst du Mal: Derselbe Preis (9 €) kommt 8-mal vor.");
+addTask("leicht", "4 Freunde teilen sich 36 €. Wie viel bekommt jede Person?", 9,
+  "Frage dich: 4 × wie viel ergibt 36? 4 × 9 = 36, also 9 €.",
+  "36 ÷ 4 = 9 €",
+  "Hier brauchst du Geteilt: Ein Betrag wird gleichmäßig auf 4 Personen verteilt.");
+addTask("leicht", "Du übst 45 Minuten Breakdance und 30 Minuten Bass. Wie viele Minuten sind das insgesamt?", 75,
+  "Rechne 45 + 30: 40 + 30 = 70, dann 5 dazu: 75 Minuten.",
+  "45 + 30 = 75 Minuten",
+  "Hier brauchst du Plus: „insgesamt“ heißt, beide Zeiten werden zusammengezählt.");
+addTask("leicht", "Ein Satz Bass-Saiten kostet 24 €. Du bezahlst mit einem 50-€-Schein. Wie viel Geld bekommst du zurück?", 26,
+  "Rechne 50 - 24: Ziehe erst 20 ab: 30. Dann 4: 26 €.",
+  "50 - 24 = 26 €",
+  "Hier brauchst du Minus: Das Rückgeld ist der Unterschied zwischen deinem Schein und dem Preis.");
+addTask("leicht", "In einer Tanzgruppe sind 28 Personen. Sie bilden Vierergruppen. Wie viele Gruppen gibt es?", 7,
+  "Frage dich: 4 × wie viel ergibt 28? 4 × 7 = 28, also 7 Gruppen.",
+  "28 ÷ 4 = 7 Gruppen",
+  "Hier brauchst du Geteilt: 28 Personen werden in gleich große Gruppen aufgeteilt.");
+addTask("leicht", "Eine Playlist hat 6 Songs. Jeder Song dauert 4 Minuten. Wie lange dauert die Playlist?", 24,
+  "Rechne 6 × 4 = 24 Minuten.",
+  "6 × 4 = 24 Minuten",
+  "Hier brauchst du Mal: Die gleiche Dauer (4 Minuten) kommt 6-mal vor.");
+addTask("leicht", "Du hast 85 € gespart und kaufst ein Kabel für 15 €. Wie viel Geld hast du noch?", 70,
+  "Rechne 85 - 15: Ziehe erst 10 ab: 75. Dann 5: 70 €.",
+  "85 - 15 = 70 €",
+  "Hier brauchst du Minus: Du gibst Geld aus, also wird es weniger.");
+addTask("leicht", "Ein Training dauert 90 Minuten. 25 Minuten sind schon vorbei. Wie viele Minuten bleiben?", 65,
+  "Rechne 90 - 25: Ziehe erst 20 ab: 70. Dann 5: 65 Minuten.",
+  "90 - 25 = 65 Minuten",
+  "Hier brauchst du Minus: Gesucht ist der Rest, also Gesamtzeit minus vergangene Zeit.");
+addTask("leicht", "Du sparst jede Woche 12 €. Wie viel hast du nach 5 Wochen?", 60,
+  "Rechne 5 × 12: 5 × 10 = 50 und 5 × 2 = 10. Zusammen: 60 €.",
+  "5 × 12 = 60 €",
+  "Hier brauchst du Mal: Der gleiche Betrag (12 €) kommt 5-mal dazu.");
+addTask("leicht", "Bei einem Konzert spielen 3 Bands. Jede Band spielt 40 Minuten. Wie viele Minuten Musik sind das?", 120,
+  "Rechne 3 × 40: 3 × 4 = 12, dann eine Null anhängen: 120 Minuten.",
+  "3 × 40 = 120 Minuten",
+  "Hier brauchst du Mal: Die gleiche Spielzeit (40 Minuten) kommt 3-mal vor.");
+
+// mittel: zwei Rechenschritte, Kommazahlen oder Bruchteile
+addTask("mittel", "Du kaufst 3 Saiten für je 12,50 €. Wie viel zahlst du insgesamt?", 37.5,
+  "Zerlege 12,50 in 10 + 2,50: 3 × 10 = 30 und 3 × 2,50 = 7,50. Zusammen: 37,50 €.",
+  "3 × 12,50 = 37,50 €",
+  "Hier brauchst du Mal: Der gleiche Preis kommt 3-mal vor. Achte auf das Komma: 12,50 € sind 12 € und 50 Cent.");
+addTask("mittel", "5 Notizbücher kosten je 2,50 €. Wie viel zahlst du?", 12.5,
+  "Rechne 5 × 2 = 10 und 5 × 0,50 = 2,50. Zusammen: 12,50 €.",
+  "5 × 2,50 = 12,50 €",
+  "Hier brauchst du Mal: Der gleiche Preis kommt 5-mal vor. Rechne Euro und Cent getrennt.");
+addTask("mittel", "Eine Playlist hat 32 Songs. 3/8 davon sind Bass-lastig. Wie viele Songs sind das?", 12,
+  "Teile zuerst durch 8: 32 ÷ 8 = 4. Nimm dann 3 Teile: 3 × 4 = 12 Songs.",
+  "32 ÷ 8 × 3 = 12 Songs",
+  "Bei einem Bruchteil rechnest du zwei Schritte: erst durch den Nenner (8) teilen, dann mit dem Zähler (3) malnehmen.");
+addTask("mittel", "20 Tänzer stehen in einer Formation. 3/4 davon stehen vorne. Wie viele sind das?", 15,
+  "Teile zuerst durch 4: 20 ÷ 4 = 5. Nimm dann 3 Teile: 3 × 5 = 15 Tänzer.",
+  "20 ÷ 4 × 3 = 15 Tänzer",
+  "Bei einem Bruchteil rechnest du zwei Schritte: erst durch den Nenner (4) teilen, dann mit dem Zähler (3) malnehmen.");
+addTask("mittel", "Ein Kabel ist 2,4 m lang. Du benutzt 0,75 m. Wie viele Meter bleiben übrig?", 1.65,
+  "Rechne 2,40 - 0,75: erst 2,40 - 0,40 = 2,00, dann 2,00 - 0,35 = 1,65 m.",
+  "2,40 - 0,75 = 1,65 m",
+  "Hier brauchst du Minus: Gesucht ist der Rest. Schreibe beide Zahlen mit gleich vielen Nachkommastellen: 2,40 und 0,75.");
+addTask("mittel", "Ein Zug fährt 2,5 Stunden. Du hast schon 1,25 Stunden geschafft. Wie viele Stunden bleiben?", 1.25,
+  "Rechne 2,50 - 1,25: Ziehe erst 1 ab: 1,50. Dann 0,25: 1,25 Stunden.",
+  "2,50 - 1,25 = 1,25 Stunden",
+  "Hier brauchst du Minus: Gesamtzeit minus geschaffte Zeit. Schreibe 2,50 und 1,25 mit gleich vielen Nachkommastellen.");
+addTask("mittel", "Du kaufst 2 Kabel für je 8 € und ein Stimmgerät für 15 €. Wie viel zahlst du insgesamt?", 31,
+  "Erst die Kabel: 2 × 8 = 16 €. Dann das Stimmgerät dazu: 16 + 15 = 31 €.",
+  "2 × 8 + 15 = 31 €",
+  "Hier brauchst du zwei Schritte: erst Mal (zwei gleiche Kabel), dann Plus (das Stimmgerät kommt dazu).");
+addTask("mittel", "Du hast 50 €. Du kaufst 3 Hefte für je 4,50 €. Wie viel Geld bleibt übrig?", 36.5,
+  "Erst die Hefte: 3 × 4,50 = 13,50 €. Dann abziehen: 50 - 13,50 = 36,50 €.",
+  "50 - 3 × 4,50 = 36,50 €",
+  "Hier brauchst du zwei Schritte: erst Mal (drei gleiche Hefte), dann Minus (vom Geld abziehen).");
+addTask("mittel", "Ein 60-Minuten-Set beginnt mit 15 % Warm-up. Wie viele Minuten sind das?", 9,
+  "10 % von 60 sind 6 Minuten, 5 % sind 3 Minuten. Zusammen: 9 Minuten.",
+  "60 × 15 ÷ 100 = 9 Minuten",
+  "Hier ist ein Prozentwert gesucht: Prozentwert = Grundwert × Prozentsatz ÷ 100. Der Grundwert sind die 60 Minuten.");
+addTask("mittel", "4 Freunde mieten einen Proberaum für 3 Stunden. Eine Stunde kostet 18 €. Wie viel zahlt jede Person?", 13.5,
+  "Erst die Gesamtkosten: 3 × 18 = 54 €. Dann durch 4 teilen: 54 ÷ 4 = 13,50 €.",
+  "3 × 18 ÷ 4 = 13,50 €",
+  "Hier brauchst du zwei Schritte: erst Mal (Gesamtkosten für 3 Stunden), dann Geteilt (auf 4 Personen verteilen).");
+addTask("mittel", "Du übst an 5 Tagen pro Woche jeweils 45 Minuten. Wie viele Minuten übst du in 2 Wochen?", 450,
+  "Pro Woche: 5 × 45 = 225 Minuten. Zwei Wochen: 225 × 2 = 450 Minuten.",
+  "5 × 45 × 2 = 450 Minuten",
+  "Hier brauchst du zweimal Mal: erst die Minuten pro Woche, dann für 2 Wochen.");
+
+// ebenfalls mittel (frueher schwer): drei Schritte, Dreisatz, Prozent im Text versteckt
+addTask("mittel", "3 Konzertkarten kosten zusammen 84 €. Wie viel kosten 5 Karten?", 140,
+  "Erst der Preis für eine Karte: 84 ÷ 3 = 28 €. Dann für 5 Karten: 28 × 5 = 140 €.",
+  "84 ÷ 3 × 5 = 140 €",
+  "Das ist ein Dreisatz: Rechne zuerst auf 1 Karte herunter (Geteilt), dann auf 5 Karten hoch (Mal).");
+addTask("mittel", "Ein Bass kostet 450 €. Du hast schon 180 € gespart und legst jede Woche 30 € zurück. Nach wie vielen Wochen kannst du ihn kaufen?", 9,
+  "Erst: Was fehlt noch? 450 - 180 = 270 €. Dann: 270 ÷ 30 = 9 Wochen.",
+  "(450 - 180) ÷ 30 = 9 Wochen",
+  "Zwei Schritte: erst Minus (was fehlt noch?), dann Geteilt (wie oft passen 30 € in den Rest?). Häufiger Fehler: Das schon Gesparte wird vergessen.");
+addTask("mittel", "Ein Zug fährt 150 km in 1,5 Stunden. Wie viele Kilometer fährt er bei gleichem Tempo in 4 Stunden?", 400,
+  "Erst die Strecke pro Stunde: 150 ÷ 1,5 = 100 km. Dann für 4 Stunden: 100 × 4 = 400 km.",
+  "150 ÷ 1,5 × 4 = 400 km",
+  "Das ist ein Dreisatz: Rechne zuerst aus, wie weit der Zug in 1 Stunde fährt (Geteilt), dann mal 4.");
+addTask("mittel", "Du fährst mit dem Fahrrad 18 km in 45 Minuten. Wie viele Kilometer schaffst du bei gleichem Tempo in einer Stunde?", 24,
+  "45 Minuten sind 3 Viertelstunden. In einer Viertelstunde: 18 ÷ 3 = 6 km. Eine Stunde hat 4 Viertelstunden: 6 × 4 = 24 km.",
+  "18 ÷ 45 × 60 = 24 km",
+  "Das ist ein Dreisatz mit Zeit: Rechne zuerst auf 15 Minuten herunter, dann auf 60 Minuten hoch.");
+addTask("mittel", "Du kaufst Kopfhörer für 80 € mit 25 % Rabatt und ein Kabel für 12,50 € ohne Rabatt. Wie viel zahlst du insgesamt?", 72.5,
+  "Erst der Rabatt: 25 % von 80 € sind 20 €, die Kopfhörer kosten also 60 €. Dann das Kabel dazu: 60 + 12,50 = 72,50 €.",
+  "80 - (80 × 25 ÷ 100) + 12,50 = 72,50 €",
+  "Drei Schritte: Rabatt ausrechnen, vom Preis der Kopfhörer abziehen, dann das Kabel dazuzählen. Häufiger Fehler: Der Rabatt wird auch auf das Kabel gerechnet.");
+addTask("mittel", "5 Freunde gehen ins Kino. Eine Karte kostet 9,50 €. Dazu kaufen sie zusammen Popcorn für 12,50 €. Sie teilen alle Kosten gleichmäßig. Wie viel zahlt jede Person?", 12,
+  "Erst alle Karten: 5 × 9,50 = 47,50 €. Popcorn dazu: 47,50 + 12,50 = 60 €. Durch 5 teilen: 60 ÷ 5 = 12 €.",
+  "(5 × 9,50 + 12,50) ÷ 5 = 12 €",
+  "Drei Schritte: erst alle Karten (Mal), dann das Popcorn dazu (Plus), dann durch 5 Personen teilen (Geteilt).");
+addTask("mittel", "Für einen Auftritt probt ihr 4 Wochen lang 3-mal pro Woche je 1,5 Stunden. Wie viele Stunden probt ihr insgesamt?", 18,
+  "Pro Woche: 3 × 1,5 = 4,5 Stunden. In 4 Wochen: 4 × 4,5 = 18 Stunden.",
+  "4 × 3 × 1,5 = 18 Stunden",
+  "Hier brauchst du zweimal Mal: erst die Stunden pro Woche, dann für 4 Wochen. Achte auf die Kommazahl.");
+addTask("mittel", "Ein Verstärker kostet 240 €. Er wird um 15 % teurer. Du hast 250 € dabei. Wie viel Geld fehlt dir?", 26,
+  "15 % von 240 €: 10 % sind 24 €, 5 % sind 12 €, zusammen 36 €. Neuer Preis: 240 + 36 = 276 €. Es fehlen 276 - 250 = 26 €.",
+  "240 + (240 × 15 ÷ 100) - 250 = 26 €",
+  "Drei Schritte: Erhöhung ausrechnen, zum Preis addieren, dann dein Geld abziehen. Gefragt ist nicht der neue Preis, sondern was dir fehlt.");
+addTask("mittel", "Eine Playlist hat 45 Songs. 2/5 davon sind von deiner Lieblingsband. Wie viele Songs sind nicht von deiner Lieblingsband?", 27,
+  "2/5 von 45: 45 ÷ 5 = 9, dann 2 × 9 = 18 Songs sind von der Band. Der Rest: 45 - 18 = 27 Songs.",
+  "45 - 45 ÷ 5 × 2 = 27 Songs",
+  "Achte auf das Wort „nicht“: Erst den Anteil der Lieblingsband ausrechnen (2/5 von 45), dann vom Ganzen abziehen.");
+addTask("mittel", "Ein Tanzkurs kostet 15 € pro Stunde. Ab der 6. Stunde gibt es 20 % Rabatt auf jede weitere Stunde. Wie viel kosten 10 Stunden?", 135,
+  "Die ersten 5 Stunden: 5 × 15 = 75 €. Stunde 6 bis 10 sind 5 Stunden mit Rabatt: 20 % von 15 € sind 3 €, also 12 € pro Stunde und 5 × 12 = 60 €. Zusammen: 75 + 60 = 135 €.",
+  "5 × 15 + 5 × 12 = 135 €",
+  "Teile die 10 Stunden in zwei Gruppen: 5 Stunden zum vollen Preis und 5 Stunden mit Rabatt. Häufiger Fehler: Der Rabatt wird auf alle 10 Stunden gerechnet.");
+
+// ---------------------------------------------------------------------------
+// Stufe schwer: sehr schwere Aufgaben (vier und mehr Schritte, verschachtelt)
+// ---------------------------------------------------------------------------
 currentTopic = "Grundrechenarten";
-// Subtraktion: 10 ganze Zahlen + 10 Dezimalzahlen
-for (let i = 0; i < 10; i++) {
-  const a = 640 - i * 37;
-  const b = 120 + i * 19;
-  const diff = a - b;
-  const bHundreds = Math.floor(b / 100) * 100;
-  const bRest = b - bHundreds;
-  addTask(
-    `${a} - ${b}`,
-    diff,
-    `Ziehe zuerst ${bHundreds} ab: ${a} - ${bHundreds} = ${a - bHundreds}. Ziehe dann ${bRest} ab: ${a - bHundreds} - ${bRest} = ${diff}.`,
-    `${a} - ${b} = ${diff}`
-  );
-}
+const E_REIHENFOLGE = "Häufiger Fehler: Die Reihenfolge wurde nicht eingehalten. Erst Klammern, dann Mal und Geteilt, zum Schluss Plus und Minus. Schreibe jedes Zwischenergebnis auf.";
 
-for (let i = 0; i < 10; i++) {
-  const a = round2(12.5 - i * 0.8);
-  const b = round2(0.75 + i * 0.35);
-  const diff = round2(a - b);
-  addTask(
-    `${fmt(a)} - ${fmt(b)}`,
-    diff,
-    `Achte auf die Kommas und subtrahiere Stelle für Stelle: ${fmt(a)} - ${fmt(b)}.`,
-    `${fmt(a)} - ${fmt(b)} = ${fmt(diff)}`
-  );
-}
-
-currentTopic = "Grundrechenarten";
-// Multiplikation: 10 ganze Zahlen + 10 Dezimalzahlen
-for (let i = 0; i < 10; i++) {
-  const a = 12 + i * 3;
-  const b = 13 + i * 2;
-  const product = a * b;
-  const tens = Math.floor(b / 10) * 10;
-  const ones = b % 10;
-  addTask(
-    `${a} × ${b}`,
-    product,
-    `Zerlege ${b} in ${tens} + ${ones}. Rechne ${a} × ${tens} = ${a * tens} und ${a} × ${ones} = ${a * ones}. Addiere: ${a * tens} + ${a * ones} = ${product}.`,
-    `${a} × ${b} = ${product}`
-  );
-}
-
-for (let i = 0; i < 10; i++) {
-  const a = round2(1.5 + i * 0.3);
-  const b = 4 + i;
-  const product = round2(a * b);
-  const a10 = round2(a * 10);
-  addTask(
-    `${fmt(a)} × ${b}`,
-    product,
-    `Rechne zuerst ${fmt(a10)} × ${b} = ${fmt(a10 * b)}. Teile das Ergebnis durch 10: ${fmt(product)}.`,
-    `${fmt(a)} × ${b} = ${fmt(product)}`
-  );
-}
-
-currentTopic = "Grundrechenarten";
-// Division: 10 ganze Zahlen + 10 Dezimalzahlen
-for (let i = 0; i < 10; i++) {
-  const divisor = 3 + i;
-  const quotient = 8 + i * 2;
-  const dividend = divisor * quotient;
-  addTask(
-    `${dividend} ÷ ${divisor}`,
-    quotient,
-    `Frage dich: ${divisor} × wie viel ergibt ${dividend}?`,
-    `${dividend} ÷ ${divisor} = ${quotient}`
-  );
-}
-
-for (let i = 0; i < 10; i++) {
-  const divisor = 2 + i;
-  const quotient = round2(1.25 + i * 0.25);
-  const dividend = round2(divisor * quotient);
-  addTask(
-    `${fmt(dividend)} ÷ ${divisor}`,
-    quotient,
-    `Frage dich: ${divisor} × wie viel ergibt ${fmt(dividend)}?`,
-    `${fmt(dividend)} ÷ ${divisor} = ${fmt(quotient)}`
-  );
-}
+rechne("schwer", "(12,5 - 3,75) × 8 + 144 ÷ 12", 82, "Klammer: 12,5 - 3,75 = 8,75. Dann Punktrechnung: 8,75 × 8 = 70 und 144 ÷ 12 = 12. Zum Schluss: 70 + 12 = 82.", E_REIHENFOLGE);
+rechne("schwer", "3,5 × (48 - 6 × 7) + 2,25 × 4", 30, "In der Klammer gilt Punkt vor Strich: 6 × 7 = 42, 48 - 42 = 6. Dann 3,5 × 6 = 21 und 2,25 × 4 = 9. Zum Schluss: 21 + 9 = 30.", E_REIHENFOLGE);
+rechne("schwer", "(-8) × 7 + 15 × 6 - 48 ÷ (-4)", 46, "Erst die drei Punktrechnungen: (-8) × 7 = -56, 15 × 6 = 90, 48 ÷ (-4) = -12. Dann: -56 + 90 - (-12) = -56 + 90 + 12 = 46.", "Häufiger Fehler: Ein Vorzeichen wurde übersehen. Minus mal Plus ergibt Minus, und „minus eine negative Zahl“ heißt Plus.");
+rechne("schwer", "2,4 × 1,5 - 0,6 × (3,2 + 1,8)", 0.6, "Klammer: 3,2 + 1,8 = 5. Punktrechnung: 2,4 × 1,5 = 3,6 und 0,6 × 5 = 3. Zum Schluss: 3,6 - 3 = 0,6.", E_REIHENFOLGE);
+rechne("schwer", "(1000 - 37 × 24) ÷ 0,5", 224, "In der Klammer zuerst 37 × 24 = 888, dann 1000 - 888 = 112. Durch 0,5 teilen heißt verdoppeln: 112 × 2 = 224.", E_REIHENFOLGE);
+rechne("schwer", "125 × 0,08 + 7,2 ÷ 0,09", 90, "125 × 0,08 = 10 (denn 125 × 8 = 1000, zwei Stellen nach links). 7,2 ÷ 0,09 = 720 ÷ 9 = 80. Zusammen: 10 + 80 = 90.", E_REIHENFOLGE);
+rechne("schwer", "(17,5 + 2,5 × 3) ÷ (1,5 + 3,5) + 12", 17, "Erste Klammer: 2,5 × 3 = 7,5, dann 17,5 + 7,5 = 25. Zweite Klammer: 1,5 + 3,5 = 5. Dann 25 ÷ 5 = 5 und 5 + 12 = 17.", E_REIHENFOLGE);
+rechne("schwer", "45 × 45 - 35 × 35", 800, "Trick (3. binomische Formel): a² - b² = (a - b) × (a + b). Also (45 - 35) × (45 + 35) = 10 × 80 = 800.", "Häufiger Fehler: Eines der beiden Quadrate wurde falsch gerechnet. Einfacher geht es mit der 3. binomischen Formel: a² - b² = (a - b) × (a + b).");
+rechne("schwer", "0,75 × 64 - 0,125 × 96 + 1,5 × 1,5", 38.25, "0,75 ist drei Viertel: 64 ÷ 4 × 3 = 48. 0,125 ist ein Achtel: 96 ÷ 8 = 12. 1,5 × 1,5 = 2,25. Dann: 48 - 12 + 2,25 = 38,25.", E_REIHENFOLGE);
+rechne("schwer", "(3,6 ÷ 0,04 - 15 × 4) × 0,3", 9, "In der Klammer: 3,6 ÷ 0,04 = 360 ÷ 4 = 90 und 15 × 4 = 60, also 90 - 60 = 30. Dann 30 × 0,3 = 9.", E_REIHENFOLGE);
 
 currentTopic = "Prozentrechnung";
-// Prozentrechnung: 7 Grundaufgaben, 7 Rabatte, 6 Erhöhungen
-const percentValues = [5, 10, 15, 20, 25, 30, 40];
-const percentAmounts = [80, 120, 240, 480, 600, 750, 900];
-
-for (let i = 0; i < 7; i++) {
-  const p = percentValues[i];
-  const g = percentAmounts[i];
-  const value = round2((g * p) / 100);
-  addTask(
-    `${p} % von ${g} € sind wie viel?`,
-    value,
-    `Prozentwert = Grundwert × Prozentsatz ÷ 100. Rechne ${g} × ${p} ÷ 100.`,
-    `${g} × ${p} ÷ 100 = ${fmt(value)} €`
-  );
-}
-
-const discountItems = ["Bass", "Kopfhörer", "Rucksack", "Kinoticket", "Buch", "Laptop", "Plattenspieler"];
-const discountPercents = [15, 20, 25, 10, 30, 5, 40];
-const discountPrices = [480, 120, 90, 60, 150, 40, 250];
-
-for (let i = 0; i < 7; i++) {
-  const item = discountItems[i];
-  const p = discountPercents[i];
-  const g = discountPrices[i];
-  const rabatt = round2((g * p) / 100);
-  const final = round2(g - rabatt);
-  addTask(
-    `Ein ${item} kostet ${g} €. Es gibt ${p} % Rabatt. Wie hoch ist der neue Preis?`,
-    final,
-    `Rechne zuerst den Rabatt: ${g} × ${p} ÷ 100 = ${fmt(rabatt)} €. Ziehe ihn vom Preis ab: ${g} - ${fmt(rabatt)} = ${fmt(final)} €.`,
-    `${g} - (${g} × ${p} ÷ 100) = ${fmt(final)} €`
-  );
-}
-
-const increaseItems = ["Bass", "Kopfhörer", "Rucksack", "Kinoticket", "Buch", "Laptop"];
-const increasePercents = [10, 15, 20, 5, 25, 30];
-const increasePrices = [300, 80, 50, 20, 40, 600];
-
-for (let i = 0; i < 6; i++) {
-  const item = increaseItems[i];
-  const p = increasePercents[i];
-  const g = increasePrices[i];
-  const extra = round2((g * p) / 100);
-  const final = round2(g + extra);
-  addTask(
-    `Ein ${item} kostet ${g} €. Der Preis steigt um ${p} %. Wie hoch ist der neue Preis?`,
-    final,
-    `Rechne zuerst die Erhöhung: ${g} × ${p} ÷ 100 = ${fmt(extra)} €. Addiere sie zum Preis: ${g} + ${fmt(extra)} = ${fmt(final)} €.`,
-    `${g} + (${g} × ${p} ÷ 100) = ${fmt(final)} €`
-  );
-}
+addTask("schwer", "2000 € werden 2 Jahre lang mit 5 % pro Jahr verzinst. Die Zinsen bleiben auf dem Konto (Zinseszins). Wie viel Geld ist es nach 2 Jahren?", 2205,
+  "1. Jahr: 2000 + 5 % = 2000 + 100 = 2100 €. 2. Jahr: 5 % von 2100 € sind 105 €, also 2100 + 105 = 2205 €.",
+  "2000 × 1,05 × 1,05 = 2205 €",
+  "Häufiger Fehler: Es wurde zweimal 5 % vom Startbetrag gerechnet (2200 €). Im zweiten Jahr werden aber auch die Zinsen aus dem ersten Jahr mitverzinst.");
+addTask("schwer", "Ein Fernseher kostet mit 19 % Mehrwertsteuer 714 €. Wie hoch ist der Preis ohne Mehrwertsteuer?", 600,
+  "714 € sind 119 %. 1 % sind 714 ÷ 119 = 6 €. 100 % sind also 600 €.",
+  "714 ÷ 1,19 = 600 €",
+  "Häufiger Fehler: Es wurden 19 % von 714 € abgezogen. Die 19 % beziehen sich aber auf den Preis ohne Steuer: 714 € sind 119 %.");
+addTask("schwer", "Ein Preis wird erst um 25 % erhöht und danach um 20 % gesenkt. Am Ende kostet die Ware 150 €. Wie hoch war der Preis am Anfang?", 150,
+  "Rückwärts: Vor der Senkung waren 150 € genau 80 %, also 150 ÷ 0,8 = 187,50 €. Das waren 125 % vom Anfang: 187,50 ÷ 1,25 = 150 €. (+25 % und -20 % heben sich genau auf.)",
+  "150 ÷ 0,8 ÷ 1,25 = 150 €",
+  "Häufiger Fehler: Es wurde 25 % - 20 % = 5 % gerechnet. Die Senkung bezieht sich aber auf den erhöhten Preis. Rechne rückwärts: erst durch 0,8, dann durch 1,25.");
+addTask("schwer", "Eine Jacke wird um 30 % reduziert. Danach kostet sie 20 % mehr als ein Pullover für 70 €. Wie hoch war der alte Preis der Jacke?", 120,
+  "Reduzierter Preis: 70 € + 20 % = 70 + 14 = 84 €. Das sind 70 % vom alten Preis: 84 ÷ 0,7 = 120 €.",
+  "70 × 1,2 ÷ 0,7 = 120 €",
+  "Zwei Rückwärts-Schritte: Erst den reduzierten Preis über den Pullover ausrechnen, dann von 70 % auf 100 % hochrechnen. Häufiger Fehler: 30 % auf den reduzierten Preis aufschlagen.");
+addTask("schwer", "Ein Aktienkurs fällt um 20 %. Um wie viel Prozent muss er danach steigen, damit er wieder den alten Wert hat?", 25,
+  "Nimm 100 € als Beispiel: Nach dem Fall sind es 80 €. Es fehlen 20 €. 20 von 80 sind 20 ÷ 80 = 0,25, also 25 %.",
+  "(100 - 80) ÷ 80 × 100 = 25 %",
+  "Häufiger Fehler: Die Antwort „20 %“. Der Anstieg bezieht sich aber auf den kleineren neuen Wert, deshalb braucht man mehr Prozent.");
+addTask("schwer", "An einer Schule sind 45 % der 800 Schüler Jungen. 15 % der Jungen und 20 % der Mädchen spielen ein Instrument. Wie viele Schüler spielen insgesamt ein Instrument?", 142,
+  "Jungen: 45 % von 800 = 360, Mädchen: 800 - 360 = 440. 15 % von 360 = 54. 20 % von 440 = 88. Zusammen: 54 + 88 = 142.",
+  "800 × 0,45 × 0,15 + 800 × 0,55 × 0,2 = 142 Schüler",
+  "Vier Schritte: Jungen und Mädchen getrennt ausrechnen, dann für jede Gruppe den eigenen Prozentsatz nehmen und addieren. Häufiger Fehler: 35 % von 800 rechnen.");
+addTask("schwer", "Ein Händler kauft einen Bass für 400 € ein und schlägt 50 % auf. Im Schlussverkauf gibt er 30 % Rabatt auf den Verkaufspreis. Wie viel Euro Gewinn bleiben ihm?", 20,
+  "Verkaufspreis: 400 + 200 = 600 €. Rabatt: 30 % von 600 € = 180 €, also 420 €. Gewinn: 420 - 400 = 20 €.",
+  "400 × 1,5 × 0,7 - 400 = 20 €",
+  "Häufiger Fehler: 50 % - 30 % = 20 % von 400 € = 80 €. Der Rabatt bezieht sich aber auf den höheren Verkaufspreis.");
+addTask("schwer", "Ein Preis von 1000 € sinkt dreimal hintereinander um jeweils 10 %. Wie hoch ist der Preis am Ende?", 729,
+  "Jedes Mal bleiben 90 %: 1000 → 900 → 810 → 729 €.",
+  "1000 × 0,9 × 0,9 × 0,9 = 729 €",
+  "Häufiger Fehler: 3 × 10 % = 30 % abziehen (700 €). Jede Senkung bezieht sich aber auf den schon gesenkten Preis.");
+addTask("schwer", "Ein Laptop wird erst 15 % teurer und danach um 15 % reduziert. Jetzt kostet er 782 €. Wie hoch war der ursprüngliche Preis?", 800,
+  "Rückwärts: 782 € sind 85 % vom erhöhten Preis: 782 ÷ 0,85 = 920 €. 920 € sind 115 % vom Anfang: 920 ÷ 1,15 = 800 €.",
+  "782 ÷ 0,85 ÷ 1,15 = 800 €",
+  "Häufiger Fehler: „+15 % und -15 % heben sich auf“. Das stimmt nicht, weil sich der Rabatt auf den höheren Preis bezieht. Rechne rückwärts in zwei Schritten.");
+addTask("schwer", "Von 250 Konzertkarten sind 60 % verkauft. Wie viele Karten müssen noch verkauft werden, damit 90 % verkauft sind?", 75,
+  "Es fehlen 90 % - 60 % = 30 % der Karten. 30 % von 250: 10 % sind 25, also 75 Karten.",
+  "250 × (90 - 60) ÷ 100 = 75 Karten",
+  "Häufiger Fehler: 90 % von 250 ausrechnen (225) und das als Antwort nehmen. Gefragt ist nur, was noch fehlt.");
 
 currentTopic = "Textaufgaben";
-// Textaufgaben: 20 Aufgaben mit Alltagsbezug
-addTask(
-  "Ein Bass kostet 520 €. Du bekommst 12 % Rabatt. Wie hoch ist der neue Preis?",
-  457.6,
-  "Rechne zuerst den Rabatt: 520 × 12 ÷ 100 = 62,40 €. Ziehe ihn ab: 520 - 62,40 = 457,60 €.",
-  "520 - (520 × 12 ÷ 100) = 457,60 €"
-);
-
-addTask(
-  "Du kaufst 3 Saiten für je 12,50 €. Wie viel zahlst du insgesamt?",
-  37.5,
-  "Rechne 3 × 12,50 €. Zerlege 12,50 in 10 + 2,50: 3 × 10 = 30, 3 × 2,50 = 7,50. Zusammen: 37,50 €.",
-  "3 × 12,50 = 37,50 €"
-);
-
-addTask(
-  "Eine Breakdance-Stunde kostet 9 €. Du nimmst 8 Stunden. Wie viel zahlst du?",
-  72,
-  "Rechne 8 × 9. Tipp: 8 × 10 = 80, dann 8 × 1 abziehen: 80 - 8 = 72.",
-  "8 × 9 = 72 €"
-);
-
-addTask(
-  "4 Freunde teilen sich 36 €. Wie viel bekommt jede Person?",
-  9,
-  "Frage dich: 4 × wie viel ergibt 36?",
-  "36 ÷ 4 = 9 €"
-);
-
-addTask(
-  "Ein Kopfhörer kostet 120 €. Es gibt 25 % Rabatt. Wie hoch ist der neue Preis?",
-  90,
-  "25 % ist ein Viertel. Rechne 120 ÷ 4 = 30 € Rabatt. Ziehe 30 € ab: 120 - 30 = 90 €.",
-  "120 - (120 × 25 ÷ 100) = 90 €"
-);
-
-addTask(
-  "5 Notizbücher kosten je 2,50 €. Wie viel zahlst du?",
-  12.5,
-  "Rechne 5 × 2,50 €. Tipp: 5 × 2 = 10 und 5 × 0,50 = 2,50. Zusammen: 12,50 €.",
-  "5 × 2,50 = 12,50 €"
-);
-
-addTask(
-  "Eine Playlist hat 24 Songs. 3/8 davon sind Bass-lastig. Wie viele Songs sind das?",
-  9,
-  "Teile zuerst durch 8: 24 ÷ 8 = 3. Nimm dann 3 Teile: 3 × 3 = 9.",
-  "24 ÷ 8 × 3 = 9 Songs"
-);
-
-addTask(
-  "Ein 60-Minuten-Set beginnt mit 15 % Warm-up. Wie viele Minuten sind das?",
-  9,
-  "15 % von 60: Rechne 60 × 15 ÷ 100. Tipp: 10 % sind 6 Minuten, 5 % sind 3 Minuten. Zusammen 9 Minuten.",
-  "60 × 15 ÷ 100 = 9 Minuten"
-);
-
-addTask(
-  "12 Tänzer stehen in einer Formation. 3/4 davon stehen vorne. Wie viele sind das?",
-  9,
-  "Teile zuerst durch 4: 12 ÷ 4 = 3. Nimm dann 3 Teile: 3 × 3 = 9.",
-  "12 ÷ 4 × 3 = 9 Tänzer"
-);
-
-addTask(
-  "Du hast 250 € gespart. Du gibst 40 % davon aus. Wie viel gibst du aus?",
-  100,
-  "40 % von 250: Rechne 250 × 40 ÷ 100. Tipp: 10 % sind 25 €, 40 % sind 4 × 25 = 100 €.",
-  "250 × 40 ÷ 100 = 100 €"
-);
-
-addTask(
-  "Ein Bass kostet 480 €. Du zahlst 25 % Anzahlung. Wie viel ist die Anzahlung?",
-  120,
-  "25 % ist ein Viertel. Rechne 480 ÷ 4 = 120 €.",
-  "480 × 25 ÷ 100 = 120 €"
-);
-
-addTask(
-  "Dein Equipment wiegt 3,5 kg. Du lässt 1,2 kg zu Hause. Wie viel wiegt es jetzt?",
-  2.3,
-  "Subtrahiere Stelle für Stelle: 3,5 - 1,2. Ziehe zuerst 1 ab: 2,5. Dann 0,2: 2,3.",
-  "3,5 - 1,2 = 2,3 kg"
-);
-
-addTask(
-  "Ein Kabel ist 2,4 m lang. Du benutzt 0,75 m. Wie viel bleibt übrig?",
-  1.65,
-  "Rechne 2,40 - 0,75. Tipp: 2,40 - 0,40 = 2,00, dann 2,00 - 0,35 = 1,65.",
-  "2,40 - 0,75 = 1,65 m"
-);
-
-addTask(
-  "Ein 240-€-Artikel wird um 15 % teurer. Wie hoch ist der neue Preis?",
-  276,
-  "Rechne zuerst 15 % von 240: 240 × 15 ÷ 100 = 36 €. Addiere: 240 + 36 = 276 €.",
-  "240 + (240 × 15 ÷ 100) = 276 €"
-);
-
-addTask(
-  "Ein 350-€-Artikel wird um 20 % teurer. Wie hoch ist der neue Preis?",
-  420,
-  "20 % von 350 sind 70 €. Addiere: 350 + 70 = 420 €.",
-  "350 + (350 × 20 ÷ 100) = 420 €"
-);
-
-addTask(
-  "Ein 90-€-Artikel wird um 10 % teurer. Wie hoch ist der neue Preis?",
-  99,
-  "10 % von 90 sind 9 €. Addiere: 90 + 9 = 99 €.",
-  "90 + (90 × 10 ÷ 100) = 99 €"
-);
-
-addTask(
-  "Ein 600-€-Artikel wird um 5 % teurer. Wie hoch ist der neue Preis?",
-  630,
-  "5 % von 600 sind 30 €. Addiere: 600 + 30 = 630 €.",
-  "600 + (600 × 5 ÷ 100) = 630 €"
-);
-
-addTask(
-  "Ein 150-€-Artikel wird um 30 % teurer. Wie hoch ist der neue Preis?",
-  195,
-  "30 % von 150: 10 % sind 15 €, 30 % sind 45 €. Addiere: 150 + 45 = 195 €.",
-  "150 + (150 × 30 ÷ 100) = 195 €"
-);
-
-addTask(
-  "Du übst 45 Minuten Breakdance und 30 Minuten Bass. Wie viele Minuten sind das insgesamt?",
-  75,
-  "Rechne 45 + 30: 40 + 30 = 70, dann 5 dazu: 75 Minuten.",
-  "45 + 30 = 75 Minuten"
-);
-
-addTask(
-  "Ein Zug fährt 2,5 Stunden. Du hast schon 1,25 Stunden geschafft. Wie viel bleibt?",
-  1.25,
-  "Rechne 2,50 - 1,25. Ziehe zuerst 1 ab: 1,50. Dann 0,25: 1,25.",
-  "2,50 - 1,25 = 1,25 Stunden"
-);
+addTask("schwer", "Zwei Züge starten gleichzeitig in zwei Städten, die 360 km auseinander liegen, und fahren aufeinander zu. Der eine fährt 80 km/h, der andere 100 km/h. Nach wie vielen Stunden treffen sie sich?", 2,
+  "Zusammen kommen sie sich pro Stunde 80 + 100 = 180 km näher. 360 ÷ 180 = 2 Stunden.",
+  "360 ÷ (80 + 100) = 2 Stunden",
+  "Wenn zwei aufeinander zufahren, addierst du die Geschwindigkeiten. Dann: Strecke ÷ gemeinsame Geschwindigkeit.");
+addTask("schwer", "Pumpe A füllt ein Becken allein in 6 Stunden, Pumpe B allein in 3 Stunden. Wie viele Stunden dauert es, wenn beide gleichzeitig pumpen?", 2,
+  "In einer Stunde schafft A ein Sechstel und B ein Drittel (= zwei Sechstel) des Beckens. Zusammen drei Sechstel = die Hälfte. Also 2 Stunden.",
+  "1 ÷ (1 ÷ 6 + 1 ÷ 3) = 2 Stunden",
+  "Häufiger Fehler: Die Zeiten addieren oder den Durchschnitt nehmen. Rechne stattdessen aus, welchen Bruchteil jede Pumpe in einer Stunde schafft, und addiere die Bruchteile.");
+addTask("schwer", "Du kaufst 3 Kabel und 2 Stimmgeräte für zusammen 63 €. Ein Stimmgerät kostet doppelt so viel wie ein Kabel. Wie viel kostet ein Stimmgerät?", 18,
+  "2 Stimmgeräte kosten so viel wie 4 Kabel. Zusammen sind das also 7 Kabel-Preise: 63 ÷ 7 = 9 € pro Kabel. Ein Stimmgerät kostet 2 × 9 = 18 €.",
+  "63 ÷ (3 + 2 × 2) × 2 = 18 €",
+  "Stelle eine Gleichung auf: Kabel = x, Stimmgerät = 2x. Dann 3x + 2 × 2x = 63. Gefragt ist am Ende das Stimmgerät, nicht das Kabel.");
+addTask("schwer", "6 Arbeiter bauen eine Bühne in 8 Stunden auf. Wie viele Stunden brauchen 4 Arbeiter bei gleichem Tempo?", 12,
+  "Insgesamt sind es 6 × 8 = 48 Arbeitsstunden. Auf 4 Arbeiter verteilt: 48 ÷ 4 = 12 Stunden.",
+  "6 × 8 ÷ 4 = 12 Stunden",
+  "Häufiger Fehler: Weniger Arbeiter → weniger Stunden. Es ist umgekehrt (antiproportional): Weniger Arbeiter brauchen länger. Rechne zuerst die gesamten Arbeitsstunden aus.");
+addTask("schwer", "Ein Radfahrer fährt mit 18 km/h los. 2 Stunden später fährt ein Roller mit 42 km/h auf derselben Strecke hinterher. Nach wie vielen Stunden Fahrzeit holt der Roller den Radfahrer ein?", 1.5,
+  "Vorsprung des Radfahrers: 2 × 18 = 36 km. Der Roller holt pro Stunde 42 - 18 = 24 km auf. 36 ÷ 24 = 1,5 Stunden.",
+  "18 × 2 ÷ (42 - 18) = 1,5 Stunden",
+  "Beim Einholen zählt der Unterschied der Geschwindigkeiten: Vorsprung ÷ (schnell - langsam).");
+addTask("schwer", "Für ein Konzert gibt es normale Tickets für 12 € und ermäßigte für 8 €. Insgesamt wurden 200 Tickets für zusammen 2160 € verkauft. Wie viele ermäßigte Tickets waren es?", 60,
+  "Wären alle Tickets normal, wären es 200 × 12 = 2400 €. Es fehlen 2400 - 2160 = 240 €. Jedes ermäßigte Ticket bringt 4 € weniger: 240 ÷ 4 = 60 Tickets.",
+  "(200 × 12 - 2160) ÷ (12 - 8) = 60 Tickets",
+  "Das sind zwei Bedingungen gleichzeitig (Anzahl und Geld). Trick: Nimm an, alle Tickets wären normal, und schau, wie viel Geld fehlt.");
+addTask("schwer", "Ein Rechteck ist doppelt so lang wie breit. Sein Umfang beträgt 54 m. Wie groß ist sein Flächeninhalt in m²?", 162,
+  "Umfang = 2 × (Länge + Breite) = 2 × (2b + b) = 6b. Also b = 54 ÷ 6 = 9 m und Länge = 18 m. Fläche: 18 × 9 = 162 m².",
+  "(54 ÷ 6) × (54 ÷ 6 × 2) = 162 m²",
+  "Drei Schritte: aus dem Umfang die Breite ausrechnen, daraus die Länge, dann Länge × Breite. Häufiger Fehler: Umfang und Fläche verwechseln.");
+addTask("schwer", "Der Durchschnitt deiner 4 Mathe-Tests liegt bei 72 Punkten. Wie viele Punkte brauchst du im 5. Test, damit der Durchschnitt auf 75 steigt?", 87,
+  "Für einen Schnitt von 75 brauchst du insgesamt 5 × 75 = 375 Punkte. Bisher hast du 4 × 72 = 288. Es fehlen 375 - 288 = 87 Punkte.",
+  "5 × 75 - 4 × 72 = 87 Punkte",
+  "Häufiger Fehler: Die Antwort „78“ (einfach 3 mehr als 75). Rechne mit den Gesamtpunkten: Durchschnitt × Anzahl.");
+addTask("schwer", "Ein Auto verbraucht 6 Liter Benzin auf 100 km. Ein Liter kostet 1,80 €. Vier Personen teilen sich die Kosten für 250 km hin und 250 km zurück. Wie viel zahlt jede Person?", 13.5,
+  "Strecke: 500 km. Verbrauch: 5 × 6 = 30 Liter. Kosten: 30 × 1,80 = 54 €. Pro Person: 54 ÷ 4 = 13,50 €.",
+  "500 ÷ 100 × 6 × 1,80 ÷ 4 = 13,50 €",
+  "Vier Schritte: gesamte Strecke, Liter, Kosten, dann durch 4 teilen. Häufiger Fehler: Den Rückweg vergessen.");
+addTask("schwer", "Du mischst 2 Liter Saft mit 40 % Fruchtanteil und 3 Liter Saft mit 60 % Fruchtanteil. Wie viel Prozent Fruchtanteil hat die Mischung?", 52,
+  "Frucht im ersten Saft: 40 % von 2 l = 0,8 l. Im zweiten: 60 % von 3 l = 1,8 l. Zusammen 2,6 l Frucht in 5 l: 2,6 ÷ 5 = 0,52, also 52 %.",
+  "(2 × 40 + 3 × 60) ÷ (2 + 3) = 52 %",
+  "Häufiger Fehler: Den Durchschnitt 50 % nehmen. Vom zweiten Saft ist aber mehr dabei, deshalb zählt er stärker.");
 
 const questionEl = document.getElementById("question");
 const answerForm = document.getElementById("answer-form");
@@ -979,9 +1083,54 @@ const startErrorEl = document.getElementById("start-error");
 const backBtn = document.getElementById("back-btn");
 const topicBadgeEl = document.getElementById("topic-badge");
 const modeSwitchEl = document.getElementById("mode-switch");
+const levelBadgeEl = document.getElementById("level-badge");
+const stufenWahlButtons = Array.from(document.querySelectorAll("#stufen-wahl .stufe-btn"));
+const kiStufenWahlButtons = Array.from(document.querySelectorAll("#ki-stufen-wahl .stufe-btn"));
+const stufenInfoEl = document.getElementById("stufen-info");
+const hintEl = document.getElementById("hint");
 const kiTopicEl = document.getElementById("ki-topic");
 const kiStartBtn = document.getElementById("ki-start-btn");
 const kiStartErrorEl = document.getElementById("ki-start-error");
+
+const FORTSCHRITT_KEY = "mathe-fortschritt";
+let fortschritt = ladeFortschritt();
+let fortschrittGezaehlt = false;
+
+function ladeFortschritt() {
+  try {
+    const roh = localStorage.getItem(FORTSCHRITT_KEY);
+    const d = roh ? JSON.parse(roh) : null;
+    if (d && typeof d === "object") {
+      return {
+        punkte: Number.isFinite(Number(d.punkte)) ? Number(d.punkte) : 0,
+        richtig: Number.isFinite(Number(d.richtig)) ? Number(d.richtig) : 0,
+        gesamt: Number.isFinite(Number(d.gesamt)) ? Number(d.gesamt) : 0
+      };
+    }
+  } catch (e) {
+    /* localStorage nicht verfügbar */
+  }
+  return { punkte: 0, richtig: 0, gesamt: 0 };
+}
+
+function speichereFortschritt() {
+  try {
+    localStorage.setItem(FORTSCHRITT_KEY, JSON.stringify(fortschritt));
+  } catch (e) {
+    /* localStorage nicht verfügbar */
+  }
+}
+
+function zaehleFortschritt(richtig) {
+  if (fortschrittGezaehlt) return;
+  fortschrittGezaehlt = true;
+  fortschritt.gesamt += 1;
+  if (richtig) {
+    fortschritt.richtig += 1;
+    fortschritt.punkte += 10;
+  }
+  speichereFortschritt();
+}
 
 function shuffle(array) {
   for (let i = array.length - 1; i > 0; i--) {
@@ -1048,8 +1197,95 @@ function randomPraise() {
 const topicOrder = ["Grundrechenarten", "Prozentrechnung", "Textaufgaben"];
 const selectedTopics = new Set(topicOrder);
 
-let shuffledTasks = [];
-let taskIndex = 0;
+const STUFEN = ["leicht", "mittel", "schwer"];
+const STUFEN_NAME = { leicht: "Leicht", mittel: "Mittel", schwer: "Schwer" };
+const STUFEN_INFO = {
+  leicht: "Kopfrechnen mit kleinen Zahlen, ein Rechenschritt.",
+  mittel: "Größere Zahlen, Kommazahlen, zwei bis drei Rechenschritte.",
+  schwer: "Sehr schwer: vier und mehr Schritte, verschachtelte Rechnungen, Rückwärtsrechnen. Nimm Stift und Papier."
+};
+const SERIE_FUER_AUFSTIEG = 3; // so viele Aufgaben hintereinander richtig: Stufe steigt
+const FEHLER_FUER_ABSTIEG = 2; // so viele Fehler in den letzten 3 Aufgaben: Stufe sinkt
+
+let stufenModus = "auto"; // "auto" oder eine feste Stufe, auf der Startseite gewählt
+let kiStufe = "mittel"; // KI-Aufgaben: immer selbst gewählt, nie automatisch
+let aktiveStufe = "mittel";
+let letzteErgebnisse = []; // true/false der letzten Aufgaben seit dem letzten Stufenwechsel
+let aufgabeGewertet = false; // pro Aufgabe zählt nur die erste Antwort
+let loesungErlaubt = false; // nach einer falschen Antwort darf man die ganze Lösung aufdecken
+let stufenPools = {};
+
+const HINT_BASIS = "Mit Enter prüfen. Bei falsch bekommst du einen Tipp.";
+const HINT_AUTO = " 3 Aufgaben hintereinander richtig: Die Stufe steigt. 2 Fehler kurz nacheinander: Sie sinkt.";
+
+function zeigeStufe() {
+  const auto = stufenModus === "auto";
+  levelBadgeEl.hidden = false;
+  levelBadgeEl.textContent = `Stufe: ${STUFEN_NAME[aktiveStufe]} (${auto ? "automatisch" : "fest"})`;
+  hintEl.textContent = HINT_BASIS + (auto ? HINT_AUTO : "");
+}
+
+// KI-Aufgaben: Stufe nur anzeigen, wenn die Aufgabe wirklich mit dieser Stufe erstellt wurde
+function zeigeKiStufe(stufe) {
+  hintEl.textContent = HINT_BASIS;
+  if (STUFEN.includes(stufe)) {
+    levelBadgeEl.hidden = false;
+    levelBadgeEl.textContent = `Stufe: ${STUFEN_NAME[stufe]} (selbst gewählt)`;
+  } else {
+    levelBadgeEl.hidden = true;
+  }
+}
+
+function renderStufenWahl() {
+  stufenWahlButtons.forEach((btn) => {
+    const aktiv = btn.dataset.stufe === stufenModus;
+    btn.classList.toggle("selected", aktiv);
+    btn.setAttribute("aria-pressed", aktiv ? "true" : "false");
+  });
+  kiStufenWahlButtons.forEach((btn) => {
+    const aktiv = btn.dataset.stufe === kiStufe;
+    btn.classList.toggle("selected", aktiv);
+    btn.setAttribute("aria-pressed", aktiv ? "true" : "false");
+  });
+  stufenInfoEl.textContent = stufenModus === "auto"
+    ? `Automatisch: Du startest auf ${STUFEN_NAME[aktiveStufe]}. 3 Aufgaben hintereinander richtig: Es wird schwerer. 2 Fehler kurz nacheinander: Es wird leichter.`
+    : `Fest: Alle Aufgaben bleiben auf ${STUFEN_NAME[stufenModus]}, egal wie du antwortest. ${STUFEN_INFO[stufenModus]}`;
+}
+
+function baueStufenPools() {
+  const gewaehlt = tasks.filter((t) => selectedTopics.has(t.topic));
+  stufenPools = { alle: { liste: shuffle(gewaehlt.slice()), index: 0 } };
+  STUFEN.forEach((stufe) => {
+    stufenPools[stufe] = { liste: shuffle(gewaehlt.filter((t) => t.level === stufe)), index: 0 };
+  });
+}
+
+// Zählt die erste Antwort auf eine Aufgabe und passt die Stufe an.
+// Gibt einen kurzen Satz zurück, wenn sich die Stufe geändert hat.
+function werteFuerStufe(richtig) {
+  if (aufgabeGewertet) return "";
+  aufgabeGewertet = true;
+  if (stufenModus !== "auto") return ""; // feste Stufe: nichts ändert sich
+
+  letzteErgebnisse.push(richtig);
+  if (letzteErgebnisse.length > SERIE_FUER_AUFSTIEG) letzteErgebnisse.shift();
+
+  const fehler = letzteErgebnisse.filter((e) => !e).length;
+  const aufstieg = letzteErgebnisse.length === SERIE_FUER_AUFSTIEG && fehler === 0;
+  const abstieg = fehler >= FEHLER_FUER_ABSTIEG;
+  if (!aufstieg && !abstieg) return "";
+
+  letzteErgebnisse = [];
+  const alt = STUFEN.indexOf(aktiveStufe);
+  const neu = aufstieg ? Math.min(alt + 1, STUFEN.length - 1) : Math.max(alt - 1, 0);
+  if (neu === alt) return "";
+
+  aktiveStufe = STUFEN[neu];
+  zeigeStufe();
+  return aufstieg
+    ? ` ${SERIE_FUER_AUFSTIEG} Aufgaben hintereinander richtig – ab jetzt Stufe ${STUFEN_NAME[aktiveStufe]}.`
+    : ` Das waren zuletzt mehrere Fehler – ab jetzt Stufe ${STUFEN_NAME[aktiveStufe]}, damit du wieder sicher wirst.`;
+}
 let currentTask = null;
 let answerMode = "input";
 let answeredCorrectly = false;
@@ -1131,13 +1367,18 @@ function naechsteAufgabe() {
     }
   }
 
-  if (taskIndex >= shuffledTasks.length) {
-    shuffle(shuffledTasks);
-    taskIndex = 0;
-  }
   builtinSeitFehler += 1;
   currentRetryKey = "";
-  return shuffledTasks[taskIndex++];
+  const pool = stufenPools[aktiveStufe].liste.length > 0 ? stufenPools[aktiveStufe] : stufenPools.alle;
+  if (pool.index >= pool.liste.length) {
+    shuffle(pool.liste);
+    pool.index = 0;
+    // nach dem Neumischen nicht sofort dieselbe Aufgabe nochmal
+    if (pool.liste.length > 1 && pool.liste[0] === currentTask) {
+      [pool.liste[0], pool.liste[1]] = [pool.liste[1], pool.liste[0]];
+    }
+  }
+  return pool.liste[pool.index++];
 }
 
 async function apiPost(path, payload) {
@@ -1198,6 +1439,8 @@ function disableAnswers() {
 
 function resetTaskView() {
   answeredCorrectly = false;
+  aufgabeGewertet = false;
+  fortschrittGezaehlt = false;
   currentRetryKey = "";
   answerEl.value = "";
   answerEl.disabled = false;
@@ -1219,6 +1462,7 @@ function resetTaskView() {
   solutionEl.hidden = true;
   solutionTextEl.textContent = "";
   solutionBtn.textContent = "Formel anzeigen";
+  loesungErlaubt = false;
   nextBtn.hidden = true;
   nextBtn.disabled = false;
   nextBtn.textContent = "Nächste Aufgabe";
@@ -1232,6 +1476,7 @@ function startTask() {
   resetTaskView();
   modeSwitchEl.hidden = false;
   solutionBtn.hidden = false;
+  zeigeStufe();
   currentTask = naechsteAufgabe();
   currentChoices = makeChoices(currentTask);
   questionEl.textContent = currentTask.frage;
@@ -1244,6 +1489,7 @@ function startTask() {
 function zeigeKiAufgabe(data) {
   currentKiTask = data;
   topicBadgeEl.textContent = `${data.quelle || "Pi"} · ${data.thema || kiTopic}`;
+  zeigeKiStufe(data.stufe);
   questionEl.textContent = data.frage;
   kiTipTextEl.textContent = data.hinweis || "";
   kiTipBtn.hidden = !data.hinweis;
@@ -1261,6 +1507,7 @@ async function startKiTask() {
   modeSwitchEl.hidden = true;
   setMode("input");
   solutionBtn.hidden = true;
+  zeigeKiStufe(null);
   topicBadgeEl.textContent = `Pi · ${kiTopic}`;
 
   if (kiSeitFehler >= WIEDERHOLUNG_NACH) {
@@ -1281,7 +1528,7 @@ async function startKiTask() {
   showNeutral("Pi erstellt gerade eine Aufgabe. Bitte kurz warten …");
 
   try {
-    const data = await apiPost("/api/aufgabe/erstellen", { thema: kiTopic });
+    const data = await apiPost("/api/aufgabe/erstellen", { thema: kiTopic, stufe: kiStufe });
     zeigeKiAufgabe(data);
   } catch (e) {
     questionEl.textContent = "Aufgabe konnte nicht erstellt werden.";
@@ -1313,6 +1560,7 @@ async function checkKiAnswer(raw) {
     });
 
     answeredCorrectly = data.richtig === true;
+    zaehleFortschritt(answeredCorrectly);
 
     const key = `ki:${currentKiTask.frage}::${currentKiTask.musterAntwort}`;
     if (answeredCorrectly) {
@@ -1328,6 +1576,7 @@ async function checkKiAnswer(raw) {
           hinweis: currentKiTask.hinweis || "",
           erklaerung: currentKiTask.erklaerung || "",
           thema: currentKiTask.thema || kiTopic,
+          stufe: currentKiTask.stufe || "",
           quelle: currentKiTask.quelle || "Pi"
         }
       });
@@ -1350,6 +1599,8 @@ async function checkKiAnswer(raw) {
 }
 
 function showStart() {
+  hintEl.textContent = HINT_BASIS;
+  renderStufenWahl();
   quizScreen.hidden = true;
   startScreen.hidden = false;
 }
@@ -1367,8 +1618,9 @@ function startTraining() {
   });
   speichereFehlerQueue();
   builtinSeitFehler = 0;
-  shuffledTasks = shuffle(tasks.filter((t) => selectedTopics.has(t.topic)));
-  taskIndex = 0;
+  if (stufenModus !== "auto") aktiveStufe = stufenModus;
+  letzteErgebnisse = [];
+  baueStufenPools();
   startScreen.hidden = true;
   quizScreen.hidden = false;
   startTask();
@@ -1435,7 +1687,8 @@ function checkAnswer(rawValue) {
     answeredCorrectly = true;
     entferneFehler(`builtin:${currentTask.frage}`);
     disableAnswers();
-    showFeedback("success", `Richtig! ${randomPraise()}`);
+    zaehleFortschritt(true);
+    showFeedback("success", `Richtig! ${randomPraise()}${werteFuerStufe(true)}`);
     tipBox.hidden = true;
     tipBtn.hidden = true;
     explainBox.hidden = true;
@@ -1447,7 +1700,11 @@ function checkAnswer(rawValue) {
       typ: "builtin",
       frage: currentTask.frage
     });
-    showFeedback("error", "Leider falsch. Lies die Erklärung. Wenn du Hilfe brauchst, kannst du dir einen Tipp anzeigen lassen.");
+    zaehleFortschritt(false);
+    showFeedback("error", `Leider falsch. Lies die Erklärung und versuch es nochmal. Mit „Tipp anzeigen“ bekommst du Hilfe, mit „Lösung anzeigen“ siehst du das Ergebnis.${werteFuerStufe(false)}`);
+    loesungErlaubt = true;
+    solutionEl.hidden = true;
+    solutionBtn.textContent = "Lösung anzeigen";
     explainBox.hidden = false;
     explainTextEl.textContent = currentTask.erklaerung;
     tipBox.hidden = true;
@@ -1471,9 +1728,11 @@ answerForm.addEventListener("submit", (event) => {
 solutionBtn.addEventListener("click", () => {
   const willShow = solutionEl.hidden;
   solutionEl.hidden = !willShow;
-  solutionBtn.textContent = willShow ? "Formel verbergen" : "Formel anzeigen";
+  const wort = loesungErlaubt ? "Lösung" : "Formel";
+  solutionBtn.textContent = willShow ? `${wort} verbergen` : `${wort} anzeigen`;
   if (willShow) {
-    solutionTextEl.textContent = formulaOnly(currentTask.rechenweg);
+    // Vor dem ersten Versuch nur die Formel, nach einer falschen Antwort die ganze Lösung
+    solutionTextEl.textContent = loesungErlaubt ? currentTask.rechenweg : formulaOnly(currentTask.rechenweg);
   }
 });
 
@@ -1502,6 +1761,19 @@ modeButtons.forEach((button) => {
     if (button.disabled) return;
     setMode(button.dataset.mode);
     if (answerMode === "input") answerEl.focus();
+  });
+});
+
+stufenWahlButtons.forEach((btn) => {
+  btn.addEventListener("click", () => {
+    stufenModus = btn.dataset.stufe;
+    renderStufenWahl();
+  });
+});
+kiStufenWahlButtons.forEach((btn) => {
+  btn.addEventListener("click", () => {
+    kiStufe = btn.dataset.stufe;
+    renderStufenWahl();
   });
 });
 
