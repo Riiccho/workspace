@@ -572,6 +572,41 @@ button {
   cursor: pointer;
 }
 
+.app.spiel-gross {
+  width: min(100%, 1100px);
+}
+
+#spiel-screen:fullscreen {
+  width: 100%;
+  max-width: 100%;
+  height: 100%;
+  max-height: 100%;
+  overflow: auto;
+  border-radius: 0;
+  margin: 0;
+}
+
+#spiel-screen:fullscreen .spiel-canvas {
+  width: min(100%, calc((100dvh - 260px) * (640 / 260)));
+  margin-left: auto;
+  margin-right: auto;
+}
+
+.spiel-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+  flex-wrap: wrap;
+}
+
+.spiel-aktionen {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
 .rad-wrap {
   position: relative;
   width: min(320px, 100%);
@@ -1001,6 +1036,7 @@ body[data-design="glas"] .shop-info { text-align: left; }
     <p id="coin-badge" class="coin-badge" title="Coins bekommst du, wenn du eine Aufgabe beim ersten Versuch richtig löst: leicht 1, mittel 2, schwer 5.">🪙 <span id="coin-text">0</span> Coins</p>
     <button id="shop-btn" type="button" class="shop-btn">Shop</button>
     <button id="spiel-btn" type="button" class="shop-btn">Spiel</button>
+    <button id="rhythmus-btn" type="button" class="shop-btn">Rhythmus</button>
     <button id="gluecksrad-btn" type="button" class="shop-btn">Glücksrad</button>
   </header>
 
@@ -1016,8 +1052,11 @@ body[data-design="glas"] .shop-info { text-align: left; }
   </section>
 
   <section id="spiel-screen" class="card" hidden>
-    <div class="quiz-top">
+    <div class="spiel-top">
       <button id="spiel-back-btn" type="button" class="text-btn back-btn">← Zurück</button>
+      <div class="spiel-aktionen">
+        <button id="spiel-gross-btn" type="button" class="text-btn" aria-pressed="false">Großformat</button>
+      </div>
     </div>
     <p class="task-label">Mini-Spiel</p>
     <h2 class="start-title">Beat-Hüpfer</h2>
@@ -1027,6 +1066,27 @@ body[data-design="glas"] .shop-info { text-align: left; }
     <p id="spiel-msg" class="stufen-info" role="status" aria-live="polite"></p>
     <button id="spiel-start" type="button" class="primary-btn">Spielen (5 Coins)</button>
     <button id="musik-btn" type="button" class="text-btn" aria-pressed="true">Musik: an</button>
+  </section>
+
+  <section id="rhythmus-screen" class="card" hidden>
+    <div class="quiz-top">
+      <button id="rhythmus-back-btn" type="button" class="text-btn back-btn">← Zurück</button>
+    </div>
+    <p class="task-label">Mini-Spiel</p>
+    <h2 class="start-title">Takt-Treffer</h2>
+    <p class="start-text">Die Formen fallen im Takt der Musik nach unten. Drück die passende Taste genau dann, wenn eine Form auf der Linie ist: links ← oder D, Mitte ↓ oder F, rechts → oder J. Am Handy tippst du auf die Spur.</p>
+    <div id="rhythmus-gesperrt">
+      <p class="stufen-info">Dieses Spiel schaltest du einmal mit Coins frei. Danach kannst du es so oft spielen, wie du willst.</p>
+      <button id="rhythmus-kaufen" type="button" class="primary-btn">Freischalten (60 Coins)</button>
+    </div>
+    <div id="rhythmus-frei" hidden>
+      <p class="task-label">Musikrichtung</p>
+      <div id="rhythmus-genres" class="topic-list" role="group" aria-label="Musikrichtung"></div>
+      <canvas id="rhythmus-canvas" class="spiel-canvas" width="640" height="360" aria-label="Spielfeld"></canvas>
+      <p id="rhythmus-msg" class="stufen-info" role="status" aria-live="polite"></p>
+      <button id="rhythmus-start" type="button" class="primary-btn">Spielen</button>
+      <button id="rhythmus-musik-btn" type="button" class="text-btn" aria-pressed="true">Musik: an</button>
+    </div>
   </section>
 
   <section id="gluecksrad-screen" class="card" hidden>
@@ -1587,6 +1647,8 @@ const kiTopicEl = document.getElementById("ki-topic");
 const kiStartBtn = document.getElementById("ki-start-btn");
 const kiStartErrorEl = document.getElementById("ki-start-error");
 const notesEl = document.getElementById("notes");
+const appEl = document.querySelector(".app");
+const spielGrossBtn = document.getElementById("spiel-gross-btn");
 
 const FORTSCHRITT_KEY = "mathe-fortschritt";
 let fortschritt = ladeFortschritt();
@@ -1605,13 +1667,15 @@ function ladeFortschritt() {
         designs: Array.isArray(d.designs) ? d.designs.filter((id) => typeof id === "string") : [],
         design: typeof d.design === "string" ? d.design : "standard",
         spielRekord: Number.isFinite(Number(d.spielRekord)) && Number(d.spielRekord) > 0 ? Math.floor(Number(d.spielRekord)) : 0,
-        musik: d.musik !== false
+        musik: d.musik !== false,
+        rhythmusFrei: d.rhythmusFrei === true,
+        rhythmusBest: d.rhythmusBest && typeof d.rhythmusBest === "object" ? d.rhythmusBest : {}
       };
     }
   } catch (e) {
     /* localStorage nicht verfügbar */
   }
-  return { punkte: 0, richtig: 0, gesamt: 0, coins: 0, designs: [], design: "standard", spielRekord: 0, musik: true };
+  return { punkte: 0, richtig: 0, gesamt: 0, coins: 0, designs: [], design: "standard", spielRekord: 0, musik: true, rhythmusFrei: false, rhythmusBest: {} };
 }
 
 function speichereFortschritt() {
@@ -1749,10 +1813,13 @@ function oeffneExtra(id) {
   const shop = document.getElementById("shop-screen");
   const spielSeite = document.getElementById("spiel-screen");
   const radSeite = document.getElementById("gluecksrad-screen");
-  if (shop.hidden && spielSeite.hidden && radSeite.hidden) {
+  const rhythmusSeite = document.getElementById("rhythmus-screen");
+  if (shop.hidden && spielSeite.hidden && radSeite.hidden && rhythmusSeite.hidden) {
     bildschirmVorExtra = startScreen.hidden ? quizScreen : startScreen;
   }
   spielStopp();
+  rhythmusStopp();
+  rhythmusSeite.hidden = id !== "rhythmus-screen";
   startScreen.hidden = true;
   quizScreen.hidden = true;
   shop.hidden = id !== "shop-screen";
@@ -1762,9 +1829,14 @@ function oeffneExtra(id) {
 
 function schliesseExtra() {
   spielStopp();
+  rhythmusStopp();
+  document.getElementById("rhythmus-screen").hidden = true;
   document.getElementById("shop-screen").hidden = true;
   document.getElementById("spiel-screen").hidden = true;
   document.getElementById("gluecksrad-screen").hidden = true;
+  appEl.classList.remove("spiel-gross");
+  spielGrossBtn.textContent = "Großformat";
+  spielGrossBtn.setAttribute("aria-pressed", "false");
   (bildschirmVorExtra || startScreen).hidden = false;
 }
 
@@ -2214,9 +2286,11 @@ function musikStopp() {
 }
 
 function musikKnopf() {
-  const btn = document.getElementById("musik-btn");
-  btn.textContent = fortschritt.musik ? "Musik: an" : "Musik: aus";
-  btn.setAttribute("aria-pressed", fortschritt.musik ? "true" : "false");
+  ["musik-btn", "rhythmus-musik-btn"].forEach((id) => {
+    const btn = document.getElementById(id);
+    btn.textContent = fortschritt.musik ? "Musik: an" : "Musik: aus";
+    btn.setAttribute("aria-pressed", fortschritt.musik ? "true" : "false");
+  });
 }
 
 function musikUmschalten() {
@@ -2227,6 +2301,416 @@ function musikUmschalten() {
     musikStopp();
   } else if (spiel.laeuft) {
     musikStart();
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Rhythmus-Spiel „Takt-Treffer“: Formen fallen im Takt, man trifft sie auf der
+// Linie. Musik und Grafik sind selbst gemacht (Web Audio + Canvas).
+// Wird einmal mit Coins freigeschaltet.
+// ---------------------------------------------------------------------------
+const RHYTHMUS_PREIS = 60;
+const RHYTHMUS_FALLZEIT = 1.5; // so viele Sekunden fällt eine Form bis zur Linie
+const RHYTHMUS_PERFEKT = 0.07; // Abstand zum Takt in Sekunden
+const RHYTHMUS_GUT = 0.15;
+const RH_BREITE = 640;
+const RH_HOEHE = 360;
+const RH_LINIE = 300;
+
+// Jede Musikrichtung: ein Takt mit 16 Schritten (oder zwei Takte mit 32).
+// kick/snare: 1 = Schlag, 0.4 = leiser Zwischenschlag. hat: 1 = zu, 2 = offen.
+// bass: MIDI-Nummern (0 = Pause). akkord: 1 = Akkord anschlagen.
+const RHYTHMUS_GENRES = [
+  {
+    id: "hiphop", name: "Hip-Hop", text: "Langsam und schwer, tiefer Bass", bpm: 92, swing: 0.16, takte: 11,
+    kick:   [1,0,0,0, 0,0,1,0, 0,0,1,0, 0,0,0,0,   1,0,0,1, 0,0,0,0, 0,0,1,0, 0,1,0,0],
+    snare:  [0,0,0,0, 1,0,0,0, 0,0,0,0, 1,0,0,0,   0,0,0,0, 1,0,0,0, 0,0,0,0, 1,0,0,0.4],
+    hat:    [1,0,1,0, 1,0,1,0, 1,0,1,0, 1,0,2,0,   1,0,1,0, 1,0,1,1, 1,0,1,0, 1,0,2,0],
+    bass:   [40,0,0,0, 0,0,40,0, 0,0,43,0, 0,0,0,0,   40,0,0,38, 0,0,0,0, 0,0,43,0, 0,45,0,0],
+    bassTyp: "triangle", bassFilter: 320, bassDauer: 3.2,
+    akkord: [0,0,0,0, 0,0,0,0, 0,0,0,0, 0,0,1,0,   0,0,0,0, 0,0,0,1, 0,0,0,0, 0,0,0,0],
+    akkordNoten: [64, 67, 71, 74], akkordTyp: "square", akkordDauer: 0.18
+  },
+  {
+    id: "techno", name: "Techno", text: "Schnell und gerade, Bassdrum auf jedem Schlag", bpm: 128, swing: 0, takte: 16,
+    kick:   [1,0,0,0, 1,0,0,0, 1,0,0,0, 1,0,0,0],
+    snare:  [0,0,0,0, 1,0,0,0, 0,0,0,0, 1,0,0,0],
+    hat:    [0,0,2,0, 0,0,2,0, 0,0,2,0, 0,0,2,1],
+    bass:   [0,0,45,0, 0,0,45,0, 0,0,45,0, 0,0,45,48],
+    bassTyp: "sawtooth", bassFilter: 700, bassDauer: 1.2,
+    akkord: [0,0,1,0, 0,0,0,0, 0,0,1,0, 0,0,0,0],
+    akkordNoten: [57, 60, 64], akkordTyp: "sawtooth", akkordDauer: 0.14
+  },
+  {
+    id: "funk", name: "Funk", text: "Verschoben und zappelig, viele Zwischenschläge", bpm: 104, swing: 0.1, takte: 13,
+    kick:   [1,0,0,1, 0,0,1,0, 0,0,1,0, 0,1,0,0],
+    snare:  [0,0,0,0, 1,0,0,0.4, 0,0.4,0,0, 1,0,0,0.4],
+    hat:    [1,1,1,1, 1,1,1,1, 1,1,2,0, 1,1,1,1],
+    bass:   [38,0,0,38, 0,50,0,0, 41,0,43,0, 0,45,0,48],
+    bassTyp: "square", bassFilter: 900, bassDauer: 1.1,
+    akkord: [0,0,1,0, 0,0,0,1, 0,0,0,0, 0,0,0,1],
+    akkordNoten: [66, 69, 72, 76], akkordTyp: "square", akkordDauer: 0.09
+  },
+  {
+    id: "rock", name: "Rock", text: "Geradeaus mit Gitarren-Akkorden", bpm: 120, swing: 0, takte: 15,
+    kick:   [1,0,0,0, 0,0,1,0, 1,0,0,0, 0,0,0,0],
+    snare:  [0,0,0,0, 1,0,0,0, 0,0,0,0, 1,0,0,0],
+    hat:    [1,0,1,0, 1,0,1,0, 1,0,1,0, 1,0,2,0],
+    bass:   [40,0,40,0, 40,0,40,0, 43,0,43,0, 45,0,45,0],
+    bassTyp: "sawtooth", bassFilter: 600, bassDauer: 1.8,
+    akkord: [0,0,1,0, 0,0,0,0, 0,0,1,0, 0,0,1,0],
+    akkordNoten: [52, 59, 64], akkordTyp: "sawtooth", akkordDauer: 0.4
+  }
+];
+
+const rhythmus = {
+  laeuft: false, raf: 0, timer: 0, genre: RHYTHMUS_GENRES[0], noten: [], start: 0, mitTon: false, schritt: 0,
+  punkte: 0, perfekt: 0, gut: 0, verpasst: 0, serie: 0, besteSerie: 0, blitz: [0, 0, 0], urteil: "", urteilBis: 0
+};
+
+// Zeitpunkt von Schritt n (ab Liedanfang) in Sekunden. Ungerade Schritte kommen bei Swing etwas später.
+function rhythmusZeitVon(genre, n) {
+  const dauer = 60 / genre.bpm / 4;
+  return n * dauer + (n % 2 === 1 ? dauer * genre.swing : 0);
+}
+
+// Die Formen entstehen aus der Musik: Bassdrum = links, Snare = Mitte, Akkord = rechts.
+// Der erste Takt ist nur Einzählen. Zu dicht aufeinander folgende Formen fallen weg.
+function rhythmusBaueNoten(genre) {
+  const laenge = genre.kick.length;
+  const noten = [];
+  const letzte = [-9, -9, -9];
+  let letzterSchritt = -9; // direkt aufeinander folgende Sechzehntel wären zu schnell zum Treffen
+  for (let n = 16; n < (genre.takte + 1) * 16; n++) {
+    const i = n % laenge;
+    const spuren = [];
+    if (genre.kick[i] >= 1) spuren.push(0);
+    if (genre.snare[i] >= 1) spuren.push(1);
+    if (genre.akkord[i] && spuren.length === 0) spuren.push(2);
+    if (n - letzterSchritt === 1) continue;
+    spuren.forEach((spur) => {
+      if (n - letzte[spur] < 2) return;
+      letzte[spur] = n;
+      letzterSchritt = n;
+      noten.push({ zeit: rhythmusZeitVon(genre, n), spur, status: "" });
+    });
+  }
+  return noten;
+}
+
+// Aktuelle Zeit im Lied. Mit Ton zählt die Uhr der Tonausgabe, damit Bild und Musik zusammenpassen.
+function rhythmusUhr() {
+  if (rhythmus.mitTon) {
+    const c = musik.ctx;
+    return c.currentTime - (c.outputLatency || c.baseLatency || 0) - rhythmus.start;
+  }
+  return performance.now() / 1000 - rhythmus.start;
+}
+
+function rhythmusSpieleSchritt(genre, n, zeit) {
+  const dauer = 60 / genre.bpm / 4;
+  if (n < 16) {
+    // Einzählen: vier Klicks
+    if (n % 4 === 0) musikRauschen(zeit, 0.35, 0.05, "highpass", 5000);
+    return;
+  }
+  const i = n % genre.kick.length;
+  if (genre.kick[i]) musikKick(zeit);
+  if (genre.snare[i]) musikSnare(zeit, genre.snare[i]);
+  if (genre.hat[i] === 1) musikRauschen(zeit, 0.14, 0.04, "highpass", 7000);
+  if (genre.hat[i] === 2) musikRauschen(zeit, 0.14, 0.2, "highpass", 6000);
+  if (genre.bass[i]) musikTon(zeit, genre.bass[i], genre.bassTyp, 0.5, dauer * genre.bassDauer, genre.bassFilter);
+  if (genre.akkord[i]) genre.akkordNoten.forEach((midi) => musikTon(zeit, midi, genre.akkordTyp, 0.07, genre.akkordDauer, 2200));
+}
+
+function rhythmusPlanen() {
+  if (!rhythmus.laeuft || !rhythmus.mitTon) return;
+  const genre = rhythmus.genre;
+  const ende = (genre.takte + 1) * 16;
+  while (rhythmus.schritt < ende && rhythmus.start + rhythmusZeitVon(genre, rhythmus.schritt) < musik.ctx.currentTime + 0.12) {
+    rhythmusSpieleSchritt(genre, rhythmus.schritt, rhythmus.start + rhythmusZeitVon(genre, rhythmus.schritt));
+    rhythmus.schritt += 1;
+  }
+}
+
+function rhythmusForm(ctx, spur, x, y, groesse, gefuellt) {
+  ctx.beginPath();
+  if (spur === 0) {
+    ctx.arc(x, y, groesse, 0, Math.PI * 2);
+  } else if (spur === 1) {
+    ctx.rect(x - groesse, y - groesse, groesse * 2, groesse * 2);
+  } else {
+    ctx.moveTo(x, y - groesse * 1.15);
+    ctx.lineTo(x + groesse * 1.1, y + groesse * 0.85);
+    ctx.lineTo(x - groesse * 1.1, y + groesse * 0.85);
+    ctx.closePath();
+  }
+  if (gefuellt) ctx.fill(); else ctx.stroke();
+}
+
+function rhythmusZeichne() {
+  const canvas = document.getElementById("rhythmus-canvas");
+  const ctx = canvas.getContext ? canvas.getContext("2d") : null;
+  if (!ctx) return;
+  const stil = getComputedStyle(document.body);
+  const farbe = (name, ersatz) => stil.getPropertyValue(name).trim() || ersatz;
+  const hell = farbe("--card", "#ffffff");
+  const tinte = farbe("--ink", "#172033");
+  const akzent = farbe("--accent", "#4f46e5");
+  const grau = farbe("--muted", "#667085");
+  const spurBreite = RH_BREITE / 3;
+  const jetzt = rhythmus.laeuft ? rhythmusUhr() : 0;
+
+  ctx.fillStyle = hell;
+  ctx.fillRect(0, 0, RH_BREITE, RH_HOEHE);
+
+  for (let spur = 0; spur < 3; spur++) {
+    const mitte = spurBreite * (spur + 0.5);
+    if (rhythmus.blitz[spur] > jetzt) {
+      ctx.fillStyle = akzent;
+      ctx.globalAlpha = 0.14;
+      ctx.fillRect(spurBreite * spur, 0, spurBreite, RH_HOEHE);
+      ctx.globalAlpha = 1;
+    }
+    ctx.strokeStyle = grau;
+    ctx.lineWidth = 3;
+    rhythmusForm(ctx, spur, mitte, RH_LINIE, 20, false);
+    ctx.fillStyle = grau;
+    ctx.font = "600 14px system-ui, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText(["← / D", "↓ / F", "→ / J"][spur], mitte, RH_HOEHE - 12);
+  }
+  ctx.strokeStyle = grau;
+  ctx.globalAlpha = 0.4;
+  ctx.lineWidth = 1;
+  [1, 2].forEach((i) => {
+    ctx.beginPath();
+    ctx.moveTo(spurBreite * i, 0);
+    ctx.lineTo(spurBreite * i, RH_HOEHE);
+    ctx.stroke();
+  });
+  ctx.globalAlpha = 1;
+  ctx.fillStyle = tinte;
+  ctx.fillRect(0, RH_LINIE - 1, RH_BREITE, 2);
+
+  if (rhythmus.laeuft) {
+    rhythmus.noten.forEach((note) => {
+      const abstand = note.zeit - jetzt;
+      if (note.status === "treffer" || abstand > RHYTHMUS_FALLZEIT || abstand < -0.35) return;
+      const y = RH_LINIE * (1 - abstand / RHYTHMUS_FALLZEIT);
+      ctx.fillStyle = note.status === "verpasst" ? grau : (note.spur === 1 ? tinte : akzent);
+      ctx.globalAlpha = note.status === "verpasst" ? 0.4 : 1;
+      rhythmusForm(ctx, note.spur, spurBreite * (note.spur + 0.5), y, 18, true);
+      ctx.globalAlpha = 1;
+    });
+  }
+
+  ctx.fillStyle = tinte;
+  ctx.font = "700 18px system-ui, sans-serif";
+  ctx.textAlign = "left";
+  ctx.fillText(`${rhythmus.punkte} Punkte`, 14, 26);
+  ctx.textAlign = "right";
+  ctx.fillText(`Serie: ${rhythmus.serie}`, RH_BREITE - 14, 26);
+  ctx.textAlign = "center";
+  if (!rhythmus.laeuft) {
+    ctx.fillText(rhythmus.genre.name, RH_BREITE / 2, 140);
+  } else if (jetzt < rhythmusZeitVon(rhythmus.genre, 16) - 0.2) {
+    const schlag = Math.max(0, Math.floor(jetzt / (60 / rhythmus.genre.bpm)));
+    ctx.font = "700 44px system-ui, sans-serif";
+    ctx.fillText(String(Math.max(1, 4 - schlag)), RH_BREITE / 2, 150);
+  } else if (rhythmus.urteilBis > jetzt) {
+    ctx.fillStyle = akzent;
+    ctx.font = "700 26px system-ui, sans-serif";
+    ctx.fillText(rhythmus.urteil, RH_BREITE / 2, 150);
+  }
+}
+
+// Tastendruck oder Tippen auf eine Spur
+function rhythmusDruck(spur) {
+  if (!rhythmus.laeuft) return;
+  const jetzt = rhythmusUhr();
+  rhythmus.blitz[spur] = jetzt + 0.12;
+  let beste = null;
+  rhythmus.noten.forEach((note) => {
+    if (note.spur !== spur || note.status) return;
+    const abstand = Math.abs(note.zeit - jetzt);
+    if (abstand <= RHYTHMUS_GUT && (!beste || abstand < Math.abs(beste.zeit - jetzt))) beste = note;
+  });
+  if (!beste) return; // daneben gedrückt: zählt nicht, kostet aber auch nichts
+  beste.status = "treffer";
+  const perfekt = Math.abs(beste.zeit - jetzt) <= RHYTHMUS_PERFEKT;
+  rhythmus.punkte += perfekt ? 100 : 50;
+  if (perfekt) rhythmus.perfekt += 1; else rhythmus.gut += 1;
+  rhythmus.serie += 1;
+  rhythmus.besteSerie = Math.max(rhythmus.besteSerie, rhythmus.serie);
+  rhythmus.urteil = perfekt ? "Perfekt!" : "Gut";
+  rhythmus.urteilBis = jetzt + 0.4;
+}
+
+// Prüft verpasste Formen und ob das Lied zu Ende ist. Gibt true zurück, wenn es vorbei ist.
+function rhythmusPruefe() {
+  const jetzt = rhythmusUhr();
+  rhythmus.noten.forEach((note) => {
+    if (!note.status && jetzt - note.zeit > RHYTHMUS_GUT) {
+      note.status = "verpasst";
+      rhythmus.verpasst += 1;
+      rhythmus.serie = 0;
+      rhythmus.urteil = "Verpasst";
+      rhythmus.urteilBis = jetzt + 0.4;
+    }
+  });
+  return jetzt > rhythmusZeitVon(rhythmus.genre, (rhythmus.genre.takte + 1) * 16) + 0.6;
+}
+
+function rhythmusBild() {
+  if (!rhythmus.laeuft) return;
+  if (rhythmusPruefe()) {
+    rhythmusEnde(true);
+    return;
+  }
+  rhythmusZeichne();
+  rhythmus.raf = requestAnimationFrame(rhythmusBild);
+}
+
+function rhythmusAnzeige(meldung = "") {
+  const frei = fortschritt.rhythmusFrei;
+  document.getElementById("rhythmus-gesperrt").hidden = frei;
+  document.getElementById("rhythmus-frei").hidden = !frei;
+
+  const kaufen = document.getElementById("rhythmus-kaufen");
+  if (fortschritt.coins < RHYTHMUS_PREIS) {
+    kaufen.textContent = `Freischalten: noch ${RHYTHMUS_PREIS - fortschritt.coins} Coins sammeln`;
+    kaufen.disabled = true;
+  } else {
+    kaufen.textContent = `Freischalten (${RHYTHMUS_PREIS} Coins)`;
+    kaufen.disabled = false;
+  }
+
+  const liste = document.getElementById("rhythmus-genres");
+  liste.replaceChildren();
+  RHYTHMUS_GENRES.forEach((genre) => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    const aktiv = genre === rhythmus.genre;
+    btn.className = "topic-btn" + (aktiv ? " selected" : "");
+    btn.setAttribute("aria-pressed", aktiv ? "true" : "false");
+    btn.disabled = rhythmus.laeuft;
+    btn.append(genre.name);
+    const info = document.createElement("span");
+    info.className = "topic-count";
+    const best = Number(fortschritt.rhythmusBest[genre.id]) || 0;
+    info.textContent = `${genre.text} · ${genre.bpm} Schläge pro Minute` + (best ? ` · Bestwert ${best} %` : "");
+    btn.appendChild(info);
+    btn.addEventListener("click", () => {
+      if (rhythmus.laeuft) return;
+      rhythmus.genre = genre;
+      rhythmusAnzeige();
+      rhythmusZeichne();
+    });
+    liste.appendChild(btn);
+  });
+
+  const start = document.getElementById("rhythmus-start");
+  start.disabled = rhythmus.laeuft;
+  start.textContent = rhythmus.laeuft ? "Läuft …" : `${rhythmus.genre.name} spielen`;
+  document.getElementById("rhythmus-msg").textContent = meldung ||
+    (fortschritt.musik ? "Wähle eine Musikrichtung und drück auf Spielen. Zuerst wird vier Schläge eingezählt." : "Die Musik ist ausgeschaltet. Das Spiel läuft dann stumm, mit Ton ist es viel leichter.");
+}
+
+function rhythmusFreischalten() {
+  if (fortschritt.rhythmusFrei || fortschritt.coins < RHYTHMUS_PREIS) return;
+  fortschritt.coins -= RHYTHMUS_PREIS;
+  fortschritt.rhythmusFrei = true;
+  speichereFortschritt();
+  zeigeCoins();
+  rhythmusAnzeige(`Freigeschaltet! Du hast noch ${fortschritt.coins} Coins.`);
+  rhythmusZeichne();
+}
+
+function rhythmusStart() {
+  if (rhythmus.laeuft || !fortschritt.rhythmusFrei) return;
+  const canvas = document.getElementById("rhythmus-canvas");
+  if (!canvas.getContext || !canvas.getContext("2d")) {
+    document.getElementById("rhythmus-msg").textContent = "Dein Browser kann das Spielfeld nicht anzeigen.";
+    return;
+  }
+  rhythmus.mitTon = fortschritt.musik && musikBereit();
+  if (rhythmus.mitTon && musik.ctx.state === "suspended") musik.ctx.resume();
+  rhythmus.noten = rhythmusBaueNoten(rhythmus.genre);
+  rhythmus.schritt = 0;
+  rhythmus.punkte = 0;
+  rhythmus.perfekt = 0;
+  rhythmus.gut = 0;
+  rhythmus.verpasst = 0;
+  rhythmus.serie = 0;
+  rhythmus.besteSerie = 0;
+  rhythmus.blitz = [0, 0, 0];
+  rhythmus.urteilBis = 0;
+  rhythmus.start = (rhythmus.mitTon ? musik.ctx.currentTime : performance.now() / 1000) + 0.2;
+  rhythmus.laeuft = true;
+  rhythmusAnzeige("Los! Erst einzählen, dann treffen.");
+  if (rhythmus.mitTon) {
+    rhythmusPlanen();
+    rhythmus.timer = setInterval(rhythmusPlanen, 25);
+  }
+  rhythmus.raf = requestAnimationFrame(rhythmusBild);
+}
+
+// fertig = true: Lied zu Ende gespielt, Ergebnis zählt. Sonst abgebrochen.
+function rhythmusEnde(fertig) {
+  rhythmus.laeuft = false;
+  if (rhythmus.raf) cancelAnimationFrame(rhythmus.raf);
+  if (rhythmus.timer) clearInterval(rhythmus.timer);
+  rhythmus.raf = 0;
+  rhythmus.timer = 0;
+  let meldung = "Abgebrochen. Das Ergebnis zählt nicht.";
+  if (fertig) {
+    const anzahl = rhythmus.noten.length;
+    const prozent = anzahl ? Math.round((rhythmus.punkte / (anzahl * 100)) * 100) : 0;
+    const alt = Number(fortschritt.rhythmusBest[rhythmus.genre.id]) || 0;
+    if (prozent > alt) {
+      fortschritt.rhythmusBest[rhythmus.genre.id] = prozent;
+      speichereFortschritt();
+    }
+    const urteil = prozent >= 90 ? "Stark, du hast den Takt im Blut!" : prozent >= 60 ? "Solide, da geht noch mehr." : "Das war noch wackelig. Hör auf die Bassdrum und versuch es nochmal.";
+    meldung = `${rhythmus.genre.name}: ${rhythmus.perfekt} perfekt, ${rhythmus.gut} gut, ${rhythmus.verpasst} verpasst (von ${anzahl}). Genauigkeit ${prozent} %${prozent > alt && alt ? " – neuer Bestwert!" : ""}. Längste Serie: ${rhythmus.besteSerie}. ${urteil}`;
+  }
+  rhythmusAnzeige(meldung);
+  rhythmusZeichne();
+}
+
+function rhythmusStopp() {
+  if (rhythmus.laeuft) rhythmusEnde(false);
+}
+
+function oeffneRhythmus() {
+  oeffneExtra("rhythmus-screen");
+  rhythmusAnzeige();
+  rhythmusZeichne();
+}
+
+async function spielGrossUmschalten() {
+  const gross = !appEl.classList.contains("spiel-gross");
+  if (gross) {
+    appEl.classList.add("spiel-gross");
+    spielGrossBtn.textContent = "Normalgröße";
+    spielGrossBtn.setAttribute("aria-pressed", "true");
+    const el = document.getElementById("spiel-screen");
+    if (el.requestFullscreen) {
+      try { await el.requestFullscreen(); } catch (e) { /* Vollbild nicht erlaubt */ }
+    } else if (el.webkitRequestFullscreen) {
+      try { el.webkitRequestFullscreen(); } catch (e) { /* Vollbild nicht erlaubt */ }
+    }
+  } else {
+    appEl.classList.remove("spiel-gross");
+    spielGrossBtn.textContent = "Großformat";
+    spielGrossBtn.setAttribute("aria-pressed", "false");
+    const voll = document.fullscreenElement || document.webkitFullscreenElement;
+    if (voll && document.exitFullscreen) {
+      try { await document.exitFullscreen(); } catch (e) { /* ignorieren */ }
+    } else if (voll && document.webkitExitFullscreen) {
+      try { document.webkitExitFullscreen(); } catch (e) { /* ignorieren */ }
+    }
   }
 }
 
@@ -3198,7 +3682,38 @@ document.getElementById("shop-back-btn").addEventListener("click", schliesseExtr
 document.getElementById("spiel-btn").addEventListener("click", oeffneSpiel);
 document.getElementById("spiel-back-btn").addEventListener("click", schliesseExtra);
 document.getElementById("spiel-start").addEventListener("click", spielStart);
+document.getElementById("spiel-gross-btn").addEventListener("click", spielGrossUmschalten);
+document.addEventListener("fullscreenchange", () => {
+  if (!document.fullscreenElement && !document.webkitFullscreenElement && appEl.classList.contains("spiel-gross")) {
+    appEl.classList.remove("spiel-gross");
+    spielGrossBtn.textContent = "Großformat";
+    spielGrossBtn.setAttribute("aria-pressed", "false");
+  }
+});
 document.getElementById("musik-btn").addEventListener("click", musikUmschalten);
+document.getElementById("rhythmus-musik-btn").addEventListener("click", () => {
+  if (rhythmus.laeuft) return; // mitten im Lied nicht umschalten, sonst passen Bild und Ton nicht mehr
+  musikUmschalten();
+  rhythmusAnzeige();
+});
+document.getElementById("rhythmus-btn").addEventListener("click", oeffneRhythmus);
+document.getElementById("rhythmus-back-btn").addEventListener("click", schliesseExtra);
+document.getElementById("rhythmus-kaufen").addEventListener("click", rhythmusFreischalten);
+document.getElementById("rhythmus-start").addEventListener("click", rhythmusStart);
+document.getElementById("rhythmus-canvas").addEventListener("pointerdown", (event) => {
+  if (!rhythmus.laeuft) return;
+  event.preventDefault();
+  const rahmen = event.currentTarget.getBoundingClientRect();
+  const anteil = rahmen.width ? (event.clientX - rahmen.left) / rahmen.width : 0;
+  rhythmusDruck(Math.max(0, Math.min(2, Math.floor(anteil * 3))));
+});
+document.addEventListener("keydown", (event) => {
+  if (!rhythmus.laeuft || event.repeat) return;
+  const spur = { ArrowLeft: 0, KeyD: 0, ArrowDown: 1, KeyF: 1, ArrowRight: 2, KeyJ: 2 }[event.code];
+  if (spur === undefined) return;
+  event.preventDefault();
+  rhythmusDruck(spur);
+});
 musikKnopf();
 document.getElementById("gluecksrad-btn").addEventListener("click", oeffneGluecksrad);
 document.getElementById("gluecksrad-back-btn").addEventListener("click", schliesseExtra);
