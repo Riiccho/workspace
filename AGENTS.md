@@ -7,6 +7,34 @@ auch wenn du den Editor schliesst.
 **Verfuegbar:** Node.js 22 + npm, git, Claude Code (`claude`), opencode (`opencode`, mit freien Modellen).
 Python steht nur fuer Systemzwecke bereit — baue deine App mit Node.js.
 
+## Nach dem Kurs: Regeln, die wir im Kurs gelernt haben
+
+### Kurs vorbei: Projekt sichern
+- Der Kurs ist vorbei, dieser Server wird bald abgeschaltet. Danach ist alles hier weg.
+- Erinnere den Nutzer zu Beginn einer Sitzung **einmal** daran, sein Projekt zu sichern:
+  als ZIP herunterladen (*„Pack mein Projekt als ZIP"*) oder zu GitHub (Repo auf **privat**).
+  Wie es zuhause weitergeht: https://download.saw-ki.de/
+
+### Speichern: die KI committet selbst
+- Nach jedem funktionierenden Schritt machst du **selbst** einen Commit:
+  `git add -A && git commit -m "kurze Beschreibung"`. Nicht fragen, nicht nur vorschlagen.
+- **Nie in Git:** `.env`, Konten und Passwoerter, Nutzerdaten (z.B. `users.json`, `konten/`,
+  `daten/`, `*.db`, hochgeladene Bilder). Trag sie **vor** dem ersten Commit in die `.gitignore` ein.
+
+### Eigener Login in der App (wichtig wegen der Vorschau)
+Die Vorschau `web-...saw-ki.de` ist schon mit dem Kartenpasswort geschuetzt (Basic Auth).
+Wenn die App einen eigenen Login bekommt:
+- Den Token **nie im `Authorization`-Header** schicken. Nimm einen eigenen Header, z.B. `X-Token`.
+- Aus dem eigenen Backend **nie mit HTTP 401** antworten (auch nicht bei falschem Passwort oder
+  abgelaufener Sitzung). Nimm **419** mit einer JSON-Fehlermeldung und pruefe im Frontend auf 419.
+- Sonst verwirft der Browser das Kartenpasswort, und nach dem Einloggen kommt immer wieder die
+  Passwort-Abfrage der Vorschau.
+
+### Keine Massendaten aus dem Gedaechtnis
+- Erzeuge keine riesigen Wortlisten, Wissensdatenbanken oder hunderte Aufgaben auf einmal aus
+  Modellwissen, auch nicht mit Subagenten. Das kostet sehr viel und niemand kann es pruefen.
+- Lieber wenige Aufgaben, die der Nutzer mit Buch oder Heft vergleicht, und dann erweitern.
+
 ## WICHTIGSTE REGEL FUER DIE KI: erst Konzept, dann bauen
 
 Zuerst kommt das Konzept (`KONZEPT.md`), dann der Code. **Schlag von dir aus nie vor,
@@ -336,6 +364,7 @@ ws.send('hallo');
 | Lokal `curl localhost:8000` geht, ueber `web.*` nicht | Host ist nicht `0.0.0.0` (z.B. nur `localhost`) |
 | `EADDRINUSE: address already in use :::8000` | Port 8000 schon belegt — alter Prozess laeuft noch: `pkill -f node` |
 | Webseite zeigt alte Version | Browser-Cache — Hard Reload (Ctrl+Shift+R) |
+| Nach dem Einloggen fragt der Browser immer wieder nach dem Passwort | App nutzt `Authorization`-Header oder antwortet mit 401 → `X-Token` und 419 nehmen |
 
 ## Troubleshooting
 
