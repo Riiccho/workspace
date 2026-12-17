@@ -561,6 +561,101 @@ button {
   background: var(--accent-dark);
 }
 
+/* Combo-Kette (Breakdance): Bühne mit eigener SVG-Figur und vier Move-Knöpfen */
+.combo-buehne {
+  max-width: 320px;
+  margin: 0 auto 12px;
+  color: var(--ink);
+}
+
+.combo-buehne svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.combo-pose {
+  display: none;
+}
+
+.combo-buehne[data-pose="stand"] .pose-stand,
+.combo-buehne[data-pose="toprock"] .pose-toprock,
+.combo-buehne[data-pose="sixstep"] .pose-sixstep,
+.combo-buehne[data-pose="freeze"] .pose-freeze,
+.combo-buehne[data-pose="windmill"] .pose-windmill {
+  display: block;
+}
+
+.combo-pose line,
+.combo-pose polyline {
+  stroke: currentColor;
+  stroke-width: 7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  fill: none;
+}
+
+.combo-pose .kopf { fill: currentColor; }
+.combo-pose .kappe { fill: var(--accent); stroke: none; }
+.combo-pose .schwung { stroke: var(--accent); stroke-width: 3; stroke-dasharray: 2 9; }
+.combo-matte { fill: var(--accent); opacity: 0.18; }
+.combo-boden { stroke: var(--muted); stroke-width: 2; stroke-linecap: round; }
+
+.combo-buehne.pop svg {
+  animation: combo-pop 0.22s ease-out;
+}
+
+@keyframes combo-pop {
+  0% { transform: scale(0.92); }
+  60% { transform: scale(1.05); }
+  100% { transform: scale(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .combo-buehne.pop svg { animation: none; }
+}
+
+.combo-status {
+  min-height: 1.6em;
+  margin: 0 0 12px;
+  text-align: center;
+  font-size: 1.15rem;
+  font-weight: 700;
+}
+
+.combo-moves {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.combo-btn {
+  min-height: 64px;
+  padding: 8px 4px;
+  line-height: 1.25;
+}
+
+.combo-btn .combo-pfeil {
+  display: block;
+  font-size: 1.5rem;
+}
+
+#combo-moves .combo-btn.an {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+  opacity: 1;
+}
+
+body[data-design] #combo-moves .combo-btn.an {
+  color: var(--on-accent);
+}
+
+@media (max-width: 520px) {
+  .combo-moves { grid-template-columns: repeat(2, 1fr); }
+}
+
 .spiel-canvas {
   display: block;
   width: 100%;
@@ -1100,6 +1195,7 @@ body[data-design="glas"] .shop-info { text-align: left; }
     <div class="topic-list">
       <button id="spiel-btn" type="button" class="topic-btn">Beat-Hüpfer<span id="spiel-btn-info" class="topic-count"></span></button>
       <button id="rhythmus-btn" type="button" class="topic-btn">Takt-Treffer<span id="rhythmus-btn-info" class="topic-count"></span></button>
+      <button id="combo-btn" type="button" class="topic-btn">Combo-Kette<span id="combo-btn-info" class="topic-count"></span></button>
     </div>
   </section>
 
@@ -1141,6 +1237,79 @@ body[data-design="glas"] .shop-info { text-align: left; }
       <button id="rhythmus-abbruch" type="button" class="next-btn" hidden>Lied abbrechen</button>
       <button id="rhythmus-musik-btn" type="button" class="text-btn" aria-pressed="true">Musik: an</button>
     </div>
+  </section>
+
+  <section id="combo-screen" class="card" hidden>
+    <div class="quiz-top">
+      <button id="combo-back-btn" type="button" class="text-btn back-btn">← Zu den Spielen</button>
+    </div>
+    <p class="task-label">Mini-Spiel</p>
+    <h2 class="start-title">Combo-Kette</h2>
+    <p class="start-text">Der B-Boy zeigt dir eine Combo aus Moves. Merk sie dir und tanz sie in derselben Reihenfolge nach: mit den Pfeiltasten oder den vier Knöpfen. Nach jeder geschafften Combo kommt ein Move dazu und es wird schneller. Ein falscher Move beendet die Runde. Eine Runde kostet 5 Coins.</p>
+    <div id="combo-buehne" class="combo-buehne" data-pose="stand">
+      <svg viewBox="0 0 200 160" role="img" aria-label="B-Boy auf der Tanzmatte">
+        <rect class="combo-matte" x="24" y="138" width="152" height="14" rx="3"></rect>
+        <line class="combo-boden" x1="10" y1="141" x2="190" y2="141"></line>
+
+        <g class="combo-pose pose-stand">
+          <line x1="100" y1="56" x2="100" y2="96"></line>
+          <line x1="100" y1="66" x2="84" y2="88"></line>
+          <line x1="100" y1="66" x2="116" y2="88"></line>
+          <line x1="100" y1="96" x2="89" y2="138"></line>
+          <line x1="100" y1="96" x2="111" y2="138"></line>
+          <circle class="kopf" cx="100" cy="44" r="11"></circle>
+          <path class="kappe" d="M88 42 A12 12 0 0 1 112 42 L120 44 L88 44 Z"></path>
+        </g>
+
+        <g class="combo-pose pose-toprock">
+          <line x1="94" y1="57" x2="102" y2="96"></line>
+          <line x1="96" y1="67" x2="68" y2="54"></line>
+          <line x1="96" y1="67" x2="124" y2="76"></line>
+          <line x1="102" y1="96" x2="76" y2="138"></line>
+          <line x1="102" y1="96" x2="120" y2="138"></line>
+          <circle class="kopf" cx="91" cy="45" r="11"></circle>
+          <path class="kappe" d="M79 43 A12 12 0 0 1 103 43 L111 45 L79 45 Z"></path>
+          <polyline class="schwung" points="58,70 50,84 58,98"></polyline>
+        </g>
+
+        <g class="combo-pose pose-sixstep">
+          <line x1="80" y1="100" x2="112" y2="112"></line>
+          <line x1="84" y1="102" x2="70" y2="138"></line>
+          <line x1="88" y1="104" x2="94" y2="138"></line>
+          <polyline points="112,112 138,116 152,138"></polyline>
+          <line x1="112" y1="112" x2="128" y2="138"></line>
+          <circle class="kopf" cx="68" cy="92" r="11"></circle>
+          <path class="kappe" d="M56 90 A12 12 0 0 1 80 90 L88 92 L56 92 Z"></path>
+          <polyline class="schwung" points="150,100 164,108 170,124"></polyline>
+        </g>
+
+        <g class="combo-pose pose-freeze">
+          <line x1="100" y1="110" x2="105" y2="74"></line>
+          <line x1="100" y1="110" x2="84" y2="138"></line>
+          <line x1="100" y1="110" x2="120" y2="138"></line>
+          <polyline points="105,74 80,56 86,32"></polyline>
+          <polyline points="105,74 132,58 146,72"></polyline>
+          <circle class="kopf" cx="99" cy="124" r="11"></circle>
+          <path class="kappe" d="M87 126 A12 12 0 0 0 111 126 L119 124 L87 124 Z"></path>
+        </g>
+
+        <g class="combo-pose pose-windmill">
+          <line x1="74" y1="126" x2="114" y2="116"></line>
+          <line x1="80" y1="125" x2="62" y2="138"></line>
+          <line x1="82" y1="124" x2="98" y2="102"></line>
+          <line x1="114" y1="116" x2="142" y2="76"></line>
+          <line x1="114" y1="116" x2="164" y2="106"></line>
+          <circle class="kopf" cx="62" cy="122" r="11"></circle>
+          <path class="kappe" d="M52 114 A12 12 0 0 1 72 112 L78 106 L50 116 Z"></path>
+          <polyline class="schwung" points="150,60 172,76 178,100"></polyline>
+          <polyline class="schwung" points="40,96 30,112 34,130"></polyline>
+        </g>
+      </svg>
+    </div>
+    <p id="combo-status" class="combo-status" role="status" aria-live="polite"></p>
+    <div id="combo-moves" class="combo-moves" role="group" aria-label="Moves"></div>
+    <p id="combo-msg" class="stufen-info" role="status" aria-live="polite"></p>
+    <button id="combo-start" type="button" class="primary-btn">Spielen (5 Coins)</button>
   </section>
 
   <section id="gluecksrad-screen" class="card" hidden>
@@ -1721,6 +1890,7 @@ function ladeFortschritt() {
         designs: Array.isArray(d.designs) ? d.designs.filter((id) => typeof id === "string") : [],
         design: typeof d.design === "string" ? d.design : "standard",
         spielRekord: Number.isFinite(Number(d.spielRekord)) && Number(d.spielRekord) > 0 ? Math.floor(Number(d.spielRekord)) : 0,
+        comboRekord: Number.isFinite(Number(d.comboRekord)) && Number(d.comboRekord) > 0 ? Math.floor(Number(d.comboRekord)) : 0,
         musik: d.musik !== false,
         rhythmusFrei: d.rhythmusFrei === true,
         rhythmusBest: d.rhythmusBest && typeof d.rhythmusBest === "object" ? d.rhythmusBest : {}
@@ -1729,7 +1899,7 @@ function ladeFortschritt() {
   } catch (e) {
     /* localStorage nicht verfügbar */
   }
-  return { punkte: 0, richtig: 0, gesamt: 0, coins: 0, designs: [], design: "standard", spielRekord: 0, musik: true, rhythmusFrei: false, rhythmusBest: {} };
+  return { punkte: 0, richtig: 0, gesamt: 0, coins: 0, designs: [], design: "standard", spielRekord: 0, comboRekord: 0, musik: true, rhythmusFrei: false, rhythmusBest: {} };
 }
 
 function speichereFortschritt() {
@@ -1876,11 +2046,14 @@ function oeffneExtra(id) {
   const radSeite = document.getElementById("gluecksrad-screen");
   const rhythmusSeite = document.getElementById("rhythmus-screen");
   const spieleSeite = document.getElementById("spiele-screen");
-  if (shop.hidden && spielSeite.hidden && radSeite.hidden && rhythmusSeite.hidden && spieleSeite.hidden) {
+  const comboSeite = document.getElementById("combo-screen");
+  if (shop.hidden && spielSeite.hidden && radSeite.hidden && rhythmusSeite.hidden && spieleSeite.hidden && comboSeite.hidden) {
     bildschirmVorExtra = startScreen.hidden ? quizScreen : startScreen;
   }
   spielStopp();
   rhythmusStopp();
+  comboStopp();
+  comboSeite.hidden = id !== "combo-screen";
   rhythmusSeite.hidden = id !== "rhythmus-screen";
   spieleSeite.hidden = id !== "spiele-screen";
   startScreen.hidden = true;
@@ -1893,6 +2066,8 @@ function oeffneExtra(id) {
 function schliesseExtra() {
   spielStopp();
   rhythmusStopp();
+  comboStopp();
+  document.getElementById("combo-screen").hidden = true;
   document.getElementById("rhythmus-screen").hidden = true;
   document.getElementById("spiele-screen").hidden = true;
   document.getElementById("shop-screen").hidden = true;
@@ -2787,6 +2962,9 @@ function oeffneSpiele() {
   document.getElementById("rhythmus-btn-info").textContent = fortschritt.rhythmusFrei
     ? "Rhythmus-Spiel · freigeschaltet"
     : `Rhythmus-Spiel · einmal ${RHYTHMUS_PREIS} Coins zum Freischalten`;
+  document.getElementById("combo-btn-info").textContent = fortschritt.comboRekord > 0
+    ? `Breakdance-Merkspiel · ${COMBO_PREIS} Coins pro Runde · Rekord ${fortschritt.comboRekord} Moves`
+    : `Breakdance-Merkspiel · ${COMBO_PREIS} Coins pro Runde`;
 }
 
 function spielKnopf() {
@@ -2865,6 +3043,206 @@ function oeffneSpiel() {
     `Du hast ${fortschritt.coins} Coins. Dein Rekord: ${fortschritt.spielRekord} m.`;
   spielKnopf();
   spielZeichne();
+}
+
+// ---------------------------------------------------------------------------
+// Combo-Kette (Breakdance): Combo ansehen, merken, in derselben Reihenfolge nachtanzen.
+// Jede geschaffte Combo wird um einen Move länger und schneller. Grafik: eigenes SVG.
+// ---------------------------------------------------------------------------
+const COMBO_PREIS = 5;
+const COMBO_START_LAENGE = 3;
+const COMBO_MOVES = [
+  { id: "toprock", name: "Toprock", pfeil: "←", taste: "ArrowLeft" },
+  { id: "sixstep", name: "Sixstep", pfeil: "↓", taste: "ArrowDown" },
+  { id: "freeze", name: "Freeze", pfeil: "↑", taste: "ArrowUp" },
+  { id: "windmill", name: "Windmill", pfeil: "→", taste: "ArrowRight" }
+];
+// phase: "aus" (kein Spiel), "zeigen" (B-Boy macht vor), "eingabe" (du bist dran)
+const combo = { phase: "aus", folge: [], pos: 0, geschafft: 0, timer: [] };
+
+function comboSpaeter(fn, ms) {
+  combo.timer.push(setTimeout(fn, ms));
+}
+
+function comboTakt() {
+  return Math.max(380, 760 - combo.geschafft * 40);
+}
+
+function comboPose(id) {
+  const buehne = document.getElementById("combo-buehne");
+  buehne.dataset.pose = id;
+  buehne.classList.remove("pop");
+  void buehne.offsetWidth; // Animation neu starten
+  if (id !== "stand") buehne.classList.add("pop");
+}
+
+function comboLicht(index) {
+  document.querySelectorAll("#combo-moves .combo-btn").forEach((btn, i) => {
+    btn.classList.toggle("an", i === index);
+  });
+}
+
+function comboKnoepfeAktiv(aktiv) {
+  document.querySelectorAll("#combo-moves .combo-btn").forEach((btn) => {
+    btn.disabled = !aktiv;
+  });
+}
+
+function comboStartKnopf() {
+  const btn = document.getElementById("combo-start");
+  if (combo.phase !== "aus") {
+    btn.textContent = "Runde läuft …";
+    btn.disabled = true;
+  } else if (fortschritt.coins < COMBO_PREIS) {
+    btn.textContent = `Noch ${COMBO_PREIS - fortschritt.coins} Coins bis zur Runde`;
+    btn.disabled = true;
+  } else {
+    btn.textContent = `Spielen (${COMBO_PREIS} Coins)`;
+    btn.disabled = false;
+  }
+}
+
+function comboStopp() {
+  combo.timer.forEach((t) => clearTimeout(t));
+  combo.timer = [];
+  combo.phase = "aus";
+}
+
+// Der B-Boy macht die ganze Combo vor, danach ist der Spieler dran.
+function comboZeigeFolge() {
+  combo.phase = "zeigen";
+  combo.pos = 0;
+  comboKnoepfeAktiv(false);
+  comboLicht(-1);
+  comboPose("stand");
+  const status = document.getElementById("combo-status");
+  status.textContent = `Schau zu: Combo mit ${combo.folge.length} Moves`;
+  const takt = comboTakt();
+  const vorlauf = 700;
+
+  combo.folge.forEach((moveIndex, i) => {
+    comboSpaeter(() => {
+      const move = COMBO_MOVES[moveIndex];
+      comboPose(move.id);
+      comboLicht(moveIndex);
+      status.textContent = `Schau zu: ${i + 1} von ${combo.folge.length} – ${move.pfeil} ${move.name}`;
+    }, vorlauf + i * takt);
+    // kurz zurück in den Stand, damit man zwei gleiche Moves hintereinander erkennt
+    comboSpaeter(() => {
+      comboPose("stand");
+      comboLicht(-1);
+    }, vorlauf + i * takt + takt * 0.72);
+  });
+
+  comboSpaeter(() => {
+    combo.phase = "eingabe";
+    comboKnoepfeAktiv(true);
+    status.textContent = `Du bist dran: Move 1 von ${combo.folge.length}`;
+  }, vorlauf + combo.folge.length * takt);
+}
+
+function comboZufallsMove() {
+  return Math.floor(Math.random() * COMBO_MOVES.length);
+}
+
+function comboStart() {
+  if (combo.phase !== "aus" || fortschritt.coins < COMBO_PREIS) return;
+  fortschritt.coins -= COMBO_PREIS;
+  speichereFortschritt();
+  zeigeCoins();
+  combo.geschafft = 0;
+  combo.folge = [];
+  for (let i = 0; i < COMBO_START_LAENGE; i++) combo.folge.push(comboZufallsMove());
+  document.getElementById("combo-msg").textContent = "Merk dir die Reihenfolge.";
+  comboZeigeFolge();
+  comboStartKnopf();
+}
+
+// Längste Combo, die komplett richtig nachgetanzt wurde (0, wenn noch keine geschafft ist)
+function comboLaengste() {
+  return combo.geschafft > 0 ? COMBO_START_LAENGE + combo.geschafft - 1 : 0;
+}
+
+function comboEnde(erwartet, gedrueckt) {
+  comboStopp();
+  comboKnoepfeAktiv(false);
+  comboLicht(erwartet);
+  comboPose("stand");
+  const laenge = comboLaengste();
+  const neuerRekord = laenge > fortschritt.comboRekord;
+  if (neuerRekord) {
+    fortschritt.comboRekord = laenge;
+    speichereFortschritt();
+  }
+  const soll = COMBO_MOVES[erwartet];
+  const ist = COMBO_MOVES[gedrueckt];
+  document.getElementById("combo-status").textContent = `Raus! Dran war ${soll.pfeil} ${soll.name}`;
+  const ergebnis = laenge > 0
+    ? `Deine längste Combo: ${laenge} Moves.`
+    : "Diesmal hast du noch keine Combo komplett geschafft.";
+  const rekord = neuerRekord
+    ? " Neuer Rekord!"
+    : fortschritt.comboRekord > 0 ? ` Dein Rekord: ${fortschritt.comboRekord} Moves.` : "";
+  document.getElementById("combo-msg").textContent =
+    `Du hast ${ist.pfeil} ${ist.name} getanzt, dran war ${soll.pfeil} ${soll.name}. ${ergebnis}${rekord} Du hast noch ${fortschritt.coins} Coins.`;
+  comboStartKnopf();
+}
+
+function comboDruck(moveIndex) {
+  if (combo.phase !== "eingabe") return;
+  const erwartet = combo.folge[combo.pos];
+  if (moveIndex !== erwartet) {
+    comboEnde(erwartet, moveIndex);
+    return;
+  }
+  comboPose(COMBO_MOVES[moveIndex].id);
+  comboLicht(moveIndex);
+  combo.pos += 1;
+  const status = document.getElementById("combo-status");
+
+  if (combo.pos < combo.folge.length) {
+    status.textContent = `Du bist dran: Move ${combo.pos + 1} von ${combo.folge.length}`;
+    return;
+  }
+
+  // ganze Combo richtig: ein Move kommt dazu
+  combo.phase = "zeigen";
+  comboKnoepfeAktiv(false);
+  combo.geschafft += 1;
+  status.textContent = `Combo mit ${combo.folge.length} Moves geschafft!`;
+  document.getElementById("combo-msg").textContent = "Jetzt kommt ein Move dazu und es wird schneller.";
+  combo.folge.push(comboZufallsMove());
+  comboSpaeter(comboZeigeFolge, 900);
+}
+
+function comboBaueKnoepfe() {
+  const feld = document.getElementById("combo-moves");
+  feld.replaceChildren();
+  COMBO_MOVES.forEach((move, index) => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "choice-btn combo-btn";
+    btn.disabled = true;
+    const pfeil = document.createElement("span");
+    pfeil.className = "combo-pfeil";
+    pfeil.setAttribute("aria-hidden", "true");
+    pfeil.textContent = move.pfeil;
+    btn.append(pfeil, document.createTextNode(move.name));
+    btn.addEventListener("click", () => comboDruck(index));
+    feld.appendChild(btn);
+  });
+}
+
+function oeffneCombo() {
+  oeffneExtra("combo-screen");
+  comboKnoepfeAktiv(false);
+  comboLicht(-1);
+  comboPose("stand");
+  document.getElementById("combo-status").textContent = "";
+  document.getElementById("combo-msg").textContent = fortschritt.comboRekord > 0
+    ? `Du hast ${fortschritt.coins} Coins. Dein Rekord: Combo mit ${fortschritt.comboRekord} Moves.`
+    : `Du hast ${fortschritt.coins} Coins. Die erste Combo hat ${COMBO_START_LAENGE} Moves.`;
+  comboStartKnopf();
 }
 
 // ---------------------------------------------------------------------------
@@ -3848,6 +4226,17 @@ document.addEventListener("keydown", (event) => {
   if (spur === undefined) return;
   event.preventDefault();
   rhythmusDruck(spur);
+});
+comboBaueKnoepfe();
+document.getElementById("combo-btn").addEventListener("click", oeffneCombo);
+document.getElementById("combo-back-btn").addEventListener("click", oeffneSpiele);
+document.getElementById("combo-start").addEventListener("click", comboStart);
+document.addEventListener("keydown", (event) => {
+  if (combo.phase !== "eingabe" || event.repeat) return;
+  const index = COMBO_MOVES.findIndex((move) => move.taste === event.code);
+  if (index === -1) return;
+  event.preventDefault();
+  comboDruck(index);
 });
 musikKnopf();
 document.getElementById("gluecksrad-btn").addEventListener("click", oeffneGluecksrad);
