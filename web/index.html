@@ -4,6 +4,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Mathe-Training</title>
+<meta name="description" content="Mathe üben mit direktem Feedback, Fehlertraining und Mini-Spielen.">
+<meta name="theme-color" content="#eef2ff">
+<link rel="manifest" href="manifest.json" crossorigin="use-credentials">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Mathe">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <style>
 :root {
   --bg: #eef2ff;
@@ -810,26 +819,11 @@ body[data-design] #combo-moves .combo-btn.an {
 .combo-punkt.voll { background: var(--accent); border-color: var(--accent); }
 .combo-punkt.jetzt { border-color: var(--accent); transform: scale(1.35); }
 
-.combo-zeit {
+.spiel-canvas.combo-takt {
   max-width: 320px;
-  height: 6px;
   margin: 0 auto 10px;
-  border-radius: 3px;
-  background: var(--line);
-  overflow: hidden;
+  cursor: default;
 }
-
-.combo-zeit-balken {
-  width: 100%;
-  height: 100%;
-  background: var(--accent);
-  transform-origin: left;
-  transform: scaleX(0);
-}
-
-.combo-zeit-balken.laeuft { animation: combo-zeit linear forwards; }
-
-@keyframes combo-zeit { from { transform: scaleX(1); } to { transform: scaleX(0); } }
 
 @media (prefers-reduced-motion: reduce) {
   .combo-buehne.falsch,
@@ -1415,6 +1409,19 @@ body[data-design="glas"] .shop-info { text-align: left; }
   body[data-design="zeitung"] .topic-list .topic-btn + .topic-btn { border-left-width: 1px; border-top-width: 0; }
 }
 
+/* Hinweis oben, wenn keine Verbindung zum Server besteht (Web-App offline) */
+.netz-hinweis {
+  margin: 0 0 12px;
+  padding: 10px 14px;
+  border: 1px solid var(--tip-border);
+  border-radius: 12px;
+  background: var(--tip-bg);
+  color: var(--tip-ink, var(--ink));
+  font-size: 0.95rem;
+}
+
+.netz-hinweis a { color: inherit; font-weight: 700; }
+
 [hidden] {
   display: none !important;
 }
@@ -1455,6 +1462,7 @@ body[data-design="glas"] .shop-info { text-align: left; }
 </head>
 <body>
 <main class="app">
+  <p id="netz-hinweis" class="netz-hinweis" role="status" hidden></p>
   <header>
     <p class="eyebrow">Mathe-Training</p>
     <h1>Rechnen üben</h1>
@@ -1463,6 +1471,8 @@ body[data-design="glas"] .shop-info { text-align: left; }
     <button id="shop-btn" type="button" class="shop-btn">Shop</button>
     <button id="spiele-btn" type="button" class="shop-btn">Spiele</button>
     <button id="gluecksrad-btn" type="button" class="shop-btn">Glücksrad</button>
+    <button id="installieren-btn" type="button" class="shop-btn" hidden>App installieren</button>
+    <p id="installieren-hinweis" class="stufen-info" role="status" hidden></p>
   </header>
 
   <section id="shop-screen" class="card" hidden>
@@ -1539,7 +1549,7 @@ body[data-design="glas"] .shop-info { text-align: left; }
     </div>
     <p class="task-label">Mini-Spiel</p>
     <h2 class="start-title">Combo-Kette</h2>
-    <p class="start-text">Der B-Boy tanzt dir im Takt eine Combo vor. Merk sie dir und tanz sie in derselben Reihenfolge nach: mit den Pfeiltasten oder den vier Knöpfen. Nach jeder geschafften Combo kommt ein Move dazu und es wird schneller. Du hast 3 Leben: Ein falscher Move oder zu langes Zögern kostet eins. Eine Runde kostet 5 Coins.</p>
+    <p class="start-text">Der B-Boy tanzt dir eine Combo im Takt der Musik vor. Merk sie dir, dann bist du dran: Tanz sie in derselben Reihenfolge nach, und zwar genau auf den Beat. Die Beat-Leiste zeigt dir, wann: Drück den Move, wenn ein voller Punkt im Ring ist (Pfeiltasten oder die vier Knöpfe). Falscher Move, zu früh, zu spät oder verpasst kostet ein Leben, du hast 3. Nach jeder geschafften Combo kommt ein Move dazu, später kommen die Moves dichter. Eine Runde kostet 5 Coins.</p>
     <p class="spiel-ziel"><span id="combo-medaillen" class="medaillen"></span><span id="combo-ziel-text"></span></p>
     <div class="combo-kopf">
       <span id="combo-leben" class="combo-leben" role="img" aria-label="Leben"></span>
@@ -1617,7 +1627,7 @@ body[data-design="glas"] .shop-info { text-align: left; }
       </svg>
     </div>
     <div id="combo-punkte" class="combo-punkte" aria-hidden="true"></div>
-    <div class="combo-zeit" aria-hidden="true"><div id="combo-zeit-balken" class="combo-zeit-balken"></div></div>
+    <canvas id="combo-takt" class="spiel-canvas combo-takt" width="640" height="96" aria-label="Beat-Leiste: Drück, wenn ein voller Punkt im Ring ist"></canvas>
     <p id="combo-status" class="combo-status" role="status" aria-live="polite"></p>
     <div id="combo-moves" class="combo-moves" role="group" aria-label="Moves"></div>
     <p id="combo-msg" class="stufen-info" role="status" aria-live="polite"></p>
@@ -3672,8 +3682,10 @@ function musikUmschalten() {
   musikKnopf();
   if (!fortschritt.musik) {
     musikStopp();
-  } else if (spiel.laeuft || combo.phase !== "aus") {
+  } else if (spiel.laeuft) {
     musikStart();
+  } else if (combo.phase !== "aus") {
+    comboMusikAn();
   }
 }
 
@@ -4487,16 +4499,24 @@ function oeffneSpiel() {
 }
 
 // ---------------------------------------------------------------------------
-// Combo-Kette (Breakdance): Der B-Boy tanzt im Takt der Musik eine Combo vor,
-// man merkt sie sich und tanzt sie nach. Jede geschaffte Combo wird um einen
-// Move länger und schneller. Man hat drei Leben. Grafik: eigenes SVG.
+// Combo-Kette (Breakdance): Der B-Boy tanzt im Takt der Musik eine Combo vor.
+// Danach tanzt man sie nach, und zwar genau auf den Beat: Die Beat-Leiste zeigt,
+// wann der nächste Schlag kommt. Jede geschaffte Combo wird um einen Move länger,
+// später kommen die Moves dichter. Man hat drei Leben.
+// Grafik: eigenes SVG (Bühne) und Canvas (Beat-Leiste).
 // ---------------------------------------------------------------------------
 const COMBO_PREIS = 5;
 const COMBO_START_LAENGE = 3;
 const COMBO_LEBEN = 3;
-const COMBO_ZEIT = 5000; // so viele Millisekunden hat man für jeden Move
 const COMBO_BLIND_AB = 6; // ab dieser Combo-Länge leuchten die Knöpfe beim Vormachen nicht mehr mit
 const COMBO_LEBEN_ZURUECK = 3; // nach so vielen geschafften Combos gibt es ein Leben zurück
+const COMBO_SCHNELL_AB = 4; // ab so vielen geschafften Combos kommen die Moves dichter
+const COMBO_PERFEKT = 0.08; // höchstens so viele Sekunden neben dem Schlag: „Perfekt!“
+const COMBO_GUT = 0.18; // höchstens so viele Sekunden daneben: „Gut“. Mehr ist zu früh oder zu spät.
+const CB_BREITE = 640; // Beat-Leiste (Canvas)
+const CB_HOEHE = 96;
+const CB_LINIE = 92; // hier liegt die Ziel-Linie
+const CB_TEMPO = 230; // so viele Pixel pro Sekunde laufen die Punkte
 const COMBO_MOVES = [
   { id: "toprock", name: "Toprock", pfeil: "←", taste: "ArrowLeft" },
   { id: "sixstep", name: "Sixstep", pfeil: "↓", taste: "ArrowDown" },
@@ -4504,29 +4524,75 @@ const COMBO_MOVES = [
   { id: "windmill", name: "Windmill", pfeil: "→", taste: "ArrowRight" }
 ];
 // phase: "aus" (kein Spiel), "zeigen" (B-Boy macht vor), "eingabe" (du bist dran)
-const combo = { phase: "aus", folge: [], pos: 0, geschafft: 0, leben: 0, alterRekord: 0, zeit: COMBO_ZEIT, timer: [], zeitTimer: 0 };
+// t0: Zeit des ersten vorgemachten Moves, tDu: Zeit deines ersten Moves (Spiel-Uhr in Sekunden)
+const combo = {
+  phase: "aus", folge: [], pos: 0, geschafft: 0, leben: 0, alterRekord: 0, timer: [],
+  schlag: 60 / MUSIK_BPM, abstand: 1, t0: 0, tDu: 0, marken: [], urteil: null,
+  perfekt: 0, gut: 0, comboPerfekt: true, raf: 0, poseNr: 0
+};
+
+// Uhr für das Spiel (Sekunden)
+function comboUhr() {
+  return performance.now() / 1000;
+}
+
+// Rechnet eine Zeit der Musik (AudioContext) in die Spiel-Uhr um. Die Verzögerung bis zum
+// Lautsprecher wird mitgerechnet, damit der Schlag dann zählt, wenn man ihn hört.
+function comboAusMusikzeit(musikZeit) {
+  const ctx = musik.ctx;
+  const stempel = ctx.getOutputTimestamp ? ctx.getOutputTimestamp() : null;
+  if (stempel && stempel.performanceTime > 0 && comboUhr === comboUhrStandard) {
+    return musikZeit - stempel.contextTime + stempel.performanceTime / 1000;
+  }
+  return musikZeit - ctx.currentTime + comboUhr() + (ctx.outputLatency || ctx.baseLatency || 0);
+}
+const comboUhrStandard = comboUhr;
+
+function comboMusikLaeuft() {
+  return Boolean(musik.timer && musik.ctx);
+}
+
+// Nächster Taktanfang der Musik (Spiel-Uhr), frühestens in `mindestens` Sekunden.
+// Ohne Musik gibt es keinen Takt: dann geht es einfach nach `mindestens` Sekunden los.
+function comboTaktanfang(mindestens) {
+  const jetzt = comboUhr();
+  if (!comboMusikLaeuft()) return jetzt + mindestens;
+  const bisTakt = (16 - (musik.schritt % 16)) % 16;
+  let zeit = comboAusMusikzeit(musik.naechsteZeit + bisTakt * musikSchrittDauer());
+  while (zeit - jetzt < mindestens) zeit += combo.schlag * 4;
+  return zeit;
+}
+
+// Wie viele Schläge zwischen zwei Moves liegen: 1, 2 oder 4, je nach Tempo der Musik.
+// Am Anfang etwa eine Sekunde Abstand, später etwa eine halbe.
+function comboSchlaegeProMove() {
+  const wunsch = combo.geschafft < COMBO_SCHNELL_AB ? 1 : 0.6;
+  const stufe = Math.round(Math.log2(wunsch / combo.schlag));
+  return Math.pow(2, Math.max(0, Math.min(2, stufe)));
+}
+
+// Wie genau man drücken muss (bei sehr schneller Musik etwas enger, damit sich nichts überschneidet)
+function comboFenster() {
+  return { perfekt: Math.min(COMBO_PERFEKT, combo.abstand * 0.2), gut: Math.min(COMBO_GUT, combo.abstand * 0.4) };
+}
 
 function comboSpaeter(fn, ms) {
   combo.timer.push(setTimeout(fn, ms));
 }
 
+// Führt fn zu einer bestimmten Zeit der Spiel-Uhr aus
+function comboUm(zeit, fn) {
+  comboSpaeter(fn, Math.max(0, (zeit - comboUhr()) * 1000));
+}
+
+function comboTimerWeg() {
+  combo.timer.forEach((t) => clearTimeout(t));
+  combo.timer = [];
+}
+
 function comboPhase(phase) {
   combo.phase = phase;
   document.getElementById("combo-buehne").dataset.phase = phase;
-}
-
-// Abstand zwischen zwei Moves beim Vormachen. Immer ein Vielfaches einer Sechzehntel
-// der Musik, damit der B-Boy im Takt tanzt: erst langsam, später schneller.
-function comboTakt() {
-  const sechzehntel = [6, 6, 5, 5, 4, 4, 4, 3][Math.min(7, combo.geschafft)];
-  return sechzehntel * musikSchrittDauer() * 1000;
-}
-
-// Millisekunden bis zum nächsten Viertelschlag der Musik (0, wenn keine Musik läuft).
-function comboBisSchlag() {
-  if (!musik.timer || !musik.ctx) return 0;
-  const schritte = (4 - (musik.schritt % 4)) % 4;
-  return Math.max(0, (musik.naechsteZeit + schritte * musikSchrittDauer() - musik.ctx.currentTime) * 1000);
 }
 
 function comboPose(id) {
@@ -4603,23 +4669,153 @@ function comboPunkte(jetzt) {
   });
 }
 
-function comboZeitStopp() {
-  if (combo.zeitTimer) clearTimeout(combo.zeitTimer);
-  combo.zeitTimer = 0;
-  document.getElementById("combo-zeit-balken").classList.remove("laeuft");
+// Takt-Puls für die Beat-Leiste: 1 genau auf dem Schlag, danach schnell 0
+function comboPuls(jetzt) {
+  if (combo.phase === "aus") return 0;
+  const seit = (jetzt - combo.t0) / combo.schlag;
+  const rest = seit - Math.floor(seit);
+  return Math.max(0, 1 - rest / 0.3);
 }
 
-// Startet die Bedenkzeit für den nächsten Move. Läuft sie ab, kostet das ein Leben.
-function comboZeitStart() {
-  comboZeitStopp();
-  const balken = document.getElementById("combo-zeit-balken");
-  balken.style.animationDuration = `${combo.zeit}ms`;
-  void balken.offsetWidth;
-  balken.classList.add("laeuft");
-  combo.zeitTimer = setTimeout(() => {
-    combo.zeitTimer = 0;
-    if (combo.phase === "eingabe") comboFehler(combo.folge[combo.pos], "Zu lange gezögert.");
-  }, combo.zeit);
+// Beat-Leiste: Die Punkte laufen von rechts zur Linie. Hohle Punkte = der B-Boy tanzt vor,
+// volle Punkte = du bist dran. Drücken, wenn ein voller Punkt die Linie erreicht.
+function comboZeichne() {
+  const canvas = document.getElementById("combo-takt");
+  const ctx = canvas && canvas.getContext ? canvas.getContext("2d") : null;
+  if (!ctx) return;
+  const farben = spielFarben();
+  const { hell, tinte, akzent, grau } = farben;
+  const jetzt = combo.phase === "aus" ? 0 : comboUhr();
+  const puls = comboPuls(jetzt);
+  const mitteY = 56;
+  const xVon = (zeit) => CB_LINIE + (zeit - jetzt) * CB_TEMPO;
+
+  lookHintergrund(ctx, CB_BREITE, CB_HOEHE, jetzt * 60, puls);
+  ctx.fillStyle = grau;
+  ctx.globalAlpha = 0.35;
+  ctx.fillRect(0, mitteY - 1, CB_BREITE, 2);
+  ctx.globalAlpha = 1;
+
+  if (combo.phase === "aus") {
+    ctx.strokeStyle = tinte;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(CB_LINIE, mitteY, 18, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.fillStyle = grau;
+    ctx.font = spielSchrift(700, 20);
+    ctx.textAlign = "left";
+    ctx.fillText("Drück, wenn ein voller Punkt im Ring ist.", CB_LINIE + 34, mitteY + 7);
+    lookUeberzug(ctx, CB_BREITE, CB_HOEHE);
+    return;
+  }
+
+  // Schlag-Striche: jeder Schlag ein kleiner Strich, jeder Taktanfang ein großer
+  const ersterSchlag = Math.floor((jetzt - CB_LINIE / CB_TEMPO - combo.t0) / combo.schlag);
+  const letzterSchlag = Math.ceil((jetzt + (CB_BREITE - CB_LINIE) / CB_TEMPO - combo.t0) / combo.schlag);
+  ctx.fillStyle = grau;
+  for (let k = ersterSchlag; k <= letzterSchlag; k++) {
+    const x = xVon(combo.t0 + k * combo.schlag);
+    const takt = ((k % 4) + 4) % 4 === 0;
+    ctx.globalAlpha = takt ? 0.55 : 0.3;
+    const h = takt ? 30 : 14;
+    ctx.fillRect(x - 1, mitteY - h / 2, 2, h);
+  }
+  ctx.globalAlpha = 1;
+
+  // Ziel-Ring: wippt auf jedem Schlag
+  ctx.strokeStyle = tinte;
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.arc(CB_LINIE, mitteY, 18 + puls * 4, 0, Math.PI * 2);
+  ctx.stroke();
+
+  // Beschriftung über der ersten Marke jeder Gruppe
+  ctx.font = spielSchrift(700, 17);
+  ctx.textAlign = "left";
+  const vorX = xVon(combo.t0);
+  const duX = xVon(combo.tDu);
+  if (vorX > CB_LINIE - 10 && vorX < CB_BREITE) {
+    ctx.fillStyle = grau;
+    ctx.fillText("B-Boy", vorX - 12, 24);
+  }
+  if (duX > CB_LINIE - 10 && duX < CB_BREITE) {
+    ctx.fillStyle = akzent;
+    ctx.fillText("Du!", duX - 12, 24);
+  }
+
+  // Marken
+  combo.marken.forEach((marke) => {
+    const x = xVon(marke.zeit);
+    if (x < -30 || x > CB_BREITE + 30) return;
+    if (!marke.du) {
+      ctx.strokeStyle = grau;
+      ctx.lineWidth = 3;
+      ctx.globalAlpha = x < CB_LINIE - 4 ? 0.3 : 0.85;
+      ctx.beginPath();
+      ctx.arc(x, mitteY, 10, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+      return;
+    }
+    if (marke.status === "perfekt" || marke.status === "gut") return; // getroffen: verschwindet
+    if (marke.status === "fehler") {
+      ctx.strokeStyle = tinte;
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(x - 9, mitteY - 9);
+      ctx.lineTo(x + 9, mitteY + 9);
+      ctx.moveTo(x + 9, mitteY - 9);
+      ctx.lineTo(x - 9, mitteY + 9);
+      ctx.stroke();
+      return;
+    }
+    const nah = Math.abs(x - CB_LINIE) < 30 ? 2 : 0;
+    ctx.fillStyle = akzent;
+    lookSchatten(ctx, true);
+    ctx.beginPath();
+    ctx.arc(x, mitteY, 13 + nah, 0, Math.PI * 2);
+    ctx.fill();
+    lookSchatten(ctx, false);
+    ctx.strokeStyle = hell;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+  });
+
+  // Urteil zum letzten Druck: Ring geht auf, Text daneben
+  const urteil = combo.urteil;
+  if (urteil && jetzt - urteil.zeit < 0.6) {
+    const alter = (jetzt - urteil.zeit) / 0.6;
+    ctx.globalAlpha = 1 - alter;
+    ctx.strokeStyle = urteil.art === "fehler" ? tinte : akzent;
+    ctx.lineWidth = urteil.art === "perfekt" ? 5 : 3;
+    ctx.beginPath();
+    ctx.arc(CB_LINIE, mitteY, 20 + alter * 34, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+  }
+  if (urteil && jetzt - urteil.zeit < 0.9) {
+    ctx.fillStyle = urteil.art === "perfekt" ? akzent : urteil.art === "gut" ? tinte : grau;
+    ctx.font = spielSchrift(800, 22);
+    ctx.textAlign = "left";
+    lookSchatten(ctx, true, true);
+    ctx.fillText(urteil.text, CB_LINIE + 32, 26);
+    lookSchatten(ctx, false);
+  }
+  lookUeberzug(ctx, CB_BREITE, CB_HOEHE);
+}
+
+function comboZeichnenStarten() {
+  if (typeof requestAnimationFrame !== "function") {
+    comboZeichne();
+    return;
+  }
+  if (combo.raf) return;
+  const schleife = () => {
+    comboZeichne();
+    combo.raf = combo.phase !== "aus" ? requestAnimationFrame(schleife) : 0;
+  };
+  combo.raf = requestAnimationFrame(schleife);
 }
 
 function comboStartKnopf() {
@@ -4644,59 +4840,101 @@ function comboZielAnzeige() {
 // Hält das Spiel an (auch wenn man die Seite verlässt). Eine geschaffte Combo ist schon gespeichert.
 function comboStopp() {
   const lief = combo.phase !== "aus";
-  combo.timer.forEach((t) => clearTimeout(t));
-  combo.timer = [];
-  comboZeitStopp();
+  comboTimerWeg();
   comboPhase("aus");
+  if (combo.raf && typeof cancelAnimationFrame === "function") cancelAnimationFrame(combo.raf);
+  combo.raf = 0;
   if (lief) musikStopp();
+  comboZeichne();
 }
 
-// Der B-Boy macht die ganze Combo vor, danach ist der Spieler dran.
+// Musik während einer Runde einschalten: so starten, dass ihr Takt genau auf die Beat-Leiste passt.
+function comboMusikAn() {
+  if (!fortschritt.musik || musik.timer || !musikBereit()) return;
+  if (musik.ctx.state === "suspended") musik.ctx.resume();
+  const k = Math.ceil((comboUhr() + 0.12 - combo.t0) / combo.schlag);
+  musik.schritt = ((((k % 4) + 4) % 4) * 4) % musikMusterLaenge();
+  musik.naechsteZeit = combo.t0 + k * combo.schlag - comboAusMusikzeit(0);
+  musikPlanen();
+  musik.timer = setInterval(musikPlanen, 25);
+}
+
+// Der B-Boy macht die ganze Combo im Takt vor. Nach dem Einzählen ist der Spieler dran,
+// immer im selben Abstand wie beim Vormachen, und jeder Move liegt auf einem Schlag.
 function comboZeigeFolge() {
+  comboTimerWeg();
   comboPhase("zeigen");
   combo.pos = 0;
-  comboZeitStopp();
+  combo.comboPerfekt = true;
   comboKnoepfeAktiv(false);
   comboLicht(-1);
   comboPose("stand");
   comboKopfAnzeige();
   comboPunkte(-1);
-  const blind = combo.folge.length >= COMBO_BLIND_AB;
+
+  const n = combo.folge.length;
+  combo.schlag = musikSchrittDauer() * 4;
+  const proMove = comboSchlaegeProMove();
+  combo.abstand = proMove * combo.schlag;
+  combo.t0 = comboTaktanfang(0.7);
+  // Du fängst immer auf einem Taktanfang an, 3 bis 6 Schläge nach dem letzten vorgemachten Move
+  const duSchlag = Math.ceil(((n - 1) * proMove + 3) / 4) * 4;
+  combo.tDu = combo.t0 + duSchlag * combo.schlag;
+  combo.marken = combo.folge.map((move, i) => ({ zeit: combo.t0 + i * combo.abstand, du: false, status: "" }))
+    .concat(combo.folge.map((move, i) => ({ zeit: combo.tDu + i * combo.abstand, du: true, status: "" })));
+
+  const blind = n >= COMBO_BLIND_AB;
   const status = document.getElementById("combo-status");
-  status.textContent = `Schau zu: Combo mit ${combo.folge.length} Moves`;
+  status.textContent = `Schau zu: Combo mit ${n} Moves`;
   if (blind) {
     document.getElementById("combo-msg").textContent = "Profi-Runde: Die Knöpfe leuchten nicht mehr mit. Schau genau auf den B-Boy.";
   }
-  const takt = comboTakt();
-  // auf den nächsten Schlag der Musik warten, damit der Tanz im Takt beginnt
-  const schlag = musikSchrittDauer() * 4 * 1000;
-  let vorlauf = comboBisSchlag();
-  while (vorlauf < 500) vorlauf += schlag;
 
   combo.folge.forEach((moveIndex, i) => {
-    comboSpaeter(() => {
+    const zeit = combo.t0 + i * combo.abstand;
+    comboUm(zeit, () => {
       const move = COMBO_MOVES[moveIndex];
       comboPose(move.id);
       comboLicht(blind ? -1 : moveIndex);
       comboPunkte(i);
       status.textContent = blind
-        ? `Schau zu: ${i + 1} von ${combo.folge.length}`
-        : `Schau zu: ${i + 1} von ${combo.folge.length} – ${move.pfeil} ${move.name}`;
-    }, vorlauf + i * takt);
+        ? `Schau zu: ${i + 1} von ${n}`
+        : `Schau zu: ${i + 1} von ${n} – ${move.pfeil} ${move.name}`;
+    });
     // kurz zurück in den Stand, damit man zwei gleiche Moves hintereinander erkennt
-    comboSpaeter(() => {
+    comboUm(zeit + Math.min(combo.abstand * 0.72, combo.abstand - 0.12), () => {
       comboPose("stand");
       comboLicht(-1);
-    }, vorlauf + i * takt + takt * 0.72);
+    });
   });
 
-  comboSpaeter(() => {
+  // Einzählen auf den letzten drei Schlägen vor deinem Einsatz
+  [3, 2, 1].forEach((zahl) => {
+    comboUm(combo.tDu - zahl * combo.schlag, () => {
+      comboPunkte(-1);
+      status.textContent = `Gleich bist du dran: ${zahl} …`;
+    });
+  });
+
+  comboUm(combo.tDu - comboFenster().gut - 0.03, () => {
     comboPhase("eingabe");
     comboKnoepfeAktiv(true);
     comboPunkte(0);
-    status.textContent = `Du bist dran: Move 1 von ${combo.folge.length}`;
-    comboZeitStart();
-  }, vorlauf + combo.folge.length * takt);
+    status.textContent = `Du bist dran: Move 1 von ${n} – genau auf den Beat!`;
+    comboVerpasstPruefen();
+  });
+  comboZeichnenStarten();
+}
+
+// Wenn der Schlag für den aktuellen Move vorbei ist und nichts gedrückt wurde: verpasst.
+function comboVerpasstPruefen() {
+  const pos = combo.pos;
+  const ende = combo.tDu + pos * combo.abstand + comboFenster().gut;
+  comboSpaeter(() => {
+    if (combo.phase === "eingabe" && combo.pos === pos) {
+      comboFehler(combo.folge[pos], "Verpasst: Auf diesem Schlag hast du nichts gedrückt.", true);
+    }
+  }, Math.max(0, (ende - comboUhr()) * 1000) + 15);
 }
 
 function comboZufallsMove() {
@@ -4711,10 +4949,15 @@ function comboStart() {
   combo.geschafft = 0;
   combo.leben = COMBO_LEBEN;
   combo.alterRekord = fortschritt.comboRekord;
+  combo.perfekt = 0;
+  combo.gut = 0;
+  combo.urteil = null;
   combo.folge = [];
   for (let i = 0; i < COMBO_START_LAENGE; i++) combo.folge.push(comboZufallsMove());
-  document.getElementById("combo-msg").textContent = "Merk dir die Reihenfolge.";
   musikStart();
+  document.getElementById("combo-msg").textContent = comboMusikLaeuft()
+    ? "Merk dir die Reihenfolge und hör auf den Beat."
+    : "Merk dir die Reihenfolge. Tipp: Mit Musik hörst du den Beat, dann ist es leichter.";
   comboZeigeFolge();
   comboStartKnopf();
 }
@@ -4724,24 +4967,32 @@ function comboLaengste() {
   return combo.geschafft > 0 ? COMBO_START_LAENGE + combo.geschafft - 1 : 0;
 }
 
-// Falscher Move oder zu lange gezögert: kostet ein Leben. Mit Leben übrig wird die Combo nochmal gezeigt.
-function comboFehler(erwartet, grund) {
-  comboZeitStopp();
+// Falscher Move, zu früh, zu spät oder verpasst: kostet ein Leben.
+// Mit Leben übrig wird dieselbe Combo nochmal gezeigt.
+function comboFehler(erwartet, grund, zeigeSoll) {
+  comboTimerWeg();
   combo.leben -= 1;
+  combo.comboPerfekt = false;
+  const marke = combo.marken[combo.folge.length + combo.pos];
+  if (marke) marke.status = "fehler";
+  // die restlichen Punkte verschwinden, die Combo wird ja gleich nochmal gezeigt
+  combo.marken = combo.marken.filter((m) => m.status !== "" || (!m.du && m.zeit < comboUhr()));
+  combo.urteil = { text: "Daneben!", art: "fehler", zeit: comboUhr() };
   comboEffekt("falsch");
   comboKnoepfeAktiv(false);
-  comboLicht(erwartet);
+  comboLicht(zeigeSoll ? erwartet : -1);
   comboPose("stand");
   const soll = COMBO_MOVES[erwartet];
+  const sollText = zeigeSoll ? ` Dran war ${soll.pfeil} ${soll.name}.` : "";
   if (combo.leben <= 0) {
-    comboEnde(`${grund} Dran war ${soll.pfeil} ${soll.name}.`);
+    comboEnde(`${grund}${sollText}`);
     return;
   }
   comboPhase("zeigen");
   comboKopfAnzeige();
-  document.getElementById("combo-status").textContent = `Dran war ${soll.pfeil} ${soll.name}`;
+  document.getElementById("combo-status").textContent = zeigeSoll ? `Dran war ${soll.pfeil} ${soll.name}` : "Nicht im Takt";
   document.getElementById("combo-msg").textContent =
-    `${grund} Dran war ${soll.pfeil} ${soll.name}. Noch ${combo.leben} Leben: Schau dir die Combo nochmal an.`;
+    `${grund}${sollText} Noch ${combo.leben} Leben: Schau dir die Combo nochmal an.`;
   comboSpaeter(comboZeigeFolge, 1400);
 }
 
@@ -4758,6 +5009,7 @@ function comboEnde(grund) {
   document.getElementById("combo-status").textContent = "Runde vorbei";
   let text = `${grund} Keine Leben mehr. `;
   text += laenge > 0 ? `Deine längste Combo: ${laenge} Moves.` : "Diesmal hast du noch keine Combo komplett geschafft.";
+  if (combo.perfekt + combo.gut > 0) text += ` Im Takt: ${combo.perfekt}× perfekt, ${combo.gut}× gut.`;
   if (neuerRekord) text += " Neuer Rekord!";
   else if (fortschritt.comboRekord > 0) text += ` Dein Rekord: ${fortschritt.comboRekord} Moves.`;
   if (stufe > stufeVorher) text += ` Neue Medaille: ${MEDAILLEN_NAMEN[stufe - 1]}!`;
@@ -4769,27 +5021,59 @@ function comboEnde(grund) {
 
 function comboDruck(moveIndex) {
   if (combo.phase !== "eingabe") return;
+  const fenster = comboFenster();
+  const daneben = comboUhr() - (combo.tDu + combo.pos * combo.abstand); // < 0: zu früh, > 0: zu spät
   const erwartet = combo.folge[combo.pos];
-  if (moveIndex !== erwartet) {
-    const ist = COMBO_MOVES[moveIndex];
-    comboFehler(erwartet, `Du hast ${ist.pfeil} ${ist.name} getanzt.`);
+  if (daneben < -fenster.gut) {
+    comboFehler(erwartet, "Zu früh gedrückt: Warte, bis der volle Punkt im Ring ist.", false);
     return;
   }
+  if (daneben > fenster.gut) {
+    comboFehler(erwartet, "Zu spät: Der Schlag war schon vorbei.", false);
+    return;
+  }
+  if (moveIndex !== erwartet) {
+    const ist = COMBO_MOVES[moveIndex];
+    comboFehler(erwartet, `Im Takt, aber du hast ${ist.pfeil} ${ist.name} getanzt.`, true);
+    return;
+  }
+
+  // richtiger Move auf dem Schlag
+  const perfekt = Math.abs(daneben) <= fenster.perfekt;
+  if (perfekt) {
+    combo.perfekt += 1;
+  } else {
+    combo.gut += 1;
+    combo.comboPerfekt = false;
+  }
+  combo.marken[combo.folge.length + combo.pos].status = perfekt ? "perfekt" : "gut";
+  combo.urteil = {
+    text: perfekt ? "Perfekt!" : daneben < 0 ? "Gut, etwas früh" : "Gut, etwas spät",
+    art: perfekt ? "perfekt" : "gut",
+    zeit: comboUhr()
+  };
   comboPose(COMBO_MOVES[moveIndex].id);
   comboLicht(moveIndex);
   comboEffekt("richtig");
+  const poseNr = ++combo.poseNr;
+  comboSpaeter(() => {
+    if (combo.poseNr === poseNr && combo.phase === "eingabe") {
+      comboPose("stand");
+      comboLicht(-1);
+    }
+  }, combo.abstand * 600);
   combo.pos += 1;
   const status = document.getElementById("combo-status");
 
   if (combo.pos < combo.folge.length) {
     comboPunkte(combo.pos);
     status.textContent = `Du bist dran: Move ${combo.pos + 1} von ${combo.folge.length}`;
-    comboZeitStart();
+    comboVerpasstPruefen();
     return;
   }
 
   // ganze Combo richtig: sofort speichern, dann kommt ein Move dazu
-  comboZeitStopp();
+  comboTimerWeg();
   comboPunkte(-1);
   comboPhase("zeigen");
   comboKnoepfeAktiv(false);
@@ -4806,8 +5090,10 @@ function comboDruck(moveIndex) {
   comboKonfetti();
   status.textContent = `Combo mit ${laenge} Moves geschafft!`;
   let text = "Jetzt kommt ein Move dazu.";
+  if (combo.geschafft === COMBO_SCHNELL_AB) text += " Ab jetzt kommen die Moves dichter.";
   if (stufe > stufeVorher) text = `${MEDAILLEN_NAMEN[stufe - 1]}-Medaille geschafft! ` + text;
   else if (neuerRekord && combo.alterRekord > 0) text = "Neuer Rekord! " + text;
+  if (combo.comboPerfekt) text = "Alles perfekt im Takt! " + text;
   if (combo.geschafft % COMBO_LEBEN_ZURUECK === 0 && combo.leben < COMBO_LEBEN) {
     combo.leben += 1;
     text += " Dafür bekommst du ein Leben zurück.";
@@ -4816,7 +5102,7 @@ function comboDruck(moveIndex) {
   comboZielAnzeige();
   combo.folge.push(comboZufallsMove());
   comboKopfAnzeige();
-  comboSpaeter(comboZeigeFolge, 1000);
+  comboSpaeter(comboZeigeFolge, 700);
 }
 
 function comboBaueKnoepfe() {
@@ -4832,7 +5118,16 @@ function comboBaueKnoepfe() {
     pfeil.setAttribute("aria-hidden", "true");
     pfeil.textContent = move.pfeil;
     btn.append(pfeil, document.createTextNode(move.name));
-    btn.addEventListener("click", () => comboDruck(index));
+    // Beim Antippen zählt der Moment, in dem der Finger aufsetzt (nicht erst das Loslassen)
+    btn.addEventListener("pointerdown", (event) => {
+      if (event.button > 0) return;
+      event.preventDefault();
+      comboDruck(index);
+    });
+    // Mit der Tastatur (Tab + Enter/Leertaste) kommt nur ein click ohne Zeiger
+    btn.addEventListener("click", (event) => {
+      if (event.detail === 0) comboDruck(index);
+    });
     feld.appendChild(btn);
   });
 }
@@ -4845,6 +5140,7 @@ function oeffneCombo() {
   comboKopfAnzeige();
   comboPunkte(-1);
   comboZielAnzeige();
+  comboZeichne();
   document.getElementById("combo-status").textContent = "";
   document.getElementById("combo-msg").textContent = fortschritt.comboRekord > 0
     ? `Du hast ${fortschritt.coins} Coins. Dein Rekord: Combo mit ${fortschritt.comboRekord} Moves.`
@@ -5305,11 +5601,21 @@ function naechsteAufgabe() {
 }
 
 async function apiPost(path, payload) {
-  const res = await fetch(location.origin + path, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(payload)
-  });
+  let res;
+  try {
+    res = await fetch(location.origin + path, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload)
+    });
+  } catch (e) {
+    throw new Error(navigator.onLine === false
+      ? "Du bist offline. KI-Aufgaben brauchen Internet. Die normalen Themen kannst du trotzdem üben."
+      : "Keine Verbindung zum Server. Prüf dein Internet und versuch es nochmal.");
+  }
+  if (res.status === 401) {
+    throw new Error("Du musst dich wieder beim Kurs anmelden. Tippe oben auf „Jetzt anmelden“.");
+  }
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
     throw new Error(data.fehler || "Es gab ein Problem beim Server.");
@@ -5858,7 +6164,7 @@ document.getElementById("combo-back-btn").addEventListener("click", oeffneSpiele
 document.getElementById("combo-start").addEventListener("click", comboStart);
 document.getElementById("combo-musik-btn").addEventListener("click", musikUmschalten);
 document.addEventListener("keydown", (event) => {
-  if (combo.phase !== "eingabe" || event.repeat) return;
+  if (combo.phase === "aus" || event.repeat) return;
   const index = COMBO_MOVES.findIndex((move) => move.taste === event.code);
   if (index === -1) return;
   event.preventDefault();
@@ -5903,6 +6209,8 @@ showStart();
 <script src="heft.js"></script>
 <script src="werkzeuge.js"></script>
 <script src="musik.js"></script>
+<script src="grossformat.js"></script>
 <script src="konto.js"></script>
+<script src="app.js"></script>
 </body>
 </html>

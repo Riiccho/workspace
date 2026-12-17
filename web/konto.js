@@ -266,7 +266,9 @@
     try {
       nutzer = await anfrage("ich");
     } catch (e) {
-      if (e.status !== 401 && e.status !== 419) return; // Server nicht erreichbar: App einfach ohne Konto laufen lassen
+      // Nur 419 heißt „nicht angemeldet“. 401 kommt vom Kurs-Login davor (z. B. in der installierten App,
+      // wenn das Handy nicht mehr beim Kurs angemeldet ist): dann wie offline ohne Konto weiter, nichts löschen.
+      if (e.status !== 419) return; // Server nicht erreichbar: App einfach ohne Konto laufen lassen
     }
 
     if (!nutzer) {
