@@ -1,0 +1,160 @@
+/* Hip-Hop-Design im Stil der Breaker-Szene der 80er:
+   Backsteinmauer mit Graffiti (eigene Grafik hiphop-wand.svg), Karten aus Pappe
+   (darauf wurde damals gebreakt), Ghettoblaster-Knöpfe, Spraydosen-Farben.
+   Wird nach dem Haupt-CSS geladen und überschreibt den alten Gold-Look. */
+
+body[data-design="hiphop"] {
+  --bg: #1a0d09;
+  --card: #c89a5c; --ink: #1d1208; --muted: #5b3f22;
+  --accent: #e3261b; --accent-dark: #b51a11; --accent-strong: #9c140c;
+  --success-bg: #d4f0bd; --success-ink: #19600f;
+  --error-bg: #ffd3c9; --error-ink: #a3150d;
+  --tip-bg: #fff1a1; --tip-border: #1d1208; --tip-ink: #3a2700;
+  --line: #7a5530; --card-line: #111111;
+  --surface: #dbb57c; --surface-hover: #f1d193; --field: #fff7e3;
+  --on-accent: #ffffff;
+  --badge-bg: #f5c518; --badge-ink: #111111;
+  --next-bg: #2f5bff; --next-ink: #ffffff;
+  --radius: 3px; --radius-s: 3px; --bw: 3px;
+  --shadow: 9px 9px 0 #111111;
+  --btn-shadow: 4px 4px 0 #111111;
+  --focus: rgba(47, 91, 255, 0.35);
+  --font: Impact, Haettenschweiler, "Arial Narrow Bold", "Arial Black", system-ui, sans-serif;
+  --page-bg: url("hiphop-wand.svg") center / cover no-repeat fixed, #1a0d09;
+}
+
+/* Auf Handys ist "fixed" oft ruckelig: dort scrollt die Mauer einfach mit */
+@media (max-width: 700px) {
+  body[data-design="hiphop"] { --page-bg: url("hiphop-wand.svg") center top / cover no-repeat, #1a0d09; }
+}
+
+/* ---------- Kopfzeile: Titel als Graffiti, Untertitel auf Klebeband ---------- */
+body[data-design="hiphop"] header .eyebrow {
+  display: inline-block; padding: 4px 12px; margin-bottom: 12px;
+  background: #111111; color: #ffffff; border: 2px solid #ffffff;
+  letter-spacing: 0.22em; font-family: "Helvetica Neue", Arial, sans-serif; font-weight: 700;
+}
+body[data-design="hiphop"] h1 {
+  font-size: clamp(2.4rem, 8vw, 3.8rem);
+  text-transform: uppercase; letter-spacing: 0.02em; line-height: 1.05;
+  color: #ffe14d;
+  -webkit-text-stroke: 2px #111111;
+  transform: rotate(-3deg) skewX(-6deg);
+  text-shadow:
+    3px 3px 0 #e3261b, 6px 6px 0 #e3261b,
+    9px 9px 0 #2f5bff, 12px 12px 0 #111111;
+}
+body[data-design="hiphop"] header .subtitle {
+  display: inline-block; margin-top: 18px; padding: 6px 16px;
+  background: #f3ead2; color: #1d1208;
+  transform: rotate(1.5deg);
+  box-shadow: 3px 3px 0 rgba(0, 0, 0, 0.6);
+  font-family: "Courier New", Courier, monospace; font-weight: 700;
+}
+
+/* Header-Knöpfe wie die Tasten an einem Ghettoblaster */
+body[data-design="hiphop"] header .shop-btn {
+  background: linear-gradient(180deg, #f2f3f5, #b9bdc4 48%, #8d929a 52%, #c7cad0);
+  color: #111111 !important;
+  border: 2px solid #111111;
+  box-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.35), 3px 3px 0 #111111;
+  text-transform: uppercase; letter-spacing: 0.08em;
+  font-family: "Arial Black", Impact, sans-serif; font-size: 0.85rem;
+}
+body[data-design="hiphop"] header .shop-btn:hover { background: linear-gradient(180deg, #ffffff, #d4d7dc 48%, #a3a8b0 52%, #dadde2); }
+body[data-design="hiphop"] header .shop-btn:active { transform: translateY(2px); box-shadow: inset 0 2px 0 rgba(0, 0, 0, 0.35), 1px 1px 0 #111111; }
+
+/* Coins als goldenes Namensschild an der Kette */
+body[data-design="hiphop"] .coin-badge {
+  background: linear-gradient(180deg, #fff2a8, #f5c518 45%, #b8860b);
+  color: #111111; border: 3px solid #111111;
+  box-shadow: 3px 3px 0 #111111;
+  font-family: Impact, "Arial Black", sans-serif; letter-spacing: 0.06em; text-transform: uppercase;
+}
+
+/* ---------- Karten aus Wellpappe mit Klebeband-Ecken ---------- */
+body[data-design="hiphop"] .card {
+  position: relative;
+  background:
+    repeating-linear-gradient(90deg, rgba(0, 0, 0, 0.045) 0 2px, transparent 2px 9px),
+    linear-gradient(170deg, #d3a666, #c3925a 60%, #b5844e);
+  border: 3px solid #111111;
+  border-style: solid;
+}
+body[data-design="hiphop"] .card::before,
+body[data-design="hiphop"] .card::after {
+  content: ""; position: absolute; top: -12px; width: 92px; height: 26px;
+  background: rgba(240, 236, 220, 0.82);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+  pointer-events: none;
+}
+body[data-design="hiphop"] .card::before { left: 18px; transform: rotate(-7deg); }
+body[data-design="hiphop"] .card::after { right: 18px; transform: rotate(6deg); }
+
+body[data-design="hiphop"] .task-label,
+body[data-design="hiphop"] .eyebrow { color: #9c140c; letter-spacing: 0.16em; }
+body[data-design="hiphop"] #question,
+body[data-design="hiphop"] .start-title {
+  text-transform: uppercase; letter-spacing: 0.02em; color: #111111;
+  text-shadow: 2px 2px 0 rgba(255, 225, 77, 0.8);
+}
+body[data-design="hiphop"] p,
+body[data-design="hiphop"] input,
+body[data-design="hiphop"] textarea,
+body[data-design="hiphop"] .feedback,
+body[data-design="hiphop"] .tip { font-family: "Trebuchet MS", "Segoe UI", system-ui, sans-serif; }
+
+/* Eingabefeld wie ein Zettel, mit Edding-Rand */
+body[data-design="hiphop"] input,
+body[data-design="hiphop"] textarea { border-color: #111111; color: #111111; }
+
+/* Hauptknöpfe wie mit Sprühdose gesprüht: rot mit hartem Schatten */
+body[data-design="hiphop"] #check,
+body[data-design="hiphop"] .primary-btn {
+  background: radial-gradient(circle at 30% 30%, #ff5a4a, #e3261b 55%, #b51a11);
+  color: #ffffff; border: 3px solid #111111;
+  text-transform: uppercase; letter-spacing: 0.08em;
+}
+body[data-design="hiphop"] #check:hover,
+body[data-design="hiphop"] .primary-btn:hover { background: radial-gradient(circle at 30% 30%, #ff7262, #f0352a 55%, #c4231a); }
+
+/* Auswahl-Felder wie Sticker auf der Pappe */
+body[data-design="hiphop"] .choice-btn,
+body[data-design="hiphop"] .topic-btn,
+body[data-design="hiphop"] .shop-item {
+  background: #f6eedb; border-color: #111111; color: #111111;
+  box-shadow: 3px 3px 0 rgba(17, 17, 17, 0.85);
+}
+body[data-design="hiphop"] .choice-btn:hover,
+body[data-design="hiphop"] .topic-btn:hover { background: #fff6c2; border-color: #111111; }
+body[data-design="hiphop"] .topic-btn.selected {
+  background: #ffe14d; color: #111111; border-color: #111111;
+  box-shadow: 3px 3px 0 #e3261b;
+}
+body[data-design="hiphop"] .mode-switch { background: rgba(17, 17, 17, 0.18); }
+
+body[data-design="hiphop"] .feedback,
+body[data-design="hiphop"] .tip { box-shadow: 4px 4px 0 rgba(17, 17, 17, 0.8); }
+body[data-design="hiphop"] .next-btn { border: 3px solid #111111; text-transform: uppercase; letter-spacing: 0.08em; }
+
+/* Mini-Spiele: Rahmen in Schwarz mit rotem Sprüh-Schatten */
+body[data-design="hiphop"] .spiel-canvas,
+body[data-design="hiphop"] .combo-buehne { border-color: #111111; box-shadow: 6px 6px 0 #e3261b; }
+body[data-design="hiphop"] .combo-buehne {
+  background:
+    linear-gradient(rgba(10, 5, 3, 0.55), rgba(10, 5, 3, 0.55)),
+    repeating-linear-gradient(0deg, transparent 0 18px, #1a0d09 18px 21px),
+    repeating-linear-gradient(90deg, #6b2c1c 0 42px, #1a0d09 42px 45px);
+  color: #fff7e3;
+}
+body[data-design="hiphop"] .combo-pose { filter: drop-shadow(3px 3px 0 #e3261b); }
+body[data-design="hiphop"] .combo-pose .schwung,
+body[data-design="hiphop"] .combo-welle { stroke: #ffe14d; }
+body[data-design="hiphop"] .combo-matte { fill: #c89a5c; opacity: 0.9; }
+
+@media (prefers-reduced-motion: reduce) {
+  body[data-design="hiphop"] h1 { transform: none; }
+}
+
+/* Text direkt auf der Mauer (ohne Pappe dahinter) hell machen */
+body[data-design="hiphop"] .hint { color: #f3ead2; text-shadow: 1px 1px 0 #111111; }

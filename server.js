@@ -651,7 +651,15 @@ function erstelleAufgabe(thema) {
   return aufgabe(`${dividend} ÷ ${b}`, quotient, fmt(quotient), `Frage dich: ${b} × wie viel ergibt ${dividend}?`, `${dividend} ÷ ${b} = ${quotient}.`, thema);
 }
 
+const { heftRoute } = require("./heft-server");
+const { kontoRoute } = require("./konto-server");
+
 const server = http.createServer(async (req, res) => {
+  // Hefteintraege, Ordner, Notizen und Aufgaben aus dem Heft (siehe heft-server.js)
+  if (req.url.startsWith("/api/heft")) return heftRoute(req, res);
+  // Anmelden, Registrieren, Fortschritt pro Konto (siehe konto-server.js)
+  if (req.url.startsWith("/api/konto/")) return kontoRoute(req, res);
+
   // Healthcheck — wird auch vom Kurs-Check genutzt
   if (req.method === 'GET' && req.url === '/api/health') {
     return json(res, 200, { ok: true });

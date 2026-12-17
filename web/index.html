@@ -656,6 +656,188 @@ body[data-design] #combo-moves .combo-btn.an {
   .combo-moves { grid-template-columns: repeat(2, 1fr); }
 }
 
+/* Medaillen und Sterne: Ziele in den Mini-Spielen */
+.medaillen {
+  display: inline-flex;
+  gap: 5px;
+  vertical-align: middle;
+}
+
+.medaille {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--muted);
+  border-radius: 50%;
+  opacity: 0.45;
+}
+
+.medaille.an { border-color: transparent; opacity: 1; }
+.medaille.m0.an { background: #cd7f32; }
+.medaille.m1.an { background: #b8c0cc; }
+.medaille.m2.an { background: #f5c518; }
+
+.medaille.stern {
+  width: 17px;
+  height: 17px;
+  border: 0;
+  border-radius: 0;
+  background: var(--muted);
+  clip-path: polygon(50% 0%, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%);
+}
+
+.medaille.stern.an { background: #f5c518; }
+
+.spiel-ziel {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 10px;
+  font-size: 0.9rem;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.topic-btn .medaillen {
+  display: flex;
+  margin-top: 6px;
+}
+
+/* Combo-Kette: Leben, Fortschritts-Punkte, Zeit-Balken und Bühnen-Effekte */
+.combo-kopf {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  max-width: 320px;
+  min-height: 22px;
+  margin: 0 auto 6px;
+  font-size: 0.92rem;
+  font-weight: 700;
+}
+
+.combo-leben {
+  display: inline-flex;
+  gap: 5px;
+}
+
+.combo-herz {
+  width: 19px;
+  height: 18px;
+  background: var(--error-ink);
+  clip-path: polygon(50% 100%, 0 42%, 0 18%, 14% 3%, 33% 3%, 50% 20%, 67% 3%, 86% 3%, 100% 18%, 100% 42%);
+}
+
+.combo-herz.leer {
+  background: var(--muted);
+  opacity: 0.3;
+}
+
+.combo-buehne {
+  position: relative;
+  overflow: hidden;
+  border-radius: 14px;
+}
+
+.combo-spot {
+  fill: var(--accent);
+  opacity: 0.07;
+  transition: opacity 0.2s;
+}
+
+.combo-buehne[data-phase="zeigen"] .combo-spot { opacity: 0.2; }
+.combo-buehne[data-phase="eingabe"] .combo-spot { opacity: 0.12; }
+
+.combo-publikum circle {
+  fill: currentColor;
+  opacity: 0.22;
+}
+
+.combo-welle {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 4;
+  opacity: 0;
+  transform-origin: 100px 96px;
+}
+
+.combo-buehne.richtig .combo-welle { animation: combo-welle 0.35s ease-out; }
+.combo-buehne.falsch { animation: combo-ruettel 0.35s; }
+.combo-buehne.falsch .combo-matte { fill: var(--error-ink); opacity: 0.45; }
+.combo-buehne.jubel .combo-publikum { animation: combo-huepf 0.3s ease-in-out 3; }
+
+.combo-buehne[data-pose="toprock"] .pose-toprock { transform-origin: 100px 138px; animation: combo-wippen 0.42s ease-in-out infinite alternate; }
+.combo-buehne[data-pose="sixstep"] .pose-sixstep { animation: combo-gleiten 0.3s ease-in-out infinite alternate; }
+.combo-buehne[data-pose="windmill"] .pose-windmill { transform-origin: 92px 124px; animation: combo-drehen 0.28s ease-in-out infinite alternate; }
+.combo-buehne[data-pose="freeze"] .pose-freeze { transform-origin: 100px 138px; animation: combo-einfrieren 0.25s ease-out; }
+
+@keyframes combo-welle { from { opacity: 0.9; transform: scale(0.5); } to { opacity: 0; transform: scale(2.3); } }
+@keyframes combo-ruettel { 0%, 100% { transform: translateX(0); } 20% { transform: translateX(-7px); } 40% { transform: translateX(7px); } 60% { transform: translateX(-5px); } 80% { transform: translateX(5px); } }
+@keyframes combo-huepf { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
+@keyframes combo-wippen { from { transform: rotate(-5deg); } to { transform: rotate(5deg); } }
+@keyframes combo-gleiten { from { transform: translateX(-6px); } to { transform: translateX(6px); } }
+@keyframes combo-drehen { from { transform: rotate(-12deg); } to { transform: rotate(10deg); } }
+@keyframes combo-einfrieren { from { transform: scale(1.12) rotate(8deg); } to { transform: none; } }
+
+.combo-konfetti {
+  position: absolute;
+  top: -12px;
+  width: 8px;
+  height: 12px;
+  pointer-events: none;
+  animation: combo-fall 1s ease-in forwards;
+}
+
+@keyframes combo-fall { to { transform: translateY(270px) rotate(540deg); opacity: 0; } }
+
+.combo-punkte {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  max-width: 320px;
+  min-height: 16px;
+  margin: 0 auto 8px;
+}
+
+.combo-punkt {
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--muted);
+  border-radius: 50%;
+}
+
+.combo-punkt.voll { background: var(--accent); border-color: var(--accent); }
+.combo-punkt.jetzt { border-color: var(--accent); transform: scale(1.35); }
+
+.combo-zeit {
+  max-width: 320px;
+  height: 6px;
+  margin: 0 auto 10px;
+  border-radius: 3px;
+  background: var(--line);
+  overflow: hidden;
+}
+
+.combo-zeit-balken {
+  width: 100%;
+  height: 100%;
+  background: var(--accent);
+  transform-origin: left;
+  transform: scaleX(0);
+}
+
+.combo-zeit-balken.laeuft { animation: combo-zeit linear forwards; }
+
+@keyframes combo-zeit { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .combo-buehne.falsch,
+  .combo-buehne.jubel .combo-publikum,
+  .combo-buehne[data-pose] .combo-pose { animation: none; }
+  .combo-konfetti { display: none; }
+}
+
 .spiel-canvas {
   display: block;
   width: 100%;
@@ -1046,6 +1228,114 @@ body[data-design="comic"] .coin-badge { border: 3px solid #111111; }
 body[data-design="comic"] .task-label,
 body[data-design="comic"] .eyebrow { color: #111111; font-weight: 900; }
 
+/* ------------------------------------------------------------------
+   Mini-Spiele im Look des gewählten Designs: Rahmen, Ecken, Schatten
+   und Hintergrund der Spielfelder passen sich an. (Was im Spielfeld
+   selbst gezeichnet wird, steuert SPIEL_LOOKS im JavaScript.)
+   ------------------------------------------------------------------ */
+body[data-design] .spiel-canvas,
+body[data-design] .combo-buehne { border: var(--bw) solid var(--card-line); border-radius: var(--radius-s); }
+body[data-design] .combo-buehne { background: var(--surface); }
+
+body[data-design="nacht"] .combo-buehne { background: radial-gradient(circle at top, #1c2550, #0b1020 75%); }
+body[data-design="nacht"] .combo-pose { filter: drop-shadow(0 0 5px rgba(124, 140, 255, 0.7)); }
+
+body[data-design="neon"] .spiel-canvas,
+body[data-design="neon"] .combo-buehne { box-shadow: 0 0 18px rgba(0, 229, 255, 0.5); }
+body[data-design="neon"] .combo-buehne {
+  background:
+    repeating-linear-gradient(0deg, rgba(255, 43, 214, 0.16) 0 1px, transparent 1px 28px),
+    repeating-linear-gradient(90deg, rgba(0, 229, 255, 0.16) 0 1px, transparent 1px 28px),
+    #05010d;
+}
+body[data-design="neon"] .combo-pose { filter: drop-shadow(0 0 6px #ff2bd6); }
+body[data-design="neon"] .combo-pose .schwung { stroke: #00e5ff; }
+body[data-design="neon"] .combo-welle { stroke: #00e5ff; }
+
+body[data-design="papier"] .combo-buehne {
+  background:
+    repeating-linear-gradient(0deg, rgba(29, 78, 216, 0.16) 0 1px, transparent 1px 20px),
+    repeating-linear-gradient(90deg, rgba(29, 78, 216, 0.16) 0 1px, transparent 1px 20px),
+    #fffdf5;
+}
+body[data-design="papier"] .combo-pose line:not(.schwung),
+body[data-design="papier"] .combo-pose polyline:not(.schwung) { stroke: #1e3a8a; stroke-width: 5; }
+body[data-design="papier"] .combo-pose .kopf { fill: #1e3a8a; }
+
+body[data-design="comic"] .spiel-canvas,
+body[data-design="comic"] .combo-buehne { box-shadow: 5px 5px 0 #111111; }
+body[data-design="comic"] .combo-buehne {
+  background: radial-gradient(rgba(17, 17, 17, 0.22) 1.5px, transparent 1.6px) 0 0 / 14px 14px, #ffd60a;
+}
+body[data-design="comic"] .combo-pose { filter: drop-shadow(4px 4px 0 #ff3b30); }
+body[data-design="comic"] .combo-pose line:not(.schwung),
+body[data-design="comic"] .combo-pose polyline:not(.schwung) { stroke-width: 8; }
+body[data-design="comic"] .combo-spot { fill: #ffffff; }
+body[data-design="comic"] .combo-buehne[data-phase="zeigen"] .combo-spot { opacity: 0.75; }
+body[data-design="comic"] .combo-buehne[data-phase="eingabe"] .combo-spot { opacity: 0.5; }
+
+body[data-design="terminal"] .combo-buehne {
+  background: repeating-linear-gradient(0deg, rgba(51, 255, 102, 0.1) 0 1px, transparent 1px 3px), #000000;
+}
+body[data-design="terminal"] .combo-pose { filter: drop-shadow(0 0 4px #33ff66); }
+body[data-design="terminal"] .combo-pose line,
+body[data-design="terminal"] .combo-pose polyline { stroke-linecap: butt; stroke-linejoin: miter; }
+body[data-design="terminal"] .combo-pose line:not(.schwung),
+body[data-design="terminal"] .combo-pose polyline:not(.schwung) { stroke-width: 5; }
+
+body[data-design="gameboy"] .spiel-canvas,
+body[data-design="gameboy"] .combo-buehne { box-shadow: 4px 4px 0 #306230; }
+body[data-design="gameboy"] .combo-buehne {
+  background:
+    repeating-linear-gradient(0deg, rgba(15, 56, 15, 0.1) 0 1px, transparent 1px 4px),
+    repeating-linear-gradient(90deg, rgba(15, 56, 15, 0.1) 0 1px, transparent 1px 4px),
+    #9bbc0f;
+}
+body[data-design="gameboy"] .combo-buehne svg { shape-rendering: crispEdges; }
+body[data-design="gameboy"] .combo-pose line,
+body[data-design="gameboy"] .combo-pose polyline { stroke-linecap: square; stroke-linejoin: miter; }
+body[data-design="gameboy"] .combo-pose { filter: drop-shadow(3px 3px 0 #306230); }
+body[data-design="gameboy"] .combo-pose .kappe { fill: #306230; }
+body[data-design="gameboy"] .combo-pose .schwung { stroke: #306230; }
+
+body[data-design="zeitung"] .spiel-canvas,
+body[data-design="zeitung"] .combo-buehne { border-width: 1px 0; border-top: 4px double #111111; }
+body[data-design="zeitung"] .combo-buehne {
+  background: repeating-linear-gradient(0deg, rgba(17, 17, 17, 0.07) 0 1px, transparent 1px 7px), #ffffff;
+}
+body[data-design="zeitung"] .combo-pose line:not(.schwung),
+body[data-design="zeitung"] .combo-pose polyline:not(.schwung) { stroke-width: 5; }
+body[data-design="zeitung"] .combo-pose .kappe { fill: #555555; }
+
+body[data-design="zucker"] .spiel-canvas,
+body[data-design="zucker"] .combo-buehne { box-shadow: 0 7px 0 #ffb3d4; }
+body[data-design="zucker"] .combo-buehne {
+  background:
+    radial-gradient(circle at 18% 22%, rgba(255, 255, 255, 0.95) 0 22px, transparent 23px),
+    radial-gradient(circle at 80% 30%, rgba(255, 255, 255, 0.8) 0 30px, transparent 31px),
+    linear-gradient(180deg, #ffe0f0, #dcebff);
+}
+body[data-design="zucker"] .combo-pose { filter: drop-shadow(0 4px 0 #ffb3d4); }
+body[data-design="zucker"] .combo-pose line:not(.schwung),
+body[data-design="zucker"] .combo-pose polyline:not(.schwung) { stroke-width: 9; }
+body[data-design="zucker"] .combo-pose .schwung { stroke: #7c4dff; }
+
+body[data-design="glas"] .combo-buehne { background: rgba(255, 255, 255, 0.16); }
+body[data-design="glas"] .combo-pose { filter: drop-shadow(0 5px 8px rgba(60, 20, 80, 0.45)); }
+body[data-design="glas"] .combo-pose .kappe { fill: #ffd9a8; }
+
+body[data-design="hiphop"] .spiel-canvas,
+body[data-design="hiphop"] .combo-buehne { box-shadow: 5px 5px 0 #ff2e93; }
+body[data-design="hiphop"] .combo-buehne {
+  background:
+    linear-gradient(rgba(13, 13, 15, 0.72), rgba(13, 13, 15, 0.72)),
+    repeating-linear-gradient(0deg, transparent 0 20px, #000000 20px 23px),
+    repeating-linear-gradient(90deg, #3b2a22 0 44px, #000000 44px 47px);
+}
+body[data-design="hiphop"] .combo-pose { filter: drop-shadow(3px 3px 0 #ff2e93); }
+body[data-design="hiphop"] .combo-pose .schwung { stroke: #19e3ff; }
+body[data-design="hiphop"] .combo-welle { stroke: #19e3ff; }
+
 /* Terminal: keine Karte, alles linksbündig, wie eine Kommandozeile */
 body[data-design="terminal"] { place-items: start center; }
 body[data-design="terminal"] .app { width: min(100%, 900px); }
@@ -1161,6 +1451,7 @@ body[data-design="glas"] .shop-info { text-align: left; }
   }
 }
 </style>
+<link rel="stylesheet" href="hiphop-80er.css">
 </head>
 <body>
 <main class="app">
@@ -1193,10 +1484,11 @@ body[data-design="glas"] .shop-info { text-align: left; }
     <h2 class="start-title">Was willst du spielen?</h2>
     <p class="start-text">Die Spiele sind deine Belohnung fürs Üben. Du bezahlst sie mit Coins.</p>
     <div class="topic-list">
-      <button id="spiel-btn" type="button" class="topic-btn">Beat-Hüpfer<span id="spiel-btn-info" class="topic-count"></span></button>
+      <button id="spiel-btn" type="button" class="topic-btn">Beat-Hüpfer<span id="spiel-btn-info" class="topic-count"></span><span id="spiel-btn-medaillen" class="medaillen"></span></button>
       <button id="rhythmus-btn" type="button" class="topic-btn">Takt-Treffer<span id="rhythmus-btn-info" class="topic-count"></span></button>
-      <button id="combo-btn" type="button" class="topic-btn">Combo-Kette<span id="combo-btn-info" class="topic-count"></span></button>
+      <button id="combo-btn" type="button" class="topic-btn">Combo-Kette<span id="combo-btn-info" class="topic-count"></span><span id="combo-btn-medaillen" class="medaillen"></span></button>
     </div>
+    <p id="spiele-sammlung" class="stufen-info"></p>
   </section>
 
   <section id="spiel-screen" class="card" hidden>
@@ -1209,7 +1501,8 @@ body[data-design="glas"] .shop-info { text-align: left; }
     <p class="task-label">Mini-Spiel</p>
     <h2 class="start-title">Beat-Hüpfer</h2>
     <p class="start-text">Dein Ball rollt von allein los. Spring über die Lautsprecherboxen: Leertaste, Pfeil nach oben oder auf das Spielfeld tippen. Es wird immer schneller. Eine Runde kostet 5 Coins.</p>
-    <p class="stufen-info">Unterwegs kommt Neues dazu: Unter <strong>Scheinwerfern</strong> nicht springen. Das <strong>Trampolin</strong> wirft dich von allein über den Boxenturm. Am <strong>Ring</strong> in der Luft nochmal drücken für einen zweiten Sprung. <strong>Noten</strong> (♪) bringen 10 Bonus-Meter.</p>
+    <p class="stufen-info">Unterwegs kommt Neues dazu: Unter <strong>Scheinwerfern</strong> nicht springen. Das <strong>Trampolin</strong> wirft dich von allein über den Boxenturm. Am <strong>Ring</strong> in der Luft nochmal drücken für einen zweiten Sprung. <strong>Noten</strong> (♪) bringen Bonus-Meter: mehrere hintereinander geben immer mehr (10, 15, 20 … bis 30). Ganz <strong>knapp</strong> über eine Box bringt 5 m extra. Ein <strong>Schild</strong> rettet dich einmal. Alle 300 m beginnt eine neue Zone.</p>
+    <p class="spiel-ziel"><span id="spiel-medaillen" class="medaillen"></span><span id="spiel-ziel-text"></span></p>
     <canvas id="spiel-canvas" class="spiel-canvas" width="640" height="260" aria-label="Spielfeld"></canvas>
     <p id="spiel-msg" class="stufen-info" role="status" aria-live="polite"></p>
     <button id="spiel-start" type="button" class="primary-btn">Spielen (5 Coins)</button>
@@ -1223,7 +1516,7 @@ body[data-design="glas"] .shop-info { text-align: left; }
     </div>
     <p class="task-label">Mini-Spiel</p>
     <h2 class="start-title">Takt-Treffer</h2>
-    <p class="start-text">Die Formen fallen im Takt der Musik nach unten. Drück die passende Taste genau dann, wenn eine Form auf der Linie ist: links ← oder D, Mitte ↓ oder F, rechts → oder J. Am Handy tippst du auf die Spur.</p>
+    <p class="start-text">Die Formen fallen im Takt der Musik nach unten. Drück die passende Taste genau dann, wenn eine Form auf der Linie ist: links ← oder D, Mitte ↓ oder F, rechts → oder J. Am Handy tippst du auf die Spur. Viele Treffer hintereinander bringen mehr Punkte (bis ×4). Für jede Musikrichtung gibt es bis zu drei Sterne.</p>
     <div id="rhythmus-gesperrt">
       <p class="stufen-info">Dieses Spiel schaltest du einmal mit Coins frei. Danach kannst du es so oft spielen, wie du willst.</p>
       <button id="rhythmus-kaufen" type="button" class="primary-btn">Freischalten (60 Coins)</button>
@@ -1231,6 +1524,7 @@ body[data-design="glas"] .shop-info { text-align: left; }
     <div id="rhythmus-frei" hidden>
       <p class="task-label">Musikrichtung</p>
       <div id="rhythmus-genres" class="topic-list" role="group" aria-label="Musikrichtung"></div>
+      <p id="rhythmus-ziel-text" class="spiel-ziel"></p>
       <canvas id="rhythmus-canvas" class="spiel-canvas" width="640" height="360" aria-label="Spielfeld"></canvas>
       <p id="rhythmus-msg" class="stufen-info" role="status" aria-live="polite"></p>
       <button id="rhythmus-start" type="button" class="primary-btn">Spielen</button>
@@ -1245,11 +1539,18 @@ body[data-design="glas"] .shop-info { text-align: left; }
     </div>
     <p class="task-label">Mini-Spiel</p>
     <h2 class="start-title">Combo-Kette</h2>
-    <p class="start-text">Der B-Boy zeigt dir eine Combo aus Moves. Merk sie dir und tanz sie in derselben Reihenfolge nach: mit den Pfeiltasten oder den vier Knöpfen. Nach jeder geschafften Combo kommt ein Move dazu und es wird schneller. Ein falscher Move beendet die Runde. Eine Runde kostet 5 Coins.</p>
-    <div id="combo-buehne" class="combo-buehne" data-pose="stand">
+    <p class="start-text">Der B-Boy tanzt dir im Takt eine Combo vor. Merk sie dir und tanz sie in derselben Reihenfolge nach: mit den Pfeiltasten oder den vier Knöpfen. Nach jeder geschafften Combo kommt ein Move dazu und es wird schneller. Du hast 3 Leben: Ein falscher Move oder zu langes Zögern kostet eins. Eine Runde kostet 5 Coins.</p>
+    <p class="spiel-ziel"><span id="combo-medaillen" class="medaillen"></span><span id="combo-ziel-text"></span></p>
+    <div class="combo-kopf">
+      <span id="combo-leben" class="combo-leben" role="img" aria-label="Leben"></span>
+      <span id="combo-level"></span>
+    </div>
+    <div id="combo-buehne" class="combo-buehne" data-pose="stand" data-phase="aus">
       <svg viewBox="0 0 200 160" role="img" aria-label="B-Boy auf der Tanzmatte">
+        <polygon class="combo-spot" points="100,-10 30,141 170,141"></polygon>
         <rect class="combo-matte" x="24" y="138" width="152" height="14" rx="3"></rect>
         <line class="combo-boden" x1="10" y1="141" x2="190" y2="141"></line>
+        <circle class="combo-welle" cx="100" cy="96" r="34"></circle>
 
         <g class="combo-pose pose-stand">
           <line x1="100" y1="56" x2="100" y2="96"></line>
@@ -1304,12 +1605,24 @@ body[data-design="glas"] .shop-info { text-align: left; }
           <polyline class="schwung" points="150,60 172,76 178,100"></polyline>
           <polyline class="schwung" points="40,96 30,112 34,130"></polyline>
         </g>
+
+        <g class="combo-publikum">
+          <circle cx="4" cy="164" r="13"></circle>
+          <circle cx="28" cy="166" r="12"></circle>
+          <circle cx="52" cy="165" r="13"></circle>
+          <circle cx="148" cy="165" r="13"></circle>
+          <circle cx="172" cy="166" r="12"></circle>
+          <circle cx="196" cy="164" r="13"></circle>
+        </g>
       </svg>
     </div>
+    <div id="combo-punkte" class="combo-punkte" aria-hidden="true"></div>
+    <div class="combo-zeit" aria-hidden="true"><div id="combo-zeit-balken" class="combo-zeit-balken"></div></div>
     <p id="combo-status" class="combo-status" role="status" aria-live="polite"></p>
     <div id="combo-moves" class="combo-moves" role="group" aria-label="Moves"></div>
     <p id="combo-msg" class="stufen-info" role="status" aria-live="polite"></p>
     <button id="combo-start" type="button" class="primary-btn">Spielen (5 Coins)</button>
+    <button id="combo-musik-btn" type="button" class="text-btn" aria-pressed="true">Musik: an</button>
   </section>
 
   <section id="gluecksrad-screen" class="card" hidden>
@@ -1893,13 +2206,16 @@ function ladeFortschritt() {
         comboRekord: Number.isFinite(Number(d.comboRekord)) && Number(d.comboRekord) > 0 ? Math.floor(Number(d.comboRekord)) : 0,
         musik: d.musik !== false,
         rhythmusFrei: d.rhythmusFrei === true,
-        rhythmusBest: d.rhythmusBest && typeof d.rhythmusBest === "object" ? d.rhythmusBest : {}
+        rhythmusBest: d.rhythmusBest && typeof d.rhythmusBest === "object" ? d.rhythmusBest : {},
+        rhythmusPunkte: d.rhythmusPunkte && typeof d.rhythmusPunkte === "object" ? d.rhythmusPunkte : {},
+        musikGenres: Array.isArray(d.musikGenres) ? d.musikGenres.filter((id) => typeof id === "string") : [],
+        musikGenre: typeof d.musikGenre === "string" ? d.musikGenre : "breakbeat"
       };
     }
   } catch (e) {
     /* localStorage nicht verfügbar */
   }
-  return { punkte: 0, richtig: 0, gesamt: 0, coins: 0, designs: [], design: "standard", spielRekord: 0, comboRekord: 0, musik: true, rhythmusFrei: false, rhythmusBest: {} };
+  return { punkte: 0, richtig: 0, gesamt: 0, coins: 0, designs: [], design: "standard", spielRekord: 0, comboRekord: 0, musik: true, rhythmusFrei: false, rhythmusBest: {}, rhythmusPunkte: {}, musikGenres: [], musikGenre: "breakbeat" };
 }
 
 function speichereFortschritt() {
@@ -1912,9 +2228,10 @@ function speichereFortschritt() {
 
 // Coins pro Aufgabe, abhängig von der Schwierigkeit
 const COINS_PRO_STUFE = { leicht: 1, mittel: 2, schwer: 5 };
-const CHEAT_CODE = "bassboost";
+const CHEAT_CODE = "freecoins"; // gibt Coins
 const CHEAT_COINS = 1000;
 const GLUECK_CODE = "goldkette"; // schaltet 100 % Glück am Glücksrad an und wieder aus
+const STYLE_CODE = "legender"; // schaltet das geheime Design „Hip-Hop Gold“ frei
 let glueckCheat = false; // gilt nur, bis die Seite neu geladen wird
 
 function zeigeCoins() {
@@ -1950,7 +2267,7 @@ const DESIGNS = [
   { id: "zeitung", name: "Zeitung", text: "Breite Seite in Schwarz-Weiß mit großer Schlagzeile, Linien und Spalten.", preis: 70, farben: ["#f4f1ea", "#ffffff", "#111111"] },
   { id: "zucker", name: "Zuckerwatte", text: "Rosa und extra rund, mit schiefen Knöpfen zum Reindrücken.", preis: 90, farben: ["#ffd6ec", "#ffffff", "#ff5fa2"] },
   { id: "glas", name: "Sonnenuntergang", text: "Durchsichtige Glas-Karte über einem Farbverlauf, alles weiß und zentriert.", preis: 120, farben: ["#c850c0", "#feb47b", "#ffffff"] },
-  { id: "hiphop", name: "Hip-Hop Gold", text: "Schwarze Mauer, Gold und Graffiti-Farben, alles fett und schräg. Kann man nicht kaufen.", preis: 0, nurRad: true, farben: ["#0d0d0f", "#17171c", "#f5c518"] }
+  { id: "hiphop", name: "Hip-Hop Gold", text: "Breaker-Szene der 80er: Backsteinmauer mit Graffiti, Karten aus Pappe, Ghettoblaster-Knöpfe und eine goldene Kette. Kann man nicht kaufen.", preis: 0, nurRad: true, farben: ["#6b2c1c", "#c89a5c", "#e3261b"] }
 ];
 
 function besitztDesign(id) {
@@ -2085,6 +2402,336 @@ function oeffneShop() {
 }
 
 // ---------------------------------------------------------------------------
+// Gemeinsames für alle Mini-Spiele: Medaillen als Ziele, Effekte (Funken und
+// schwebender Text) und der Takt-Puls, mit dem die Grafik zur Musik wippt.
+// ---------------------------------------------------------------------------
+const MEDAILLEN_NAMEN = ["Bronze", "Silber", "Gold"];
+const SPIEL_MEDAILLEN = [300, 700, 1200]; // Beat-Hüpfer: Meter
+const COMBO_MEDAILLEN = [5, 8, 12]; // Combo-Kette: Moves in einer Combo
+const RHYTHMUS_STERNE = [60, 80, 95]; // Takt-Treffer: Genauigkeit in Prozent
+const GOLD = "#f5c518";
+const WENIG_BEWEGUNG = Boolean(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+
+// Wie viele der drei Grenzen sind erreicht? (0 bis 3)
+function medaillenStufe(wert, grenzen) {
+  return grenzen.filter((grenze) => wert >= grenze).length;
+}
+
+// Zeichnet drei Medaillen (oder Sterne) als kleine Punkte in ein Element.
+function medaillenAnzeige(el, stufe, art = "medaille") {
+  el.replaceChildren();
+  MEDAILLEN_NAMEN.forEach((name, i) => {
+    const punkt = document.createElement("span");
+    punkt.className = `${art === "stern" ? "medaille stern" : "medaille"} m${i}${i < stufe ? " an" : ""}`;
+    punkt.title = art === "stern" ? `Stern ${i + 1}` : name;
+    el.appendChild(punkt);
+  });
+  el.setAttribute("aria-label", art === "stern" ? `${stufe} von 3 Sternen` : `${stufe} von 3 Medaillen`);
+}
+
+// Text für das nächste Ziel, z. B. „Nächstes Ziel: Silber bei 700 m (noch 120 m)“.
+function naechstesZiel(wert, grenzen, einheit) {
+  const stufe = medaillenStufe(wert, grenzen);
+  if (stufe >= grenzen.length) return `Alle drei Medaillen geschafft! Jetzt geht es nur noch um deinen Rekord (${wert} ${einheit}).`;
+  return `Nächstes Ziel: ${MEDAILLEN_NAMEN[stufe]} bei ${grenzen[stufe]} ${einheit} (noch ${grenzen[stufe] - wert} ${einheit}).`;
+}
+
+// Fester „Zufall“: gleiche Zahl rein, gleiche Zahl raus (für Hintergründe, die nicht flackern sollen).
+function zufallFest(n) {
+  const x = Math.sin(n * 127.1 + 11.7) * 43758.5453;
+  return x - Math.floor(x);
+}
+
+// Effekte: kleine Funken und schwebende Texte auf dem Spielfeld.
+function fxFunken(liste, x, y, anzahl, farbe, kraft = 3) {
+  if (WENIG_BEWEGUNG) return;
+  for (let i = 0; i < anzahl && liste.length < 160; i++) {
+    const winkel = Math.random() * Math.PI * 2;
+    const tempo = kraft * (0.4 + Math.random() * 0.8);
+    liste.push({ x, y, vx: Math.cos(winkel) * tempo, vy: Math.sin(winkel) * tempo - kraft * 0.3, leben: 1, schwund: 0.025 + Math.random() * 0.03, groesse: 2 + Math.random() * 3, farbe });
+  }
+}
+
+function fxText(liste, x, y, text, farbe) {
+  liste.push({ x, y, vx: 0, vy: -0.9, leben: 1, schwund: 0.018, text, farbe });
+}
+
+// Bewegt alle Effekte um f Bilder weiter und gibt die noch sichtbaren zurück.
+function fxSchritt(liste, f) {
+  liste.forEach((p) => {
+    p.x += p.vx * f;
+    p.y += p.vy * f;
+    if (!p.text) p.vy += 0.18 * f;
+    p.leben -= p.schwund * f;
+  });
+  return liste.filter((p) => p.leben > 0);
+}
+
+function fxZeichne(ctx, liste) {
+  liste.forEach((p) => {
+    ctx.globalAlpha = Math.max(0, Math.min(1, p.leben * 1.4));
+    ctx.fillStyle = p.farbe;
+    if (p.text) {
+      ctx.font = spielSchrift(800, 17);
+      ctx.textAlign = "center";
+      ctx.fillText(p.text, p.x, p.y);
+    } else {
+      ctx.fillRect(p.x - p.groesse / 2, p.y - p.groesse / 2, p.groesse, p.groesse);
+    }
+  });
+  ctx.globalAlpha = 1;
+}
+
+// Takt-Puls: 1 genau auf der Bassdrum, danach fällt der Wert schnell auf 0.
+// Läuft keine Musik, pulst es gleichmäßig im angegebenen Abstand (Sekunden pro Schlag).
+function musikPuls(schlagDauer) {
+  if (musik.ctx && musik.kicks.length && (musik.timer || rhythmus.mitTon)) {
+    const jetzt = musik.ctx.currentTime - (musik.ctx.outputLatency || musik.ctx.baseLatency || 0);
+    for (let i = musik.kicks.length - 1; i >= 0; i--) {
+      if (musik.kicks[i] <= jetzt) return Math.max(0, 1 - (jetzt - musik.kicks[i]) / 0.28);
+    }
+    return 0;
+  }
+  if (!schlagDauer) return 0;
+  const phase = (performance.now() / 1000) % schlagDauer;
+  return Math.max(0, 1 - phase / 0.28);
+}
+
+// Stern als Pfad (für die Sterne im Takt-Treffer).
+function sternPfad(ctx, x, y, r) {
+  ctx.beginPath();
+  for (let i = 0; i < 10; i++) {
+    const winkel = -Math.PI / 2 + (i * Math.PI) / 5;
+    const radius = i % 2 === 0 ? r : r * 0.45;
+    if (i === 0) ctx.moveTo(x + Math.cos(winkel) * radius, y + Math.sin(winkel) * radius);
+    else ctx.lineTo(x + Math.cos(winkel) * radius, y + Math.sin(winkel) * radius);
+  }
+  ctx.closePath();
+}
+
+// ---------------------------------------------------------------------------
+// Spiel-Look: Die Mini-Spiele sehen aus wie das gewählte Design. Farben und
+// Schrift kommen direkt aus dem Design, dazu hat jedes Design hier ein eigenes
+// Hintergrund-Muster, Schatten, Ecken und (wenn nötig) eine zweite Farbe.
+//   muster:   Hintergrund des Spielfelds
+//   schatten: [Farbe, x, y, Unschärfe] – ohne Versatz ist es ein Leuchten
+//   ecke:     Rundung von Boxen und Tafeln
+//   mass:     Schrift etwas kleiner (breite Schreibmaschinen-Schriften)
+// ---------------------------------------------------------------------------
+const SPIEL_LOOKS = {
+  standard: { muster: "keins", ecke: 6 },
+  nacht: { muster: "sterne", ecke: 6, schatten: ["akzent", 0, 0, 9] },
+  neon: { muster: "gitter", zweit: "#00e5ff", schatten: ["akzent", 0, 0, 14], mass: 0.86 },
+  papier: { muster: "karo", ecke: 2 },
+  comic: { muster: "raster", zweit: "#1e90ff", schatten: ["#111111", 4, 4, 0] },
+  terminal: { muster: "keins", ueberzug: "zeilen", schatten: ["akzent", 0, 0, 8], gold: "#cccc33", mass: 0.86 },
+  gameboy: { muster: "keins", ueberzug: "lcd", schatten: ["#306230", 3, 3, 0], gold: "#cfe38a", mass: 0.86 },
+  zeitung: { muster: "spalten" },
+  zucker: { muster: "wolken", ecke: 12, zweit: "#7c4dff", schatten: ["#ffb3d4", 0, 5, 0], mass: 0.94 },
+  glas: { muster: "verlauf", ecke: 10, hell: "#7c2d92", schatten: ["rgba(60, 20, 80, 0.4)", 0, 5, 10] },
+  hiphop: { muster: "mauer", hell: "#4a2016", tinte: "#fff7e3", gold: "#f5c518", zweit: "#e3261b", dritt: "#2f5bff", schatten: ["#111111", 3, 3, 0] }
+};
+
+// Der Look, mit dem gerade gezeichnet wird (wird von spielFarben() gesetzt).
+let lookJetzt = {
+  id: "standard", look: SPIEL_LOOKS.standard,
+  hell: "#ffffff", tinte: "#172033", akzent: "#4f46e5", grau: "#667085",
+  zweit: "#4f46e5", gold: GOLD, ecke: 6, schrift: "system-ui, sans-serif", mass: 1
+};
+
+// Farben, Schrift und Look des aktiven Designs für die Spielfelder.
+function spielFarben() {
+  const stil = getComputedStyle(document.body);
+  const farbe = (name, ersatz) => stil.getPropertyValue(name).trim() || ersatz;
+  const id = document.body.getAttribute("data-design") || "standard";
+  const look = SPIEL_LOOKS[id] || SPIEL_LOOKS.standard;
+  const akzent = farbe("--accent", "#4f46e5");
+  lookJetzt = {
+    id,
+    look,
+    hell: look.hell || farbe("--card", "#ffffff"),
+    tinte: look.tinte || farbe("--ink", "#172033"),
+    akzent,
+    grau: farbe("--muted", "#667085"),
+    zweit: look.zweit || akzent,
+    gold: look.gold || GOLD,
+    ecke: look.ecke || 0,
+    schrift: (stil.fontFamily || "").trim() || "system-ui, sans-serif",
+    mass: look.mass || 1
+  };
+  return lookJetzt;
+}
+
+// Schrift für Texte im Spielfeld: die Schrift des Designs.
+function spielSchrift(gewicht, groesse) {
+  return `${gewicht} ${Math.round(groesse * lookJetzt.mass)}px ${lookJetzt.schrift}`;
+}
+
+// Schaltet den Schatten des Designs an oder aus (harter Schatten bei Comic, Leuchten bei Neon …).
+// nurLeuchten: nur Schatten ohne Versatz, damit kleine Texte lesbar bleiben.
+function lookSchatten(ctx, an, nurLeuchten = false) {
+  const s = an ? lookJetzt.look.schatten : null;
+  if (!s || (nurLeuchten && (s[1] || s[2]))) {
+    ctx.shadowColor = "transparent";
+    ctx.shadowBlur = 0;
+    ctx.shadowOffsetX = 0;
+    ctx.shadowOffsetY = 0;
+    return;
+  }
+  ctx.shadowColor = s[0] === "akzent" ? lookJetzt.akzent : s[0];
+  ctx.shadowOffsetX = s[1];
+  ctx.shadowOffsetY = s[2];
+  ctx.shadowBlur = s[3];
+}
+
+// Legt den Pfad für ein Rechteck an, dessen Ecken zum Design passen (rund oder eckig).
+function lookKasten(ctx, x, y, w, h, nurOben = false) {
+  const r = Math.max(0, Math.min(lookJetzt.ecke, w / 2, h / 2));
+  ctx.beginPath();
+  if (r <= 0) {
+    ctx.rect(x, y, w, h);
+    return;
+  }
+  const unten = nurOben ? 0 : r;
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, unten);
+  ctx.arcTo(x, y + h, x, y, unten);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+
+// Malt den Hintergrund des Spielfelds im Muster des Designs.
+// versatz: wie weit das Spiel schon gelaufen ist (manche Muster ziehen langsam mit).
+function lookHintergrund(ctx, w, h, versatz, puls, spalten = 4) {
+  const L = lookJetzt;
+  const art = L.look.muster;
+  const schleife = (wert, laenge) => ((wert % laenge) + laenge) % laenge;
+  ctx.clearRect(0, 0, w, h);
+
+  if (art === "verlauf") {
+    // Sonnenuntergang wie auf der Seite
+    const verlauf = ctx.createLinearGradient(0, 0, w, h);
+    verlauf.addColorStop(0, "#ff7e5f");
+    verlauf.addColorStop(0.3, "#feb47b");
+    verlauf.addColorStop(0.65, "#c850c0");
+    verlauf.addColorStop(1, "#4158d0");
+    ctx.fillStyle = verlauf;
+    ctx.fillRect(0, 0, w, h);
+    return;
+  }
+  if (art === "wolken") {
+    const verlauf = ctx.createLinearGradient(0, 0, 0, h);
+    verlauf.addColorStop(0, "#ffe3f1");
+    verlauf.addColorStop(1, "#e1ecff");
+    ctx.fillStyle = verlauf;
+    ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = "#ffffff";
+    ctx.globalAlpha = 0.8;
+    for (let i = 0; i < 5; i++) {
+      const x = schleife(zufallFest(i) * (w + 160) - versatz * 0.04, w + 160) - 80;
+      const y = 34 + zufallFest(i + 20) * h * 0.38;
+      ctx.beginPath();
+      ctx.arc(x - 20, y + 5, 15, 0, Math.PI * 2);
+      ctx.arc(x, y, 22, 0, Math.PI * 2);
+      ctx.arc(x + 22, y + 6, 14, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+    return;
+  }
+
+  ctx.fillStyle = L.hell;
+  ctx.fillRect(0, 0, w, h);
+
+  if (art === "sterne") {
+    ctx.fillStyle = L.tinte;
+    for (let i = 0; i < 48; i++) {
+      const x = schleife(zufallFest(i) * w - versatz * 0.02 * (0.3 + zufallFest(i + 7)), w);
+      const y = zufallFest(i + 99) * h * 0.66;
+      const groesse = 1 + zufallFest(i + 5) * 1.8;
+      ctx.globalAlpha = 0.2 + zufallFest(i + 3) * 0.45 + (i % 3 === 0 ? puls * 0.3 : 0);
+      ctx.fillRect(x, y, groesse, groesse);
+    }
+  } else if (art === "gitter") {
+    // Leucht-Gitter wie in einer Spielhalle: Pink quer, Cyan längs
+    ctx.globalAlpha = 0.13 + puls * 0.05;
+    ctx.fillStyle = L.akzent;
+    for (let y = 20; y < h; y += 40) ctx.fillRect(0, y, w, 1);
+    ctx.fillStyle = L.zweit;
+    for (let x = -schleife(versatz * 0.3, 40); x < w; x += 40) ctx.fillRect(x, 0, 1, h);
+  } else if (art === "karo") {
+    // Karos wie im Matheheft
+    ctx.fillStyle = L.akzent;
+    ctx.globalAlpha = 0.14;
+    for (let y = 12; y < h; y += 24) ctx.fillRect(0, y, w, 1);
+    for (let x = 12; x < w; x += 24) ctx.fillRect(x, 0, 1, h);
+  } else if (art === "raster") {
+    // Punkt-Raster wie in einem Comic-Heft
+    ctx.fillStyle = L.tinte;
+    ctx.globalAlpha = 0.1;
+    ctx.beginPath();
+    for (let y = 9, reihe = 0; y < h; y += 16, reihe++) {
+      for (let x = reihe % 2 === 0 ? 9 : 17; x < w; x += 16) {
+        ctx.moveTo(x + 1.7, y);
+        ctx.arc(x, y, 1.7, 0, Math.PI * 2);
+      }
+    }
+    ctx.fill();
+  } else if (art === "spalten") {
+    // Zeitungs-Spalten: feine Trennlinien und angedeutete Textzeilen
+    const spalte = w / spalten;
+    ctx.fillStyle = L.tinte;
+    ctx.globalAlpha = 0.06;
+    for (let s = 0; s < spalten; s++) {
+      for (let y = 10, zeile = 0; y < h; y += 8, zeile++) {
+        if (zeile % 9 === 8) continue; // Absatz
+        ctx.fillRect(s * spalte + 10, y, (spalte - 20) * (0.6 + zufallFest(s * 50 + zeile) * 0.4), 2);
+      }
+    }
+    ctx.globalAlpha = 0.16;
+    for (let s = 1; s < spalten; s++) ctx.fillRect(s * spalte, 0, 1, h);
+  } else if (art === "mauer") {
+    // Backsteinmauer mit Graffiti-Farbwolken
+    ctx.fillStyle = "#3b2a22";
+    ctx.globalAlpha = 0.5;
+    ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = "#000000";
+    ctx.globalAlpha = 0.55;
+    const schub = schleife(versatz * 0.1, 60);
+    for (let y = 26, reihe = 0; y < h + 30; y += 30, reihe++) {
+      ctx.fillRect(0, y, w, 4);
+      for (let x = -schub + (reihe % 2 === 0 ? 0 : 30); x < w; x += 60) ctx.fillRect(x, y - 26, 4, 26);
+    }
+    [[0.2, 0.42, L.zweit], [0.56, 0.3, L.look.dritt || L.akzent], [0.86, 0.5, L.akzent]].forEach(([fx, fy, farbe], i) => {
+      ctx.fillStyle = farbe;
+      ctx.globalAlpha = 0.09 + puls * 0.03;
+      ctx.beginPath();
+      ctx.arc(schleife(fx * w - versatz * 0.06, w + 180) - 90, fy * h, 62 + i * 10, 0, Math.PI * 2);
+      ctx.fill();
+    });
+  }
+  ctx.globalAlpha = 1;
+}
+
+// Liegt zum Schluss über dem ganzen Spielfeld: Bildschirm-Zeilen (Terminal) oder Pixel-Gitter (8-Bit).
+function lookUeberzug(ctx, w, h) {
+  const art = lookJetzt.look.ueberzug;
+  if (!art) return;
+  if (art === "zeilen") {
+    ctx.fillStyle = "#000000";
+    ctx.globalAlpha = 0.3;
+    for (let y = 0; y < h; y += 3) ctx.fillRect(0, y, w, 1);
+  } else if (art === "lcd") {
+    ctx.fillStyle = lookJetzt.hell;
+    ctx.globalAlpha = 0.26;
+    for (let y = 0; y < h; y += 4) ctx.fillRect(0, y, w, 1);
+    for (let x = 0; x < w; x += 4) ctx.fillRect(x, 0, 1, h);
+  }
+  ctx.globalAlpha = 1;
+}
+
+// ---------------------------------------------------------------------------
 // Mini-Spiel „Beat-Hüpfer“: Ein Ball rollt von allein, man springt über Boxen.
 // Eigene Grafik, nur mit Canvas gezeichnet. Eine Runde kostet Coins.
 // ---------------------------------------------------------------------------
@@ -2104,16 +2751,37 @@ const SPIEL_RING = -11; // zweiter Sprung an einem Sprung-Ring
 const SPIEL_RING_NAEHE = 42;
 const SPIEL_LAMPE_UNTEN = SPIEL_BODEN - 46; // so tief hängt ein Scheinwerfer
 
+const SPIEL_ZONE_LAENGE = 300; // alle 300 m beginnt eine neue Zone mit neuem Hintergrund
+const SPIEL_ZONEN = ["Hinterhof", "Club", "Festival", "Dach-Party", "Arena"];
+const SPIEL_KNAPP = 9; // so wenige Pixel Luft über einer Box zählen als „Knapp!“
+const SPIEL_KNAPP_BONUS = 5;
+
 // teile: alles, was auf der Strecke liegt.
 //   box / turm  – Hindernis am Boden (turm ist nur mit Trampolin zu schaffen)
 //   lampe       – hängt von oben: hier darf man NICHT springen
 //   trampolin   – wirft den Ball von allein hoch
 //   ring        – in der Luft nochmal drücken = zweiter Sprung
-//   note        – einsammeln gibt 10 Bonus-Meter
-const spiel = { laeuft: false, raf: 0, letzteZeit: 0, y: 0, vy: 0, amBoden: true, tempo: 5, strecke: 0, bonus: 0, wunsch: 0, teile: [], naechstesIn: 0 };
+//   note        – einsammeln gibt Bonus-Meter, mehrere hintereinander geben immer mehr
+//   schild      – einsammeln: rettet dich einmal vor einem Zusammenstoß
+const spiel = {
+  laeuft: false, raf: 0, letzteZeit: 0, y: 0, vy: 0, amBoden: true, tempo: 5, strecke: 0, wunsch: 0, teile: [], naechstesIn: 0,
+  bonusMeter: 0, noten: 0, notenSerie: 0, knapp: 0, schild: false, unverwundbar: 0,
+  zone: 0, alterRekord: 0, gemeldet: 0, rekordGemeldet: false, banner: "", bannerZeit: 0,
+  fx: [], spur: [], drehung: 0, stauchung: 0, wackeln: 0, kaputt: false, nachlauf: 0
+};
 
 function spielMeter() {
-  return Math.floor(spiel.strecke / 20) + spiel.bonus * 10;
+  return Math.floor(spiel.strecke / 20) + spiel.bonusMeter;
+}
+
+function spielZonenName(zone) {
+  const runde = Math.floor(zone / SPIEL_ZONEN.length);
+  return SPIEL_ZONEN[zone % SPIEL_ZONEN.length] + (runde > 0 ? ` ${runde + 1}` : "");
+}
+
+function spielBanner(text) {
+  spiel.banner = text;
+  spiel.bannerZeit = 120;
 }
 
 function spielReset() {
@@ -2122,10 +2790,28 @@ function spielReset() {
   spiel.amBoden = true;
   spiel.tempo = 5;
   spiel.strecke = 0;
-  spiel.bonus = 0;
   spiel.wunsch = 0;
   spiel.teile = [];
   spiel.naechstesIn = 420;
+  spiel.bonusMeter = 0;
+  spiel.noten = 0;
+  spiel.notenSerie = 0;
+  spiel.knapp = 0;
+  spiel.schild = false;
+  spiel.unverwundbar = 0;
+  spiel.zone = 0;
+  spiel.alterRekord = fortschritt.spielRekord;
+  spiel.gemeldet = medaillenStufe(fortschritt.spielRekord, SPIEL_MEDAILLEN);
+  spiel.rekordGemeldet = false;
+  spiel.banner = "";
+  spiel.bannerZeit = 0;
+  spiel.fx = [];
+  spiel.spur = [];
+  spiel.drehung = 0;
+  spiel.stauchung = 0;
+  spiel.wackeln = 0;
+  spiel.kaputt = false;
+  spiel.nachlauf = 0;
 }
 
 // Merkt sich den Tastendruck kurz, damit ein Sprung knapp vor dem Landen trotzdem zählt.
@@ -2147,8 +2833,11 @@ function spielNeuesMuster() {
     spiel.teile.push({ typ: "lampe", x: x0, w });
     laenge = w;
   } else if (meter > 250 && zufall < 0.34) {
+    const turmX = x0 + (t * SPIEL_TRAMPOLIN_FLUG) / 2 - 15;
     spiel.teile.push({ typ: "trampolin", x: x0, w: 34 });
-    spiel.teile.push({ typ: "turm", x: x0 + (t * SPIEL_TRAMPOLIN_FLUG) / 2 - 15, w: 30, h: 118 });
+    spiel.teile.push({ typ: "turm", x: turmX, w: 30, h: 118 });
+    // Note ganz oben im Trampolin-Flug: die bekommt man geschenkt
+    spiel.teile.push({ typ: "note", x: turmX + 15, hoehe: 150 });
     laenge = t * SPIEL_TRAMPOLIN_FLUG;
   } else if (meter > 400 && zufall < 0.5) {
     const w = t * 36; // zu lang für einen einzelnen Sprung
@@ -2160,22 +2849,46 @@ function spielNeuesMuster() {
     const w = doppelt ? 56 : 24 + Math.random() * 14;
     const h = doppelt ? 26 + Math.random() * 14 : 24 + Math.random() * 34;
     spiel.teile.push({ typ: "box", x: x0, w, h });
-    if (Math.random() < 0.35) spiel.teile.push({ typ: "note", x: x0 + w / 2, hoehe: 92 });
+    if (Math.random() < 0.45) spiel.teile.push({ typ: "note", x: x0 + w / 2, hoehe: 92 });
   }
   // Abstand so groß, dass man sicher landet, bevor das nächste Stück kommt
-  spiel.naechstesIn = laenge + t * SPIEL_FLUGZEIT * 1.25 + Math.random() * t * 30;
+  const luecke = t * SPIEL_FLUGZEIT * 1.25 + Math.random() * t * 30;
+  spiel.naechstesIn = laenge + luecke;
+
+  // Schild: selten, liegt am Boden in der Lücke (man rollt einfach hindurch)
+  if (meter > 200 && !spiel.schild && !spiel.teile.some((teil) => teil.typ === "schild") && Math.random() < 0.1) {
+    spiel.teile.push({ typ: "schild", x: x0 + laenge + luecke * 0.55, hoehe: 0 });
+  }
 }
 
 // Rechnet das Spiel um f Bilder weiter (1 = ein Bild bei 60 Bildern pro Sekunde).
-// Gibt true zurück, wenn der Ball ein Hindernis berührt hat.
+// Gibt true zurück, wenn der Ball ein Hindernis berührt hat und kein Schild mehr da war.
 function spielSchritt(f) {
+  const { akzent, grau } = spiel.farben || { akzent: "#4f46e5", grau: "#667085" };
   spiel.tempo = Math.min(9.5, 5 + spiel.strecke / 2500);
   const weg = spiel.tempo * f;
   spiel.strecke += weg;
+  spiel.drehung += weg / SPIEL_RADIUS;
+  if (spiel.unverwundbar > 0) spiel.unverwundbar -= f;
+  if (spiel.bannerZeit > 0) spiel.bannerZeit -= f;
+  if (spiel.stauchung > 0) spiel.stauchung = Math.max(0, spiel.stauchung - 0.12 * f);
+
+  const zone = Math.floor(spiel.strecke / 20 / SPIEL_ZONE_LAENGE);
+  if (zone !== spiel.zone) {
+    spiel.zone = zone;
+    spielBanner(`Zone ${zone + 1}: ${spielZonenName(zone)}`);
+  }
 
   spiel.naechstesIn -= weg;
   if (spiel.naechstesIn <= 0) spielNeuesMuster();
-  spiel.teile.forEach((teil) => { teil.x -= weg; });
+  spiel.teile.forEach((teil) => {
+    teil.x -= weg;
+    // Note verpasst: die Noten-Serie beginnt wieder bei 1
+    if (teil.typ === "note" && !teil.weg && !teil.verpasst && teil.x < SPIEL_X - 44) {
+      teil.verpasst = true;
+      spiel.notenSerie = 0;
+    }
+  });
   spiel.teile = spiel.teile.filter((teil) => teil.x + (teil.w || 0) > -60 && !teil.weg);
 
   const mx = SPIEL_X;
@@ -2186,6 +2899,7 @@ function spielSchritt(f) {
     spiel.vy = SPIEL_TRAMPOLIN;
     spiel.amBoden = false;
     spiel.wunsch = 0;
+    fxFunken(spiel.fx, mx, SPIEL_BODEN - 6, 8, akzent, 3.5);
   }
 
   // Sprung: am Boden normal, in der Luft nur an einem unbenutzten Ring
@@ -2194,6 +2908,7 @@ function spielSchritt(f) {
       spiel.vy = SPIEL_SPRUNG;
       spiel.amBoden = false;
       spiel.wunsch = 0;
+      fxFunken(spiel.fx, mx - 6, SPIEL_BODEN - 2, 4, grau, 1.6);
     } else {
       const ring = spiel.teile.find((teil) => teil.typ === "ring" && !teil.benutzt &&
         Math.hypot(mx - teil.x, my - (SPIEL_BODEN - SPIEL_RADIUS - teil.hoehe)) < SPIEL_RING_NAEHE);
@@ -2201,6 +2916,7 @@ function spielSchritt(f) {
         ring.benutzt = true;
         spiel.vy = SPIEL_RING;
         spiel.wunsch = 0;
+        fxFunken(spiel.fx, ring.x, SPIEL_BODEN - SPIEL_RADIUS - ring.hoehe, 10, akzent, 3);
       } else {
         spiel.wunsch -= f;
       }
@@ -2214,6 +2930,8 @@ function spielSchritt(f) {
       spiel.y = 0;
       spiel.vy = 0;
       spiel.amBoden = true;
+      spiel.stauchung = 1;
+      fxFunken(spiel.fx, mx, SPIEL_BODEN - 2, 5, grau, 1.8);
     }
   }
   my = SPIEL_BODEN - SPIEL_RADIUS + spiel.y;
@@ -2221,17 +2939,46 @@ function spielSchritt(f) {
   const r = SPIEL_RADIUS - 3; // etwas gnädig
   let getroffen = false;
   spiel.teile.forEach((teil) => {
+    const teilY = SPIEL_BODEN - SPIEL_RADIUS - (teil.hoehe || 0);
     if (teil.typ === "note") {
-      if (Math.hypot(mx - teil.x, my - (SPIEL_BODEN - SPIEL_RADIUS - teil.hoehe)) < 28) {
+      if (!teil.verpasst && Math.hypot(mx - teil.x, my - teilY) < 28) {
         teil.weg = true;
-        spiel.bonus += 1;
+        spiel.noten += 1;
+        spiel.notenSerie += 1;
+        const wert = 5 + 5 * Math.min(5, spiel.notenSerie); // 10, 15, 20, 25, 30
+        spiel.bonusMeter += wert;
+        fxFunken(spiel.fx, teil.x, teilY, 9, akzent, 2.6);
+        fxText(spiel.fx, teil.x + 6, teilY - 16, `+${wert}`, akzent);
       }
       return;
     }
+    if (teil.typ === "schild") {
+      if (Math.hypot(mx - teil.x, my - teilY) < 30) {
+        teil.weg = true;
+        spiel.schild = true;
+        fxFunken(spiel.fx, teil.x, teilY, 12, akzent, 3);
+        spielBanner("Schild! Ein Fehler ist jetzt frei.");
+      }
+      return;
+    }
+    if (teil.kaputt) return;
     let oben, unten;
     if (teil.typ === "box" || teil.typ === "turm") {
       oben = SPIEL_BODEN - teil.h;
       unten = SPIEL_BODEN;
+      // „Knapp!“: merken, wie wenig Luft zwischen Ball und Box war
+      if (mx > teil.x - r && mx < teil.x + teil.w + r) {
+        const luft = oben - (my + SPIEL_RADIUS);
+        teil.luft = teil.luft === undefined ? luft : Math.min(teil.luft, luft);
+      }
+      if (!teil.gewertet && teil.x + teil.w < mx - SPIEL_RADIUS) {
+        teil.gewertet = true;
+        if (teil.luft !== undefined && teil.luft < SPIEL_KNAPP) {
+          spiel.knapp += 1;
+          spiel.bonusMeter += SPIEL_KNAPP_BONUS;
+          fxText(spiel.fx, mx + 34, my - 26, `Knapp! +${SPIEL_KNAPP_BONUS}`, akzent);
+        }
+      }
     } else if (teil.typ === "lampe") {
       oben = -400;
       unten = SPIEL_LAMPE_UNTEN;
@@ -2240,72 +2987,198 @@ function spielSchritt(f) {
     }
     const nx = Math.max(teil.x, Math.min(mx, teil.x + teil.w));
     const ny = Math.max(oben, Math.min(my, unten));
-    if ((mx - nx) ** 2 + (my - ny) ** 2 < r * r) getroffen = true;
+    if ((mx - nx) ** 2 + (my - ny) ** 2 < r * r) {
+      if (spiel.unverwundbar > 0) return;
+      if (spiel.schild) {
+        // Schild fängt den Zusammenstoß ab: Hindernis ist erledigt, kurz unverwundbar
+        spiel.schild = false;
+        spiel.unverwundbar = 50;
+        teil.kaputt = true;
+        teil.gewertet = true;
+        fxFunken(spiel.fx, mx + 10, my, 18, akzent, 4);
+        spielBanner("Schild hat dich gerettet!");
+      } else {
+        getroffen = true;
+      }
+    }
   });
+
+  // Ansagen mitten im Lauf: neue Medaille, neuer Rekord
+  const meter = spielMeter();
+  if (spiel.gemeldet < SPIEL_MEDAILLEN.length && meter >= SPIEL_MEDAILLEN[spiel.gemeldet]) {
+    spielBanner(`${MEDAILLEN_NAMEN[spiel.gemeldet]}-Medaille geschafft!`);
+    spiel.gemeldet += 1;
+    fxFunken(spiel.fx, SPIEL_BREITE / 2, 70, 26, GOLD, 4.5);
+  } else if (!spiel.rekordGemeldet && spiel.alterRekord > 0 && meter > spiel.alterRekord) {
+    spiel.rekordGemeldet = true;
+    spielBanner("Neuer Rekord! Jeder Meter zählt jetzt.");
+    fxFunken(spiel.fx, SPIEL_BREITE / 2, 70, 20, akzent, 4);
+  }
+
+  spiel.spur.unshift(spiel.y);
+  if (spiel.spur.length > 7) spiel.spur.pop();
+  spiel.fx = fxSchritt(spiel.fx, f);
+
+  if (getroffen) {
+    spiel.kaputt = true;
+    spiel.wackeln = 16;
+    fxFunken(spiel.fx, mx, my, 34, akzent, 5);
+    fxFunken(spiel.fx, mx, my, 14, grau, 3);
+  }
   return getroffen;
 }
 
-function spielZeichne() {
-  const canvas = document.getElementById("spiel-canvas");
-  const ctx = canvas.getContext ? canvas.getContext("2d") : null;
-  if (!ctx) return;
-  const stil = getComputedStyle(document.body);
-  const farbe = (name, ersatz) => stil.getPropertyValue(name).trim() || ersatz;
-  const hell = farbe("--card", "#ffffff");
-  const tinte = farbe("--ink", "#172033");
-  const akzent = farbe("--accent", "#4f46e5");
-  const grau = farbe("--muted", "#667085");
+// Hintergrund je nach Zone: 0 = Häuser mit Fenstern, 1 = Club mit Discokugel, 2 = Festival mit Publikum
+function spielHintergrund(ctx, farben, puls) {
+  const { hell, akzent, grau } = farben;
+  const art = spiel.zone % 3;
 
-  ctx.fillStyle = hell;
-  ctx.fillRect(0, 0, SPIEL_BREITE, SPIEL_HOEHE);
+  ctx.fillStyle = akzent;
+  ctx.globalAlpha = 0.05 + puls * 0.05;
+  ctx.fillRect(0, SPIEL_BODEN - 96, SPIEL_BREITE, 96);
+  ctx.globalAlpha = 1;
 
-  // Hintergrund: Takt-Striche, die langsam mitlaufen
-  ctx.strokeStyle = grau;
-  ctx.globalAlpha = 0.25;
-  ctx.lineWidth = 2;
-  for (let i = 0; i < 9; i++) {
-    const x = ((i * 90 - spiel.strecke * 0.3) % 720 + 720) % 720 - 40;
-    const hoehe = 30 + ((i * 37) % 50);
+  if (art === 0) {
+    const schleife = 14 * 70;
+    for (let i = 0; i < 14; i++) {
+      const x = ((i * 70 - spiel.strecke * 0.15) % schleife + schleife) % schleife - 70;
+      const w = 40 + zufallFest(i) * 24;
+      const h = 44 + zufallFest(i + 50) * 78;
+      ctx.fillStyle = grau;
+      ctx.globalAlpha = 0.2;
+      ctx.fillRect(x, SPIEL_BODEN - h, w, h);
+      // Fenster: manche leuchten im Takt
+      for (let reihe = 0; reihe * 14 + 10 < h - 8; reihe++) {
+        for (let spalte = 0; spalte * 12 + 6 < w - 8; spalte++) {
+          if (zufallFest(i * 31 + reihe * 7 + spalte * 3) < 0.55) continue;
+          ctx.fillStyle = akzent;
+          ctx.globalAlpha = 0.22 + puls * 0.4;
+          ctx.fillRect(x + 6 + spalte * 12, SPIEL_BODEN - h + 8 + reihe * 14, 6, 7);
+        }
+      }
+    }
+  } else if (art === 1) {
+    const kugelX = 170 + Math.sin(spiel.strecke / 400) * 40; // links neben dem Ziel-Balken
+    // Lichtstrahlen von der Discokugel
+    ctx.strokeStyle = akzent;
+    ctx.lineWidth = 7;
+    for (let k = 0; k < 6; k++) {
+      const winkel = Math.sin(spiel.strecke / 320 + k * 1.1) * 1.05;
+      ctx.globalAlpha = 0.08 + puls * 0.14;
+      ctx.beginPath();
+      ctx.moveTo(kugelX, 36);
+      ctx.lineTo(kugelX + Math.tan(winkel) * (SPIEL_BODEN - 36), SPIEL_BODEN);
+      ctx.stroke();
+    }
+    // Pegel-Balken am Horizont, die im Takt ausschlagen
+    for (let i = 0; i < 20; i++) {
+      const h = (14 + zufallFest(i + spiel.zone) * 30) * (0.35 + puls * (0.5 + zufallFest(i * 3 + Math.floor(spiel.strecke / 150)) * 0.7));
+      ctx.fillStyle = grau;
+      ctx.globalAlpha = 0.22;
+      ctx.fillRect(i * 32 + 8, SPIEL_BODEN - h, 18, h);
+    }
+    // Discokugel
+    ctx.globalAlpha = 0.5;
+    ctx.fillStyle = grau;
+    ctx.fillRect(kugelX - 1, 0, 2, 20);
     ctx.beginPath();
-    ctx.moveTo(x, SPIEL_BODEN - 20);
-    ctx.lineTo(x, SPIEL_BODEN - 20 - hoehe);
-    ctx.stroke();
+    ctx.arc(kugelX, 36, 16, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = hell;
+    ctx.lineWidth = 1;
+    ctx.globalAlpha = 0.7;
+    for (let k = -1; k <= 1; k++) {
+      ctx.beginPath();
+      ctx.moveTo(kugelX - 15, 36 + k * 7);
+      ctx.lineTo(kugelX + 15, 36 + k * 7);
+      ctx.moveTo(kugelX + k * 7, 21);
+      ctx.lineTo(kugelX + k * 7, 51);
+      ctx.stroke();
+    }
+  } else {
+    // Bühnen-Traverse mit Lampen
+    ctx.fillStyle = grau;
+    ctx.globalAlpha = 0.45;
+    ctx.fillRect(0, 0, SPIEL_BREITE, 3);
+    for (let i = 0; i < 9; i++) {
+      const x = ((i * 80 - spiel.strecke * 0.1) % 720 + 720) % 720 - 40;
+      ctx.fillStyle = grau;
+      ctx.globalAlpha = 0.45;
+      ctx.fillRect(x - 5, 3, 10, 5);
+      ctx.fillStyle = akzent;
+      ctx.globalAlpha = 0.07 + puls * 0.12 * (i % 2 === 0 ? 1 : 0.4);
+      ctx.beginPath();
+      ctx.moveTo(x - 5, 8);
+      ctx.lineTo(x + 5, 8);
+      ctx.lineTo(x + 46, SPIEL_BODEN);
+      ctx.lineTo(x - 46, SPIEL_BODEN);
+      ctx.closePath();
+      ctx.fill();
+    }
+    // Publikum: Köpfe, die im Takt hüpfen
+    for (let i = 0; i < 26; i++) {
+      const x = ((i * 30 - spiel.strecke * 0.25) % 780 + 780) % 780 - 30;
+      const radius = 9 + zufallFest(i) * 4;
+      const y = SPIEL_BODEN - 4 - puls * 7 * (0.4 + zufallFest(i + 9));
+      ctx.fillStyle = grau;
+      ctx.globalAlpha = 0.26;
+      ctx.beginPath();
+      ctx.arc(x, y, radius, Math.PI, 0);
+      ctx.fill();
+    }
   }
   ctx.globalAlpha = 1;
 
-  // Boden
-  ctx.fillStyle = tinte;
-  ctx.fillRect(0, SPIEL_BODEN, SPIEL_BREITE, 4);
-  ctx.fillStyle = grau;
-  for (let i = 0; i < 12; i++) {
-    const x = ((i * 60 - spiel.strecke) % 720 + 720) % 720 - 40;
-    ctx.fillRect(x, SPIEL_BODEN + 14, 24, 3);
+  // Fahrtwind-Striche bei hohem Tempo
+  if (spiel.tempo > 7) {
+    ctx.fillStyle = grau;
+    ctx.globalAlpha = Math.min(0.4, (spiel.tempo - 7) * 0.2);
+    for (let i = 0; i < 5; i++) {
+      const x = ((i * 150 - spiel.strecke * 2.2) % 760 + 760) % 760 - 60;
+      ctx.fillRect(x, 46 + i * 27, 46, 2);
+    }
+    ctx.globalAlpha = 1;
   }
+}
 
+function spielTeileZeichne(ctx, farben, puls) {
+  const { hell, tinte, akzent } = farben;
   const lautsprecher = (cx, cy, rad) => {
+    const pump = rad * (1 + puls * 0.18);
     ctx.fillStyle = hell;
     ctx.beginPath();
-    ctx.arc(cx, cy, rad, 0, Math.PI * 2);
+    ctx.arc(cx, cy, pump, 0, Math.PI * 2);
     ctx.fill();
     ctx.fillStyle = tinte;
     ctx.beginPath();
-    ctx.arc(cx, cy, rad * 0.4, 0, Math.PI * 2);
+    ctx.arc(cx, cy, pump * 0.4, 0, Math.PI * 2);
     ctx.fill();
   };
+  const wippen = Math.sin(spiel.strecke / 35) * 3;
 
   spiel.teile.forEach((teil) => {
+    ctx.globalAlpha = teil.kaputt ? 0.25 : 1;
+    lookSchatten(ctx, true);
     if (teil.typ === "box") {
       // Lautsprecherbox (die lange Box hat mehrere Lautsprecher)
       ctx.fillStyle = tinte;
-      ctx.fillRect(teil.x, SPIEL_BODEN - teil.h, teil.w, teil.h);
+      lookKasten(ctx, teil.x, SPIEL_BODEN - teil.h, teil.w, teil.h, true);
+      ctx.fill();
+      lookSchatten(ctx, false);
+      ctx.fillStyle = akzent;
+      ctx.fillRect(teil.x + farben.ecke, SPIEL_BODEN - teil.h, teil.w - farben.ecke * 2, 3);
       const anzahl = Math.max(1, Math.round(teil.w / 45));
       for (let i = 0; i < anzahl; i++) {
-        lautsprecher(teil.x + (teil.w / anzahl) * (i + 0.5), SPIEL_BODEN - teil.h / 2, Math.min(teil.w / anzahl, teil.h) * 0.28);
+        lautsprecher(teil.x + (teil.w / anzahl) * (i + 0.5), SPIEL_BODEN - teil.h / 2 + 1, Math.min(teil.w / anzahl, teil.h) * 0.28);
       }
     } else if (teil.typ === "turm") {
       // Boxenturm: drei Lautsprecher übereinander
       ctx.fillStyle = tinte;
-      ctx.fillRect(teil.x, SPIEL_BODEN - teil.h, teil.w, teil.h);
+      lookKasten(ctx, teil.x, SPIEL_BODEN - teil.h, teil.w, teil.h, true);
+      ctx.fill();
+      lookSchatten(ctx, false);
+      ctx.fillStyle = akzent;
+      ctx.fillRect(teil.x + farben.ecke, SPIEL_BODEN - teil.h, teil.w - farben.ecke * 2, 3);
       for (let i = 0; i < 3; i++) lautsprecher(teil.x + teil.w / 2, SPIEL_BODEN - (teil.h / 3) * (i + 0.5), 8);
     } else if (teil.typ === "lampe") {
       // Scheinwerfer an einer Stange von der Decke
@@ -2318,8 +3191,9 @@ function spielZeichne() {
       ctx.lineTo(teil.x, SPIEL_LAMPE_UNTEN);
       ctx.closePath();
       ctx.fill();
+      lookSchatten(ctx, false);
       ctx.fillStyle = akzent;
-      ctx.globalAlpha = 0.22;
+      ctx.globalAlpha = (teil.kaputt ? 0.08 : 0.22) + puls * 0.12;
       ctx.beginPath();
       ctx.moveTo(teil.x, SPIEL_LAMPE_UNTEN);
       ctx.lineTo(teil.x + teil.w, SPIEL_LAMPE_UNTEN);
@@ -2327,7 +3201,6 @@ function spielZeichne() {
       ctx.lineTo(teil.x - 14, SPIEL_BODEN);
       ctx.closePath();
       ctx.fill();
-      ctx.globalAlpha = 1;
     } else if (teil.typ === "trampolin") {
       // Trampolin: Platte auf zwei Federn
       ctx.fillStyle = akzent;
@@ -2353,46 +3226,301 @@ function spielZeichne() {
       ctx.stroke();
       ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.arc(teil.x, cy, 25 + Math.sin(spiel.strecke / 40) * 3, 0, Math.PI * 2);
+      ctx.arc(teil.x, cy, 25 + wippen + puls * 4, 0, Math.PI * 2);
       ctx.stroke();
-      ctx.globalAlpha = 1;
     } else if (teil.typ === "note") {
-      // Note zum Einsammeln
-      ctx.fillStyle = akzent;
-      ctx.font = "700 26px system-ui, sans-serif";
-      ctx.textAlign = "center";
-      ctx.fillText("♪", teil.x, SPIEL_BODEN - SPIEL_RADIUS - teil.hoehe + 9);
+      // Note zum Einsammeln: wippt leicht, verpasste Noten verblassen
+      const cy = SPIEL_BODEN - SPIEL_RADIUS - teil.hoehe + Math.sin(spiel.strecke / 35 + teil.hoehe) * 3;
+      ctx.globalAlpha = teil.verpasst ? 0.25 : 1;
+      ctx.fillStyle = farben.zweit;
+      ctx.beginPath();
+      ctx.ellipse(teil.x - 3, cy + 7, 6.5, 5, -0.4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillRect(teil.x + 1.5, cy - 13, 2.5, 20);
+      ctx.beginPath();
+      ctx.moveTo(teil.x + 4, cy - 13);
+      ctx.quadraticCurveTo(teil.x + 14, cy - 10, teil.x + 11, cy - 1);
+      ctx.quadraticCurveTo(teil.x + 11, cy - 7, teil.x + 4, cy - 8);
+      ctx.closePath();
+      ctx.fill();
+    } else if (teil.typ === "schild") {
+      const cy = SPIEL_BODEN - SPIEL_RADIUS - teil.hoehe + wippen - 4;
+      ctx.beginPath();
+      ctx.moveTo(teil.x, cy - 14);
+      ctx.lineTo(teil.x + 12, cy - 9);
+      ctx.lineTo(teil.x + 12, cy + 1);
+      ctx.quadraticCurveTo(teil.x + 10, cy + 11, teil.x, cy + 15);
+      ctx.quadraticCurveTo(teil.x - 10, cy + 11, teil.x - 12, cy + 1);
+      ctx.lineTo(teil.x - 12, cy - 9);
+      ctx.closePath();
+      ctx.fillStyle = hell;
+      ctx.fill();
+      lookSchatten(ctx, false);
+      ctx.strokeStyle = farben.zweit;
+      ctx.lineWidth = 3;
+      ctx.stroke();
+      ctx.fillStyle = farben.zweit;
+      ctx.fillRect(teil.x - 1.5, cy - 7, 3, 14);
+      ctx.fillRect(teil.x - 6, cy - 2, 12, 3);
     }
   });
+  lookSchatten(ctx, false);
+  ctx.globalAlpha = 1;
+}
 
-  // Ball mit Gesicht
+// Der Ball: rollt, staucht sich beim Landen und trägt je nach Medaille Kappe, Kopfhörer oder Gold.
+function spielBallZeichne(ctx, farben) {
+  const { hell, tinte, akzent } = farben;
   const my = SPIEL_BODEN - SPIEL_RADIUS + spiel.y;
+  const stufe = medaillenStufe(fortschritt.spielRekord, SPIEL_MEDAILLEN);
+  const R = SPIEL_RADIUS;
+
+  // Schweif
+  if (spiel.laeuft && !WENIG_BEWEGUNG) {
+    spiel.spur.forEach((y, i) => {
+      ctx.globalAlpha = 0.17 * (1 - i / spiel.spur.length);
+      ctx.fillStyle = stufe >= 3 ? farben.gold : akzent;
+      ctx.beginPath();
+      ctx.arc(SPIEL_X - (i + 1) * 7, SPIEL_BODEN - R + y, R * (1 - i * 0.09), 0, Math.PI * 2);
+      ctx.fill();
+    });
+  }
+  // Schatten am Boden (wird kleiner, je höher der Ball ist)
+  ctx.globalAlpha = 0.16;
+  ctx.fillStyle = tinte;
+  ctx.beginPath();
+  ctx.ellipse(SPIEL_X, SPIEL_BODEN + 2, R * Math.max(0.35, 1 + spiel.y / 180), 3, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.globalAlpha = 1;
+
+  const inDerLuft = !spiel.amBoden;
+  const sy = 1 - 0.22 * spiel.stauchung + (inDerLuft ? Math.min(0.15, Math.abs(spiel.vy) * 0.012) : 0);
+  const sx = 1 + 0.18 * spiel.stauchung - (inDerLuft ? Math.min(0.1, Math.abs(spiel.vy) * 0.008) : 0);
+  ctx.save();
+  ctx.translate(SPIEL_X, my + R);
+  ctx.scale(sx, sy);
+  ctx.translate(0, -R);
+  if (spiel.unverwundbar > 0 && Math.floor(spiel.unverwundbar / 4) % 2 === 0) ctx.globalAlpha = 0.45;
+
   ctx.fillStyle = akzent;
   ctx.beginPath();
-  ctx.arc(SPIEL_X, my, SPIEL_RADIUS, 0, Math.PI * 2);
+  ctx.arc(0, 0, R, 0, Math.PI * 2);
+  lookSchatten(ctx, true);
   ctx.fill();
+  lookSchatten(ctx, false);
+  if (stufe >= 3) {
+    ctx.strokeStyle = farben.gold;
+    ctx.lineWidth = 3;
+    ctx.stroke();
+  }
+  // zwei helle Punkte am Rand zeigen, dass der Ball rollt
   ctx.fillStyle = hell;
-  ctx.beginPath();
-  ctx.arc(SPIEL_X + 4, my - 4, 4.5, 0, Math.PI * 2);
-  ctx.arc(SPIEL_X + 12, my - 4, 3.5, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = tinte;
-  ctx.beginPath();
-  ctx.arc(SPIEL_X + 5.5, my - 4, 2, 0, Math.PI * 2);
-  ctx.arc(SPIEL_X + 13, my - 4, 1.6, 0, Math.PI * 2);
-  ctx.fill();
+  const alphaVorher = ctx.globalAlpha;
+  ctx.globalAlpha = alphaVorher * 0.5;
+  [0, Math.PI].forEach((versatz) => {
+    ctx.beginPath();
+    ctx.arc(Math.cos(spiel.drehung + versatz) * R * 0.7, Math.sin(spiel.drehung + versatz) * R * 0.7, 2.2, 0, Math.PI * 2);
+    ctx.fill();
+  });
+  ctx.globalAlpha = alphaVorher;
 
-  // Anzeige
+  // Gesicht
+  if (spiel.kaputt) {
+    ctx.strokeStyle = hell;
+    ctx.lineWidth = 2.5;
+    [[5, -4], [12, -4]].forEach(([ex, ey]) => {
+      ctx.beginPath();
+      ctx.moveTo(ex - 3, ey - 3);
+      ctx.lineTo(ex + 3, ey + 3);
+      ctx.moveTo(ex + 3, ey - 3);
+      ctx.lineTo(ex - 3, ey + 3);
+      ctx.stroke();
+    });
+  } else {
+    ctx.fillStyle = hell;
+    ctx.beginPath();
+    ctx.arc(4, -4, 4.5, 0, Math.PI * 2);
+    ctx.arc(12, -4, 3.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = tinte;
+    ctx.beginPath();
+    ctx.arc(5.5, -4, 2, 0, Math.PI * 2);
+    ctx.arc(13, -4, 1.6, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Belohnungen für Medaillen: Bronze = Kappe, Silber = Kopfhörer, Gold = goldener Rand und Schweif
+  if (stufe >= 1) {
+    ctx.fillStyle = tinte;
+    ctx.beginPath();
+    ctx.arc(0, 0, R + 0.5, Math.PI * 1.12, Math.PI * 1.9);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillRect(R * 0.5, -R * 0.52, 13, 3);
+  }
+  if (stufe >= 2) {
+    ctx.strokeStyle = tinte;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(0, 0, R + 3.5, Math.PI * 1.1, Math.PI * 1.75);
+    ctx.stroke();
+    ctx.fillStyle = tinte;
+    ctx.beginPath();
+    ctx.ellipse(-R * 0.72, 1, 5, 7, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = stufe >= 3 ? farben.gold : hell;
+    ctx.beginPath();
+    ctx.ellipse(-R * 0.72, 1, 2, 3.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+  ctx.globalAlpha = 1;
+
+  // Schild-Blase um den Ball
+  if (spiel.schild) {
+    ctx.strokeStyle = farben.zweit;
+    ctx.lineWidth = 2;
+    ctx.globalAlpha = 0.75;
+    ctx.setLineDash([6, 5]);
+    ctx.beginPath();
+    ctx.arc(SPIEL_X, my, R + 8, spiel.drehung * 0.3, spiel.drehung * 0.3 + Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.globalAlpha = 1;
+  }
+}
+
+function spielAnzeigeZeichne(ctx, farben) {
+  const { hell, tinte, akzent, grau } = farben;
+  const meter = spielMeter();
+  const mitte = SPIEL_BREITE / 2;
+
+  lookSchatten(ctx, true, true);
   ctx.fillStyle = tinte;
-  ctx.font = "700 18px system-ui, sans-serif";
+  ctx.font = spielSchrift(800, 22);
   ctx.textAlign = "left";
-  ctx.fillText(`${spielMeter()} m`, 14, 28);
+  ctx.fillText(`${meter} m`, 14, 30);
+  ctx.font = spielSchrift(700, 14);
+  let zeile = 48;
+  if (spiel.notenSerie >= 2) {
+    ctx.fillStyle = akzent;
+    ctx.fillText(`Noten-Serie ×${Math.min(5, spiel.notenSerie)}`, 14, zeile);
+    zeile += 17;
+  }
+  if (spiel.schild) {
+    ctx.fillStyle = akzent;
+    ctx.fillText("Schild aktiv", 14, zeile);
+  }
+  ctx.fillStyle = tinte;
   ctx.textAlign = "right";
-  ctx.fillText(`Rekord: ${Math.max(fortschritt.spielRekord, spielMeter())} m`, SPIEL_BREITE - 14, 28);
+  ctx.fillText(`Rekord: ${Math.max(fortschritt.spielRekord, meter)} m`, SPIEL_BREITE - 14, 26);
+  ctx.fillStyle = grau;
+  ctx.fillText(`Zone ${spiel.zone + 1} · ${spielZonenName(spiel.zone)}`, SPIEL_BREITE - 14, 44);
+
+  // Balken zum nächsten Ziel (nächste Medaille, danach der eigene Rekord)
+  const stufe = medaillenStufe(Math.max(spiel.alterRekord, meter), SPIEL_MEDAILLEN);
+  const ziel = stufe < SPIEL_MEDAILLEN.length ? SPIEL_MEDAILLEN[stufe] : Math.max(spiel.alterRekord, meter, 1);
+  const start = stufe > 0 && stufe < SPIEL_MEDAILLEN.length ? SPIEL_MEDAILLEN[stufe - 1] : 0;
+  const anteil = Math.max(0, Math.min(1, (meter - start) / Math.max(1, ziel - start)));
+  const balkenBreite = 180;
+  ctx.fillStyle = grau;
+  ctx.globalAlpha = 0.25;
+  ctx.fillRect(mitte - balkenBreite / 2, 14, balkenBreite, 7);
+  ctx.globalAlpha = 1;
+  ctx.fillStyle = stufe >= SPIEL_MEDAILLEN.length ? farben.gold : akzent;
+  ctx.fillRect(mitte - balkenBreite / 2, 14, balkenBreite * anteil, 7);
+  ctx.fillStyle = grau;
+  ctx.font = spielSchrift(700, 12);
+  ctx.textAlign = "center";
+  ctx.fillText(stufe < SPIEL_MEDAILLEN.length ? `${MEDAILLEN_NAMEN[stufe]} bei ${ziel} m` : "Alle Medaillen – jag deinen Rekord", mitte, 35);
+
+  // Ansage (neue Zone, Medaille, Rekord, Schild)
+  if (spiel.bannerZeit > 0 && spiel.banner) {
+    ctx.font = spielSchrift(800, 20);
+    const breite = ctx.measureText(spiel.banner).width + 36;
+    ctx.globalAlpha = Math.max(0, Math.min(1, spiel.bannerZeit / 18, (120 - spiel.bannerZeit) / 8));
+    ctx.fillStyle = akzent;
+    lookSchatten(ctx, true);
+    lookKasten(ctx, mitte - breite / 2, 58, breite, 34);
+    ctx.fill();
+    lookSchatten(ctx, false);
+    ctx.fillStyle = hell;
+    ctx.fillText(spiel.banner, mitte, 82);
+    ctx.globalAlpha = 1;
+  }
+
   if (!spiel.laeuft) {
     ctx.textAlign = "center";
-    ctx.fillText(spiel.strecke > 0 ? "Autsch! Runde vorbei." : "Bereit?", SPIEL_BREITE / 2, 100);
+    if (spiel.strecke > 0) {
+      // Ergebnis-Tafel nach der Runde
+      lookSchatten(ctx, true);
+      ctx.globalAlpha = 0.94;
+      ctx.fillStyle = hell;
+      lookKasten(ctx, mitte - 190, 56, 380, 104);
+      ctx.fill();
+      lookSchatten(ctx, false);
+      ctx.globalAlpha = 1;
+      ctx.strokeStyle = akzent;
+      ctx.lineWidth = 3;
+      ctx.stroke();
+      ctx.fillStyle = tinte;
+      ctx.font = spielSchrift(800, 26);
+      ctx.fillText(spiel.kaputt ? `Autsch! ${meter} m` : `${meter} m`, mitte, 92);
+      ctx.font = spielSchrift(700, 14);
+      ctx.fillStyle = grau;
+      ctx.fillText(`${spiel.noten} Noten · ${spiel.knapp}× knapp · bis Zone ${spiel.zone + 1}`, mitte, 116);
+      ctx.fillStyle = akzent;
+      const erreicht = medaillenStufe(fortschritt.spielRekord, SPIEL_MEDAILLEN);
+      ctx.fillText(erreicht > 0 ? `Deine Medaillen: ${MEDAILLEN_NAMEN.slice(0, erreicht).join(", ")}` : `Bronze gibt es ab ${SPIEL_MEDAILLEN[0]} m`, mitte, 142);
+    } else {
+      ctx.fillStyle = tinte;
+      ctx.font = spielSchrift(800, 24);
+      ctx.fillText("Bereit?", mitte, 100);
+      ctx.font = spielSchrift(700, 14);
+      ctx.fillStyle = grau;
+      ctx.fillText("Leertaste, Pfeil nach oben oder Tippen = Springen", mitte, 124);
+    }
   }
+  lookSchatten(ctx, false);
+}
+
+function spielZeichne() {
+  const canvas = document.getElementById("spiel-canvas");
+  const ctx = canvas.getContext ? canvas.getContext("2d") : null;
+  if (!ctx) return;
+  const farben = spielFarben();
+  spiel.farben = farben;
+  const puls = spiel.laeuft ? musikPuls(60 / MUSIK_BPM) : 0;
+
+  ctx.save();
+  lookHintergrund(ctx, SPIEL_BREITE, SPIEL_HOEHE, spiel.strecke, puls);
+  if (spiel.wackeln > 0 && !WENIG_BEWEGUNG) {
+    ctx.translate((Math.random() - 0.5) * spiel.wackeln * 0.8, (Math.random() - 0.5) * spiel.wackeln * 0.8);
+  }
+
+  spielHintergrund(ctx, farben, puls);
+
+  // Boden: Linie, die im Takt aufleuchtet, und mitlaufende Striche
+  ctx.fillStyle = farben.tinte;
+  ctx.fillRect(0, SPIEL_BODEN, SPIEL_BREITE, 4);
+  ctx.fillStyle = farben.akzent;
+  ctx.globalAlpha = puls * 0.55;
+  ctx.fillRect(0, SPIEL_BODEN + 4, SPIEL_BREITE, 4);
+  ctx.globalAlpha = 1;
+  ctx.fillStyle = farben.grau;
+  for (let i = 0; i < 12; i++) {
+    const x = ((i * 60 - spiel.strecke) % 720 + 720) % 720 - 40;
+    ctx.fillRect(x, SPIEL_BODEN + 16, 24, 3);
+  }
+
+  spielTeileZeichne(ctx, farben, puls);
+  spielBallZeichne(ctx, farben);
+  lookSchatten(ctx, true, true);
+  fxZeichne(ctx, spiel.fx);
+  ctx.restore();
+
+  spielAnzeigeZeichne(ctx, farben);
+  lookUeberzug(ctx, SPIEL_BREITE, SPIEL_HOEHE);
 }
 
 // ---------------------------------------------------------------------------
@@ -2410,7 +3538,7 @@ const MUSIK_BASS =  [28,0,0,28, 0,0,31,0, 33,0,0,28, 0,0,38,0,   28,0,0,40, 0,0,
 // Kurze Akkord-Tupfer (Em7)
 const MUSIK_AKKORD = [0,0,0,0, 0,0,1,0, 0,0,0,0, 0,1,0,0,   0,0,0,0, 0,0,1,0, 0,0,0,0, 0,0,0,0];
 
-const musik = { ctx: null, ausgang: null, rauschen: null, timer: 0, schritt: 0, naechsteZeit: 0 };
+const musik = { ctx: null, ausgang: null, rauschen: null, timer: 0, schritt: 0, naechsteZeit: 0, kicks: [] };
 
 function musikBereit() {
   if (musik.ctx) return true;
@@ -2444,6 +3572,8 @@ function musikHuelle(zeit, laut, dauer) {
 }
 
 function musikKick(zeit) {
+  musik.kicks.push(zeit); // nur merken, wann der Schlag kommt: die Grafik wippt dazu
+  if (musik.kicks.length > 24) musik.kicks.shift();
   const o = musik.ctx.createOscillator();
   o.type = "sine";
   o.frequency.setValueAtTime(150, zeit);
@@ -2500,13 +3630,17 @@ function musikSchritt(i, zeit) {
   if (MUSIK_AKKORD[i]) [52, 55, 59, 62].forEach((midi) => musikTon(t, midi + 12, "square", 0.06, 0.16, 2200));
 }
 
+// Tempo und Länge der gerade gewählten Musik (musik.js tauscht sie je nach Genre aus dem Shop aus)
+function musikSchrittDauer() { return MUSIK_SCHRITT; }
+function musikMusterLaenge() { return MUSIK_KICK.length; }
+
 function musikPlanen() {
   if (!musik.ctx) return;
   // immer ein kleines Stück im Voraus planen, damit der Takt nicht stolpert
   while (musik.naechsteZeit < musik.ctx.currentTime + 0.12) {
     musikSchritt(musik.schritt, musik.naechsteZeit);
-    musik.schritt = (musik.schritt + 1) % MUSIK_KICK.length;
-    musik.naechsteZeit += MUSIK_SCHRITT;
+    musik.schritt = (musik.schritt + 1) % musikMusterLaenge();
+    musik.naechsteZeit += musikSchrittDauer();
   }
 }
 
@@ -2525,7 +3659,7 @@ function musikStopp() {
 }
 
 function musikKnopf() {
-  ["musik-btn", "rhythmus-musik-btn"].forEach((id) => {
+  ["musik-btn", "rhythmus-musik-btn", "combo-musik-btn"].forEach((id) => {
     const btn = document.getElementById(id);
     btn.textContent = fortschritt.musik ? "Musik: an" : "Musik: aus";
     btn.setAttribute("aria-pressed", fortschritt.musik ? "true" : "false");
@@ -2538,7 +3672,7 @@ function musikUmschalten() {
   musikKnopf();
   if (!fortschritt.musik) {
     musikStopp();
-  } else if (spiel.laeuft) {
+  } else if (spiel.laeuft || combo.phase !== "aus") {
     musikStart();
   }
 }
@@ -2599,13 +3733,46 @@ const RHYTHMUS_GENRES = [
     bassTyp: "sawtooth", bassFilter: 600, bassDauer: 1.8,
     akkord: [0,0,1,0, 0,0,0,0, 0,0,1,0, 0,0,1,0],
     akkordNoten: [52, 59, 64], akkordTyp: "sawtooth", akkordDauer: 0.4
+  },
+  {
+    // Bonus: der Breakbeat aus dem Beat-Hüpfer. Wird mit Sternen freigeschaltet.
+    id: "breakbeat", name: "Breakbeat", text: "Der Beat aus dem Beat-Hüpfer", bpm: MUSIK_BPM, swing: 0.14, takte: 13, abSternen: 6,
+    kick: MUSIK_KICK, snare: MUSIK_SNARE, hat: MUSIK_HAT,
+    bass: MUSIK_BASS.map((midi) => (midi ? midi + 12 : 0)), bassTyp: "sawtooth", bassFilter: 500, bassDauer: 2.4,
+    akkord: MUSIK_AKKORD, akkordNoten: [64, 67, 71, 74], akkordTyp: "square", akkordDauer: 0.16
   }
 ];
 
 const rhythmus = {
   laeuft: false, raf: 0, timer: 0, genre: RHYTHMUS_GENRES[0], noten: [], start: 0, mitTon: false, schritt: 0,
-  punkte: 0, perfekt: 0, gut: 0, verpasst: 0, serie: 0, besteSerie: 0, blitz: [0, 0, 0], urteil: "", urteilBis: 0
+  punkte: 0, perfekt: 0, gut: 0, verpasst: 0, frueh: 0, spaet: 0, serie: 0, besteSerie: 0, blitz: [0, 0, 0],
+  urteil: "", urteilBis: 0, urteilSpur: 1, urteilArt: "", ansage: "", ansageBis: 0,
+  ringe: [], fx: [], letzteZeit: 0, ergebnis: null
 };
+
+// Multiplikator: alle 10 Treffer in Folge zählen die Punkte mehr (×1 bis ×4).
+const RHYTHMUS_MAL_SCHRITT = 10;
+function rhythmusMal(serie) {
+  return 1 + Math.min(3, Math.floor(serie / RHYTHMUS_MAL_SCHRITT));
+}
+
+// Sterne für eine Musikrichtung: 1 bis 3, je nach bester Genauigkeit.
+function rhythmusSterne(genre) {
+  return medaillenStufe(Number(fortschritt.rhythmusBest[genre.id]) || 0, RHYTHMUS_STERNE);
+}
+
+// Sterne aus den Musikrichtungen, die von Anfang an offen sind (damit schaltet man das Bonus-Lied frei).
+function rhythmusSterneOffen() {
+  return RHYTHMUS_GENRES.filter((genre) => !genre.abSternen).reduce((summe, genre) => summe + rhythmusSterne(genre), 0);
+}
+
+function rhythmusSterneGesamt() {
+  return RHYTHMUS_GENRES.reduce((summe, genre) => summe + rhythmusSterne(genre), 0);
+}
+
+function rhythmusGesperrt(genre) {
+  return Boolean(genre.abSternen) && rhythmusSterneOffen() < genre.abSternen;
+}
 
 // Zeitpunkt von Schritt n (ab Liedanfang) in Sekunden. Ungerade Schritte kommen bei Swing etwas später.
 function rhythmusZeitVon(genre, n) {
@@ -2687,41 +3854,60 @@ function rhythmusForm(ctx, spur, x, y, groesse, gefuellt) {
   if (gefuellt) ctx.fill(); else ctx.stroke();
 }
 
+// Takt-Puls für das Spielfeld: mit Ton von der Bassdrum, ohne Ton gleichmäßig auf jedem Schlag.
+function rhythmusPuls(jetzt) {
+  if (!rhythmus.laeuft) return 0;
+  if (rhythmus.mitTon) return musikPuls(0);
+  const schlag = 60 / rhythmus.genre.bpm;
+  return jetzt < 0 ? 0 : Math.max(0, 1 - (jetzt % schlag) / 0.28);
+}
+
 function rhythmusZeichne() {
   const canvas = document.getElementById("rhythmus-canvas");
   const ctx = canvas.getContext ? canvas.getContext("2d") : null;
   if (!ctx) return;
-  const stil = getComputedStyle(document.body);
-  const farbe = (name, ersatz) => stil.getPropertyValue(name).trim() || ersatz;
-  const hell = farbe("--card", "#ffffff");
-  const tinte = farbe("--ink", "#172033");
-  const akzent = farbe("--accent", "#4f46e5");
-  const grau = farbe("--muted", "#667085");
+  const farben = spielFarben();
+  rhythmus.farben = farben;
+  const { hell, tinte, akzent, grau } = farben;
   const spurBreite = RH_BREITE / 3;
+  const mitte = RH_BREITE / 2;
+  const genre = rhythmus.genre;
   const jetzt = rhythmus.laeuft ? rhythmusUhr() : 0;
+  const puls = rhythmusPuls(jetzt);
+  const mal = rhythmusMal(rhythmus.serie);
+  const feuer = rhythmus.laeuft && mal >= 3; // lange Serie: das Spielfeld „brennt“
 
-  ctx.fillStyle = hell;
-  ctx.fillRect(0, 0, RH_BREITE, RH_HOEHE);
+  lookHintergrund(ctx, RH_BREITE, RH_HOEHE, jetzt * 60, puls, 3);
+
+  // Pegel-Balken im Hintergrund, die im Takt ausschlagen
+  for (let i = 0; i < 16; i++) {
+    const h = (40 + zufallFest(i) * 150) * (0.22 + puls * (0.45 + zufallFest(i * 7 + Math.floor(jetzt * 4)) * 0.4));
+    ctx.fillStyle = feuer ? akzent : grau;
+    ctx.globalAlpha = feuer ? 0.16 : 0.11;
+    ctx.fillRect(i * 40 + 6, RH_LINIE - h, 28, h);
+  }
+  ctx.globalAlpha = 1;
 
   for (let spur = 0; spur < 3; spur++) {
-    const mitte = spurBreite * (spur + 0.5);
-    if (rhythmus.blitz[spur] > jetzt) {
+    const x = spurBreite * (spur + 0.5);
+    if (rhythmus.laeuft && rhythmus.blitz[spur] > jetzt) {
       ctx.fillStyle = akzent;
-      ctx.globalAlpha = 0.14;
+      ctx.globalAlpha = 0.16;
       ctx.fillRect(spurBreite * spur, 0, spurBreite, RH_HOEHE);
       ctx.globalAlpha = 1;
     }
-    ctx.strokeStyle = grau;
+    // Ziel-Form auf der Linie: wippt im Takt
+    ctx.strokeStyle = feuer ? akzent : grau;
     ctx.lineWidth = 3;
-    rhythmusForm(ctx, spur, mitte, RH_LINIE, 20, false);
+    rhythmusForm(ctx, spur, x, RH_LINIE, 20 + puls * 3, false);
     ctx.fillStyle = grau;
-    ctx.font = "600 14px system-ui, sans-serif";
+    ctx.font = spielSchrift(600, 14);
     ctx.textAlign = "center";
-    ctx.fillText(["← / D", "↓ / F", "→ / J"][spur], mitte, RH_HOEHE - 12);
+    ctx.fillText(["← / D", "↓ / F", "→ / J"][spur], x, RH_HOEHE - 12);
   }
-  ctx.strokeStyle = grau;
-  ctx.globalAlpha = 0.4;
-  ctx.lineWidth = 1;
+  ctx.strokeStyle = feuer ? akzent : grau;
+  ctx.globalAlpha = feuer ? 0.5 + puls * 0.4 : 0.4;
+  ctx.lineWidth = feuer ? 3 : 1;
   [1, 2].forEach((i) => {
     ctx.beginPath();
     ctx.moveTo(spurBreite * i, 0);
@@ -2731,37 +3917,170 @@ function rhythmusZeichne() {
   ctx.globalAlpha = 1;
   ctx.fillStyle = tinte;
   ctx.fillRect(0, RH_LINIE - 1, RH_BREITE, 2);
+  ctx.fillStyle = akzent;
+  ctx.globalAlpha = puls * 0.5;
+  ctx.fillRect(0, RH_LINIE + 1, RH_BREITE, 4);
+  ctx.globalAlpha = 1;
 
   if (rhythmus.laeuft) {
     rhythmus.noten.forEach((note) => {
       const abstand = note.zeit - jetzt;
       if (note.status === "treffer" || abstand > RHYTHMUS_FALLZEIT || abstand < -0.35) return;
+      const x = spurBreite * (note.spur + 0.5);
       const y = RH_LINIE * (1 - abstand / RHYTHMUS_FALLZEIT);
-      ctx.fillStyle = note.status === "verpasst" ? grau : (note.spur === 1 ? tinte : akzent);
-      ctx.globalAlpha = note.status === "verpasst" ? 0.4 : 1;
-      rhythmusForm(ctx, note.spur, spurBreite * (note.spur + 0.5), y, 18, true);
+      const verpasst = note.status === "verpasst";
+      const farbe = verpasst ? grau : [akzent, tinte, farben.zweit][note.spur];
+      // kurzer Schweif zeigt, dass die Form fällt
+      ctx.strokeStyle = farbe;
+      ctx.globalAlpha = verpasst ? 0.15 : 0.28;
+      ctx.lineWidth = 8;
+      ctx.beginPath();
+      ctx.moveTo(x, y - 40);
+      ctx.lineTo(x, y - 12);
+      ctx.stroke();
+      ctx.globalAlpha = verpasst ? 0.4 : 1;
+      ctx.fillStyle = farbe;
+      const nah = Math.abs(abstand) < 0.12 ? 2 : 0;
+      lookSchatten(ctx, !verpasst);
+      rhythmusForm(ctx, note.spur, x, y, 18 + nah, true);
+      lookSchatten(ctx, false);
+      ctx.strokeStyle = hell;
+      ctx.lineWidth = 2;
+      rhythmusForm(ctx, note.spur, x, y, 18 + nah, false);
       ctx.globalAlpha = 1;
     });
+
+    // Ringe, die bei einem Treffer aufgehen
+    rhythmus.ringe.forEach((ring) => {
+      const alter = jetzt - ring.zeit;
+      if (alter < 0 || alter > 0.3) return;
+      ctx.strokeStyle = akzent;
+      ctx.globalAlpha = 1 - alter / 0.3;
+      ctx.lineWidth = ring.perfekt ? 5 : 2.5;
+      ctx.beginPath();
+      ctx.arc(spurBreite * (ring.spur + 0.5), RH_LINIE, 22 + alter * (ring.perfekt ? 150 : 90), 0, Math.PI * 2);
+      ctx.stroke();
+    });
+    ctx.globalAlpha = 1;
+    lookSchatten(ctx, true, true);
+    fxZeichne(ctx, rhythmus.fx);
+
+    // Urteil direkt über der Spur, in der es passiert ist
+    if (rhythmus.urteilBis > jetzt) {
+      const t = 1 - (rhythmus.urteilBis - jetzt) / 0.45;
+      ctx.fillStyle = rhythmus.urteilArt === "perfekt" ? akzent : rhythmus.urteilArt === "gut" ? tinte : grau;
+      ctx.font = spielSchrift(800, rhythmus.urteilArt === "perfekt" ? 22 : 18);
+      ctx.textAlign = "center";
+      ctx.fillText(rhythmus.urteil, spurBreite * (rhythmus.urteilSpur + 0.5), 252 - t * 16);
+    }
+
+    // Fortschritt des Liedes ganz oben
+    const ende = rhythmusZeitVon(genre, (genre.takte + 1) * 16);
+    ctx.fillStyle = grau;
+    ctx.globalAlpha = 0.25;
+    ctx.fillRect(0, 0, RH_BREITE, 5);
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = akzent;
+    ctx.fillRect(0, 0, RH_BREITE * Math.max(0, Math.min(1, jetzt / ende)), 5);
   }
 
+  // Anzeige: Punkte links, Serie rechts, Multiplikator in der Mitte
+  lookSchatten(ctx, true, true);
   ctx.fillStyle = tinte;
-  ctx.font = "700 18px system-ui, sans-serif";
+  ctx.font = spielSchrift(800, 22);
   ctx.textAlign = "left";
-  ctx.fillText(`${rhythmus.punkte} Punkte`, 14, 26);
+  ctx.fillText(`${rhythmus.punkte}`, 14, 34);
+  ctx.font = spielSchrift(700, 13);
+  ctx.fillStyle = grau;
+  ctx.fillText("Punkte", 14, 51);
   ctx.textAlign = "right";
-  ctx.fillText(`Serie: ${rhythmus.serie}`, RH_BREITE - 14, 26);
+  ctx.fillStyle = tinte;
+  ctx.font = spielSchrift(800, 22);
+  ctx.fillText(`${rhythmus.serie}`, RH_BREITE - 14, 34);
+  ctx.font = spielSchrift(700, 13);
+  ctx.fillStyle = grau;
+  ctx.fillText("Serie", RH_BREITE - 14, 51);
+
+  if (rhythmus.laeuft) {
+    // Multiplikator mit kleinem Balken bis zur nächsten Stufe
+    const breite = 64 + (mal > 1 ? puls * 6 : 0);
+    ctx.fillStyle = mal > 1 ? akzent : grau;
+    ctx.globalAlpha = mal > 1 ? 1 : 0.3;
+    lookKasten(ctx, mitte - breite / 2, 14, breite, 28);
+    ctx.fill();
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = hell;
+    ctx.font = spielSchrift(800, 18);
+    ctx.textAlign = "center";
+    ctx.fillText(`×${mal}`, mitte, 34);
+    if (mal < 4) {
+      ctx.fillStyle = grau;
+      ctx.globalAlpha = 0.3;
+      ctx.fillRect(mitte - 32, 46, 64, 4);
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = akzent;
+      ctx.fillRect(mitte - 32, 46, 64 * ((rhythmus.serie % RHYTHMUS_MAL_SCHRITT) / RHYTHMUS_MAL_SCHRITT), 4);
+    }
+  }
+
   ctx.textAlign = "center";
   if (!rhythmus.laeuft) {
-    ctx.fillText(rhythmus.genre.name, RH_BREITE / 2, 140);
-  } else if (jetzt < rhythmusZeitVon(rhythmus.genre, 16) - 0.2) {
-    const schlag = Math.max(0, Math.floor(jetzt / (60 / rhythmus.genre.bpm)));
-    ctx.font = "700 44px system-ui, sans-serif";
-    ctx.fillText(String(Math.max(1, 4 - schlag)), RH_BREITE / 2, 150);
-  } else if (rhythmus.urteilBis > jetzt) {
+    const ergebnis = rhythmus.ergebnis;
+    const sterne = ergebnis ? ergebnis.sterne : rhythmusSterne(genre);
+    if (ergebnis) {
+      lookSchatten(ctx, true);
+      ctx.globalAlpha = 0.94;
+      ctx.fillStyle = hell;
+      lookKasten(ctx, mitte - 200, 70, 400, 170);
+      ctx.fill();
+      lookSchatten(ctx, false);
+      ctx.globalAlpha = 1;
+      ctx.strokeStyle = akzent;
+      ctx.lineWidth = 3;
+      ctx.stroke();
+    }
+    ctx.fillStyle = tinte;
+    ctx.font = spielSchrift(800, 26);
+    ctx.fillText(ergebnis ? `${genre.name}: ${ergebnis.prozent} %` : genre.name, mitte, 110);
+    for (let i = 0; i < 3; i++) {
+      sternPfad(ctx, mitte - 48 + i * 48, 150, 19);
+      if (i < sterne) {
+        ctx.fillStyle = farben.gold;
+        ctx.fill();
+      } else {
+        ctx.strokeStyle = grau;
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      }
+    }
+    ctx.font = spielSchrift(700, 14);
+    ctx.fillStyle = grau;
+    if (ergebnis) {
+      ctx.fillText(`${ergebnis.punkte} Punkte · längste Serie ${ergebnis.serie}`, mitte, 196);
+      ctx.fillStyle = akzent;
+      ctx.fillText(ergebnis.neu || "Nochmal? Jeder Stern zählt.", mitte, 220);
+    } else {
+      const best = Number(fortschritt.rhythmusBest[genre.id]) || 0;
+      ctx.fillText(best ? `Bestwert ${best} % · ${Number(fortschritt.rhythmusPunkte[genre.id]) || 0} Punkte` : "Noch nicht gespielt", mitte, 196);
+    }
+  } else if (jetzt < rhythmusZeitVon(genre, 16) - 0.2) {
+    const schlag = Math.max(0, Math.floor(jetzt / (60 / genre.bpm)));
+    ctx.fillStyle = tinte;
+    ctx.font = spielSchrift(800, Math.round(48 + puls * 14));
+    ctx.fillText(String(Math.max(1, 4 - schlag)), mitte, 160);
+  } else if (rhythmus.ansageBis > jetzt) {
+    ctx.font = spielSchrift(800, 22);
+    const breite = ctx.measureText(rhythmus.ansage).width + 32;
     ctx.fillStyle = akzent;
-    ctx.font = "700 26px system-ui, sans-serif";
-    ctx.fillText(rhythmus.urteil, RH_BREITE / 2, 150);
+    lookSchatten(ctx, true);
+    lookKasten(ctx, mitte - breite / 2, 84, breite, 36);
+    ctx.fill();
+    lookSchatten(ctx, false);
+    ctx.fillStyle = hell;
+    ctx.fillText(rhythmus.ansage, mitte, 109);
   }
+  lookSchatten(ctx, false);
+  lookUeberzug(ctx, RH_BREITE, RH_HOEHE);
 }
 
 // Tastendruck oder Tippen auf eine Spur
@@ -2777,13 +4096,30 @@ function rhythmusDruck(spur) {
   });
   if (!beste) return; // daneben gedrückt: zählt nicht, kostet aber auch nichts
   beste.status = "treffer";
-  const perfekt = Math.abs(beste.zeit - jetzt) <= RHYTHMUS_PERFEKT;
-  rhythmus.punkte += perfekt ? 100 : 50;
-  if (perfekt) rhythmus.perfekt += 1; else rhythmus.gut += 1;
+  const abweichung = jetzt - beste.zeit; // kleiner als 0 = zu früh gedrückt
+  const perfekt = Math.abs(abweichung) <= RHYTHMUS_PERFEKT;
+  const mal = rhythmusMal(rhythmus.serie);
+  rhythmus.punkte += (perfekt ? 100 : 50) * mal;
+  if (perfekt) {
+    rhythmus.perfekt += 1;
+  } else {
+    rhythmus.gut += 1;
+    if (abweichung < 0) rhythmus.frueh += 1; else rhythmus.spaet += 1;
+  }
   rhythmus.serie += 1;
   rhythmus.besteSerie = Math.max(rhythmus.besteSerie, rhythmus.serie);
-  rhythmus.urteil = perfekt ? "Perfekt!" : "Gut";
-  rhythmus.urteilBis = jetzt + 0.4;
+  rhythmus.urteil = perfekt ? "Perfekt!" : (abweichung < 0 ? "Gut, etwas früh" : "Gut, etwas spät");
+  rhythmus.urteilArt = perfekt ? "perfekt" : "gut";
+  rhythmus.urteilSpur = spur;
+  rhythmus.urteilBis = jetzt + 0.45;
+  rhythmus.ringe.push({ spur, zeit: jetzt, perfekt });
+  const farbe = rhythmus.farben ? rhythmus.farben.akzent : "#4f46e5";
+  fxFunken(rhythmus.fx, (RH_BREITE / 3) * (spur + 0.5), RH_LINIE, perfekt ? 12 : 5, farbe, perfekt ? 3.4 : 2.2);
+  const malNeu = rhythmusMal(rhythmus.serie);
+  if (malNeu > mal) {
+    rhythmus.ansage = `${rhythmus.serie} in Folge! Punkte ×${malNeu}`;
+    rhythmus.ansageBis = jetzt + 1.1;
+  }
 }
 
 // Prüft verpasste Formen und ob das Lied zu Ende ist. Gibt true zurück, wenn es vorbei ist.
@@ -2793,22 +4129,44 @@ function rhythmusPruefe() {
     if (!note.status && jetzt - note.zeit > RHYTHMUS_GUT) {
       note.status = "verpasst";
       rhythmus.verpasst += 1;
+      if (rhythmus.serie >= RHYTHMUS_MAL_SCHRITT) {
+        rhythmus.ansage = `Serie gerissen bei ${rhythmus.serie}`;
+        rhythmus.ansageBis = jetzt + 0.9;
+      }
       rhythmus.serie = 0;
       rhythmus.urteil = "Verpasst";
-      rhythmus.urteilBis = jetzt + 0.4;
+      rhythmus.urteilArt = "verpasst";
+      rhythmus.urteilSpur = note.spur;
+      rhythmus.urteilBis = jetzt + 0.45;
     }
   });
   return jetzt > rhythmusZeitVon(rhythmus.genre, (rhythmus.genre.takte + 1) * 16) + 0.6;
 }
 
-function rhythmusBild() {
+function rhythmusBild(zeit) {
   if (!rhythmus.laeuft) return;
   if (rhythmusPruefe()) {
     rhythmusEnde(true);
     return;
   }
+  const f = rhythmus.letzteZeit ? Math.max(0, Math.min(3, (zeit - rhythmus.letzteZeit) / (1000 / 60))) : 1;
+  rhythmus.letzteZeit = zeit;
+  rhythmus.fx = fxSchritt(rhythmus.fx, f);
+  const jetzt = rhythmusUhr();
+  rhythmus.ringe = rhythmus.ringe.filter((ring) => jetzt - ring.zeit < 0.3);
   rhythmusZeichne();
   rhythmus.raf = requestAnimationFrame(rhythmusBild);
+}
+
+function rhythmusZielText() {
+  const gesamt = rhythmusSterneGesamt();
+  const bonus = RHYTHMUS_GENRES.find((genre) => genre.abSternen);
+  let text = `Du hast ${gesamt} von ${RHYTHMUS_GENRES.length * 3} Sternen. Sterne gibt es ab ${RHYTHMUS_STERNE[0]} %, ${RHYTHMUS_STERNE[1]} % und ${RHYTHMUS_STERNE[2]} % Genauigkeit.`;
+  if (bonus && rhythmusGesperrt(bonus)) {
+    const fehlen = bonus.abSternen - rhythmusSterneOffen();
+    text += ` Noch ${fehlen} ${fehlen === 1 ? "Stern" : "Sterne"} bis zum Bonus-Lied „${bonus.name}“.`;
+  }
+  return text;
 }
 
 function rhythmusAnzeige(meldung = "") {
@@ -2825,36 +4183,49 @@ function rhythmusAnzeige(meldung = "") {
     kaufen.disabled = false;
   }
 
+  if (rhythmusGesperrt(rhythmus.genre)) rhythmus.genre = RHYTHMUS_GENRES[0];
   const liste = document.getElementById("rhythmus-genres");
   liste.replaceChildren();
   RHYTHMUS_GENRES.forEach((genre) => {
     const btn = document.createElement("button");
     btn.type = "button";
     const aktiv = genre === rhythmus.genre;
+    const gesperrt = rhythmusGesperrt(genre);
     btn.className = "topic-btn" + (aktiv ? " selected" : "");
     btn.setAttribute("aria-pressed", aktiv ? "true" : "false");
-    btn.disabled = rhythmus.laeuft;
-    btn.append(genre.name);
+    btn.disabled = rhythmus.laeuft || gesperrt;
+    btn.append(genre.name + (genre.abSternen ? " (Bonus)" : ""));
     const info = document.createElement("span");
     info.className = "topic-count";
     const best = Number(fortschritt.rhythmusBest[genre.id]) || 0;
-    info.textContent = `${genre.text} · ${genre.bpm} Schläge pro Minute` + (best ? ` · Bestwert ${best} %` : "");
+    const punkte = Number(fortschritt.rhythmusPunkte[genre.id]) || 0;
+    info.textContent = gesperrt
+      ? `Gesperrt: Sammle ${genre.abSternen} Sterne in den anderen Musikrichtungen (du hast ${rhythmusSterneOffen()}).`
+      : `${genre.text} · ${genre.bpm} Schläge pro Minute` + (best ? ` · Bestwert ${best} %` : "") + (punkte ? ` · ${punkte} Punkte` : "");
     btn.appendChild(info);
+    if (!gesperrt) {
+      const sterne = document.createElement("span");
+      sterne.className = "medaillen";
+      medaillenAnzeige(sterne, rhythmusSterne(genre), "stern");
+      btn.appendChild(sterne);
+    }
     btn.addEventListener("click", () => {
-      if (rhythmus.laeuft) return;
+      if (rhythmus.laeuft || rhythmusGesperrt(genre)) return;
       rhythmus.genre = genre;
+      rhythmus.ergebnis = null;
       rhythmusAnzeige();
       rhythmusZeichne();
     });
     liste.appendChild(btn);
   });
 
+  document.getElementById("rhythmus-ziel-text").textContent = rhythmusZielText();
   document.getElementById("rhythmus-abbruch").hidden = !rhythmus.laeuft;
   const start = document.getElementById("rhythmus-start");
   start.disabled = rhythmus.laeuft;
   start.textContent = rhythmus.laeuft ? "Läuft …" : `${rhythmus.genre.name} spielen`;
   document.getElementById("rhythmus-msg").textContent = meldung ||
-    (fortschritt.musik ? "Wähle eine Musikrichtung und drück auf Spielen. Zuerst wird vier Schläge eingezählt." : "Die Musik ist ausgeschaltet. Das Spiel läuft dann stumm, mit Ton ist es viel leichter.");
+    (fortschritt.musik ? "Wähle eine Musikrichtung und drück auf Spielen. Zuerst wird vier Schläge eingezählt. Wer viele Formen hintereinander trifft, bekommt mehr Punkte (bis ×4)." : "Die Musik ist ausgeschaltet. Das Spiel läuft dann stumm, mit Ton ist es viel leichter.");
 }
 
 function rhythmusFreischalten() {
@@ -2868,7 +4239,7 @@ function rhythmusFreischalten() {
 }
 
 function rhythmusStart() {
-  if (rhythmus.laeuft || !fortschritt.rhythmusFrei) return;
+  if (rhythmus.laeuft || !fortschritt.rhythmusFrei || rhythmusGesperrt(rhythmus.genre)) return;
   const canvas = document.getElementById("rhythmus-canvas");
   if (!canvas.getContext || !canvas.getContext("2d")) {
     document.getElementById("rhythmus-msg").textContent = "Dein Browser kann das Spielfeld nicht anzeigen.";
@@ -2885,6 +4256,13 @@ function rhythmusStart() {
   rhythmus.serie = 0;
   rhythmus.besteSerie = 0;
   rhythmus.blitz = [0, 0, 0];
+  rhythmus.frueh = 0;
+  rhythmus.spaet = 0;
+  rhythmus.ansageBis = 0;
+  rhythmus.ringe = [];
+  rhythmus.fx = [];
+  rhythmus.letzteZeit = 0;
+  rhythmus.ergebnis = null;
   rhythmus.urteilBis = 0;
   rhythmus.start = (rhythmus.mitTon ? musik.ctx.currentTime : performance.now() / 1000) + 0.2;
   rhythmus.laeuft = true;
@@ -2903,17 +4281,37 @@ function rhythmusEnde(fertig) {
   if (rhythmus.timer) clearInterval(rhythmus.timer);
   rhythmus.raf = 0;
   rhythmus.timer = 0;
+  rhythmus.ergebnis = null;
   let meldung = "Abgebrochen. Das Ergebnis zählt nicht.";
   if (fertig) {
+    const genre = rhythmus.genre;
     const anzahl = rhythmus.noten.length;
-    const prozent = anzahl ? Math.round((rhythmus.punkte / (anzahl * 100)) * 100) : 0;
-    const alt = Number(fortschritt.rhythmusBest[rhythmus.genre.id]) || 0;
-    if (prozent > alt) {
-      fortschritt.rhythmusBest[rhythmus.genre.id] = prozent;
-      speichereFortschritt();
-    }
+    // Genauigkeit ohne Serien-Bonus: perfekt zählt voll, gut zählt halb
+    const prozent = anzahl ? Math.round(((rhythmus.perfekt * 100 + rhythmus.gut * 50) / (anzahl * 100)) * 100) : 0;
+    const alt = Number(fortschritt.rhythmusBest[genre.id]) || 0;
+    const altPunkte = Number(fortschritt.rhythmusPunkte[genre.id]) || 0;
+    const sterneVorher = rhythmusSterne(genre);
+    const bonus = RHYTHMUS_GENRES.find((g) => g.abSternen);
+    const bonusZu = Boolean(bonus) && rhythmusGesperrt(bonus);
+    if (prozent > alt) fortschritt.rhythmusBest[genre.id] = prozent;
+    if (rhythmus.punkte > altPunkte) fortschritt.rhythmusPunkte[genre.id] = rhythmus.punkte;
+    if (prozent > alt || rhythmus.punkte > altPunkte) speichereFortschritt();
+    const sterne = medaillenStufe(prozent, RHYTHMUS_STERNE);
+    const sterneJetzt = rhythmusSterne(genre);
+
+    const neues = [];
+    if (sterneJetzt > sterneVorher) neues.push(`Neuer Stern: jetzt ${sterneJetzt} von 3!`);
+    else if (prozent > alt && alt) neues.push("Neuer Bestwert!");
+    if (rhythmus.punkte > altPunkte && altPunkte) neues.push("Neuer Punkte-Rekord!");
+    if (bonusZu && !rhythmusGesperrt(bonus)) neues.push(`Bonus-Lied „${bonus.name}“ freigeschaltet!`);
+    rhythmus.ergebnis = { prozent, sterne, punkte: rhythmus.punkte, serie: rhythmus.besteSerie, neu: neues.join(" ") };
+
     const urteil = prozent >= 90 ? "Stark, du hast den Takt im Blut!" : prozent >= 60 ? "Solide, da geht noch mehr." : "Das war noch wackelig. Hör auf die Bassdrum und versuch es nochmal.";
-    meldung = `${rhythmus.genre.name}: ${rhythmus.perfekt} perfekt, ${rhythmus.gut} gut, ${rhythmus.verpasst} verpasst (von ${anzahl}). Genauigkeit ${prozent} %${prozent > alt && alt ? " – neuer Bestwert!" : ""}. Längste Serie: ${rhythmus.besteSerie}. ${urteil}`;
+    let tipp = "";
+    if (rhythmus.gut >= 4 && rhythmus.frueh >= rhythmus.spaet * 2) tipp = " Tipp: Du drückst oft etwas zu früh. Warte, bis die Form genau auf der Linie liegt.";
+    else if (rhythmus.gut >= 4 && rhythmus.spaet >= rhythmus.frueh * 2) tipp = " Tipp: Du drückst oft etwas zu spät. Drück schon, wenn die Form die Linie berührt.";
+    const ziel = sterneJetzt < 3 ? ` Für den nächsten Stern brauchst du ${RHYTHMUS_STERNE[sterneJetzt]} %.` : " Alle drei Sterne geschafft: Jetzt zählt nur noch der Punkte-Rekord.";
+    meldung = `${genre.name}: ${rhythmus.perfekt} perfekt, ${rhythmus.gut} gut, ${rhythmus.verpasst} verpasst (von ${anzahl}). Genauigkeit ${prozent} %, ${rhythmus.punkte} Punkte, längste Serie ${rhythmus.besteSerie}. ${neues.join(" ")}${neues.length ? " " : ""}${urteil}${tipp}${ziel}`;
   }
   rhythmusAnzeige(meldung);
   rhythmusZeichne();
@@ -2959,12 +4357,20 @@ function oeffneSpiele() {
   oeffneExtra("spiele-screen");
   document.getElementById("spiel-btn-info").textContent =
     `Jump-and-Run · ${SPIEL_PREIS} Coins pro Runde · Rekord ${fortschritt.spielRekord} m`;
+  const sterne = rhythmusSterneGesamt();
+  const sterneMax = RHYTHMUS_GENRES.length * 3;
   document.getElementById("rhythmus-btn-info").textContent = fortschritt.rhythmusFrei
-    ? "Rhythmus-Spiel · freigeschaltet"
+    ? `Rhythmus-Spiel · freigeschaltet · ${sterne} von ${sterneMax} Sternen`
     : `Rhythmus-Spiel · einmal ${RHYTHMUS_PREIS} Coins zum Freischalten`;
   document.getElementById("combo-btn-info").textContent = fortschritt.comboRekord > 0
     ? `Breakdance-Merkspiel · ${COMBO_PREIS} Coins pro Runde · Rekord ${fortschritt.comboRekord} Moves`
     : `Breakdance-Merkspiel · ${COMBO_PREIS} Coins pro Runde`;
+  const huepfer = medaillenStufe(fortschritt.spielRekord, SPIEL_MEDAILLEN);
+  const tanz = medaillenStufe(fortschritt.comboRekord, COMBO_MEDAILLEN);
+  medaillenAnzeige(document.getElementById("spiel-btn-medaillen"), huepfer);
+  medaillenAnzeige(document.getElementById("combo-btn-medaillen"), tanz);
+  document.getElementById("spiele-sammlung").textContent =
+    `Deine Sammlung: ${huepfer + tanz} von 6 Medaillen und ${sterne} von ${sterneMax} Sternen. In jedem Spiel steht, was dir zum nächsten Ziel fehlt.`;
 }
 
 function spielKnopf() {
@@ -2983,6 +4389,13 @@ function spielKnopf() {
   }
 }
 
+const SPIEL_BELOHNUNG = ["Dein Ball trägt jetzt eine Kappe.", "Dein Ball trägt jetzt Kopfhörer.", "Dein Ball hat jetzt einen goldenen Rand und Schweif."];
+
+function spielZielAnzeige() {
+  medaillenAnzeige(document.getElementById("spiel-medaillen"), medaillenStufe(fortschritt.spielRekord, SPIEL_MEDAILLEN));
+  document.getElementById("spiel-ziel-text").textContent = naechstesZiel(fortschritt.spielRekord, SPIEL_MEDAILLEN, "m");
+}
+
 function spielEnde() {
   spiel.laeuft = false;
   musikStopp();
@@ -2990,15 +4403,40 @@ function spielEnde() {
   spiel.raf = 0;
   const meter = spielMeter();
   const neuerRekord = meter > fortschritt.spielRekord;
+  const stufeVorher = medaillenStufe(fortschritt.spielRekord, SPIEL_MEDAILLEN);
   if (neuerRekord) {
     fortschritt.spielRekord = meter;
     speichereFortschritt();
   }
-  document.getElementById("spiel-msg").textContent = neuerRekord
-    ? `Neuer Rekord: ${meter} m! Du hast noch ${fortschritt.coins} Coins.`
-    : `Geschafft: ${meter} m. Dein Rekord: ${fortschritt.spielRekord} m. Du hast noch ${fortschritt.coins} Coins.`;
+  const stufe = medaillenStufe(fortschritt.spielRekord, SPIEL_MEDAILLEN);
+  let text = neuerRekord
+    ? `Neuer Rekord: ${meter} m!`
+    : `Geschafft: ${meter} m. Dein Rekord: ${fortschritt.spielRekord} m.`;
+  if (spiel.bonusMeter > 0) text += ` Davon ${spiel.bonusMeter} Bonus-Meter (${spiel.noten} Noten, ${spiel.knapp}× knapp).`;
+  if (stufe > stufeVorher) text += ` Neue Medaille: ${MEDAILLEN_NAMEN[stufe - 1]}! ${SPIEL_BELOHNUNG[stufe - 1]}`;
+  text += ` ${naechstesZiel(fortschritt.spielRekord, SPIEL_MEDAILLEN, "m")} Du hast noch ${fortschritt.coins} Coins.`;
+  document.getElementById("spiel-msg").textContent = text;
   spielKnopf();
+  spielZielAnzeige();
   spielZeichne();
+  // nach einem Zusammenstoß noch kurz Funken und Wackeln zeigen
+  if (spiel.kaputt && !WENIG_BEWEGUNG) {
+    spiel.nachlauf = 40;
+    spiel.letzteZeit = performance.now();
+    spiel.raf = requestAnimationFrame(spielNachlauf);
+  }
+}
+
+function spielNachlauf(zeit) {
+  spiel.raf = 0;
+  if (spiel.laeuft || spiel.nachlauf <= 0) return;
+  const f = Math.max(0, Math.min(3, (zeit - spiel.letzteZeit) / (1000 / 60)));
+  spiel.letzteZeit = zeit;
+  spiel.nachlauf -= f;
+  spiel.wackeln = Math.max(0, spiel.wackeln - f);
+  spiel.fx = fxSchritt(spiel.fx, f);
+  spielZeichne();
+  if (spiel.nachlauf > 0) spiel.raf = requestAnimationFrame(spielNachlauf);
 }
 
 // Bricht eine laufende Runde ab, z. B. wenn man das Spiel verlässt.
@@ -3028,11 +4466,13 @@ function spielStart() {
   fortschritt.coins -= SPIEL_PREIS;
   speichereFortschritt();
   zeigeCoins();
+  if (spiel.raf) cancelAnimationFrame(spiel.raf);
+  spiel.raf = 0;
   spielReset();
   spiel.laeuft = true;
   musikStart();
   spiel.letzteZeit = performance.now();
-  document.getElementById("spiel-msg").textContent = "Los! Spring über die Boxen.";
+  document.getElementById("spiel-msg").textContent = "Los! Spring über die Boxen und sammle Noten.";
   spielKnopf();
   spiel.raf = requestAnimationFrame(spielBild);
 }
@@ -3042,15 +4482,21 @@ function oeffneSpiel() {
   document.getElementById("spiel-msg").textContent =
     `Du hast ${fortschritt.coins} Coins. Dein Rekord: ${fortschritt.spielRekord} m.`;
   spielKnopf();
+  spielZielAnzeige();
   spielZeichne();
 }
 
 // ---------------------------------------------------------------------------
-// Combo-Kette (Breakdance): Combo ansehen, merken, in derselben Reihenfolge nachtanzen.
-// Jede geschaffte Combo wird um einen Move länger und schneller. Grafik: eigenes SVG.
+// Combo-Kette (Breakdance): Der B-Boy tanzt im Takt der Musik eine Combo vor,
+// man merkt sie sich und tanzt sie nach. Jede geschaffte Combo wird um einen
+// Move länger und schneller. Man hat drei Leben. Grafik: eigenes SVG.
 // ---------------------------------------------------------------------------
 const COMBO_PREIS = 5;
 const COMBO_START_LAENGE = 3;
+const COMBO_LEBEN = 3;
+const COMBO_ZEIT = 5000; // so viele Millisekunden hat man für jeden Move
+const COMBO_BLIND_AB = 6; // ab dieser Combo-Länge leuchten die Knöpfe beim Vormachen nicht mehr mit
+const COMBO_LEBEN_ZURUECK = 3; // nach so vielen geschafften Combos gibt es ein Leben zurück
 const COMBO_MOVES = [
   { id: "toprock", name: "Toprock", pfeil: "←", taste: "ArrowLeft" },
   { id: "sixstep", name: "Sixstep", pfeil: "↓", taste: "ArrowDown" },
@@ -3058,14 +4504,29 @@ const COMBO_MOVES = [
   { id: "windmill", name: "Windmill", pfeil: "→", taste: "ArrowRight" }
 ];
 // phase: "aus" (kein Spiel), "zeigen" (B-Boy macht vor), "eingabe" (du bist dran)
-const combo = { phase: "aus", folge: [], pos: 0, geschafft: 0, timer: [] };
+const combo = { phase: "aus", folge: [], pos: 0, geschafft: 0, leben: 0, alterRekord: 0, zeit: COMBO_ZEIT, timer: [], zeitTimer: 0 };
 
 function comboSpaeter(fn, ms) {
   combo.timer.push(setTimeout(fn, ms));
 }
 
+function comboPhase(phase) {
+  combo.phase = phase;
+  document.getElementById("combo-buehne").dataset.phase = phase;
+}
+
+// Abstand zwischen zwei Moves beim Vormachen. Immer ein Vielfaches einer Sechzehntel
+// der Musik, damit der B-Boy im Takt tanzt: erst langsam, später schneller.
 function comboTakt() {
-  return Math.max(380, 760 - combo.geschafft * 40);
+  const sechzehntel = [6, 6, 5, 5, 4, 4, 4, 3][Math.min(7, combo.geschafft)];
+  return sechzehntel * musikSchrittDauer() * 1000;
+}
+
+// Millisekunden bis zum nächsten Viertelschlag der Musik (0, wenn keine Musik läuft).
+function comboBisSchlag() {
+  if (!musik.timer || !musik.ctx) return 0;
+  const schritte = (4 - (musik.schritt % 4)) % 4;
+  return Math.max(0, (musik.naechsteZeit + schritte * musikSchrittDauer() - musik.ctx.currentTime) * 1000);
 }
 
 function comboPose(id) {
@@ -3074,6 +4535,31 @@ function comboPose(id) {
   buehne.classList.remove("pop");
   void buehne.offsetWidth; // Animation neu starten
   if (id !== "stand") buehne.classList.add("pop");
+}
+
+// Kurzer Effekt auf der Bühne: "richtig" (Welle), "falsch" (Rütteln), "jubel" (Publikum hüpft)
+function comboEffekt(name) {
+  const buehne = document.getElementById("combo-buehne");
+  buehne.classList.remove(name);
+  void buehne.offsetWidth;
+  buehne.classList.add(name);
+  setTimeout(() => buehne.classList.remove(name), name === "jubel" ? 950 : 380);
+}
+
+function comboKonfetti() {
+  if (WENIG_BEWEGUNG) return;
+  const buehne = document.getElementById("combo-buehne");
+  buehne.querySelectorAll(".combo-konfetti").forEach((el) => el.remove());
+  const farben = ["var(--accent)", GOLD, "var(--ink)", "var(--error-ink)"];
+  for (let i = 0; i < 16; i++) {
+    const el = document.createElement("span");
+    el.className = "combo-konfetti";
+    el.style.left = `${4 + Math.random() * 92}%`;
+    el.style.background = farben[i % farben.length];
+    el.style.animationDelay = `${Math.random() * 0.25}s`;
+    el.addEventListener("animationend", () => el.remove());
+    buehne.appendChild(el);
+  }
 }
 
 function comboLicht(index) {
@@ -3086,6 +4572,54 @@ function comboKnoepfeAktiv(aktiv) {
   document.querySelectorAll("#combo-moves .combo-btn").forEach((btn) => {
     btn.disabled = !aktiv;
   });
+}
+
+// Herzen für die Leben und rechts daneben die aktuelle Combo-Länge
+function comboKopfAnzeige() {
+  const leben = document.getElementById("combo-leben");
+  leben.replaceChildren();
+  if (combo.phase !== "aus") {
+    for (let i = 0; i < COMBO_LEBEN; i++) {
+      const herz = document.createElement("span");
+      herz.className = "combo-herz" + (i < combo.leben ? "" : " leer");
+      leben.appendChild(herz);
+    }
+  }
+  leben.setAttribute("aria-label", combo.phase !== "aus" ? `${combo.leben} von ${COMBO_LEBEN} Leben` : "Leben");
+  document.getElementById("combo-level").textContent = combo.phase !== "aus"
+    ? `Combo mit ${combo.folge.length} Moves`
+    : (fortschritt.comboRekord > 0 ? `Rekord: ${fortschritt.comboRekord} Moves` : "");
+}
+
+// Punkte-Reihe: ein Punkt pro Move der Combo. voll = schon getanzt, jetzt = gerade dran.
+function comboPunkte(jetzt) {
+  const feld = document.getElementById("combo-punkte");
+  feld.replaceChildren();
+  if (combo.phase === "aus") return;
+  combo.folge.forEach((move, i) => {
+    const punkt = document.createElement("span");
+    punkt.className = "combo-punkt" + (combo.phase === "eingabe" && i < combo.pos ? " voll" : "") + (i === jetzt ? " jetzt" : "");
+    feld.appendChild(punkt);
+  });
+}
+
+function comboZeitStopp() {
+  if (combo.zeitTimer) clearTimeout(combo.zeitTimer);
+  combo.zeitTimer = 0;
+  document.getElementById("combo-zeit-balken").classList.remove("laeuft");
+}
+
+// Startet die Bedenkzeit für den nächsten Move. Läuft sie ab, kostet das ein Leben.
+function comboZeitStart() {
+  comboZeitStopp();
+  const balken = document.getElementById("combo-zeit-balken");
+  balken.style.animationDuration = `${combo.zeit}ms`;
+  void balken.offsetWidth;
+  balken.classList.add("laeuft");
+  combo.zeitTimer = setTimeout(() => {
+    combo.zeitTimer = 0;
+    if (combo.phase === "eingabe") comboFehler(combo.folge[combo.pos], "Zu lange gezögert.");
+  }, combo.zeit);
 }
 
 function comboStartKnopf() {
@@ -3102,30 +4636,52 @@ function comboStartKnopf() {
   }
 }
 
+function comboZielAnzeige() {
+  medaillenAnzeige(document.getElementById("combo-medaillen"), medaillenStufe(fortschritt.comboRekord, COMBO_MEDAILLEN));
+  document.getElementById("combo-ziel-text").textContent = naechstesZiel(fortschritt.comboRekord, COMBO_MEDAILLEN, "Moves");
+}
+
+// Hält das Spiel an (auch wenn man die Seite verlässt). Eine geschaffte Combo ist schon gespeichert.
 function comboStopp() {
+  const lief = combo.phase !== "aus";
   combo.timer.forEach((t) => clearTimeout(t));
   combo.timer = [];
-  combo.phase = "aus";
+  comboZeitStopp();
+  comboPhase("aus");
+  if (lief) musikStopp();
 }
 
 // Der B-Boy macht die ganze Combo vor, danach ist der Spieler dran.
 function comboZeigeFolge() {
-  combo.phase = "zeigen";
+  comboPhase("zeigen");
   combo.pos = 0;
+  comboZeitStopp();
   comboKnoepfeAktiv(false);
   comboLicht(-1);
   comboPose("stand");
+  comboKopfAnzeige();
+  comboPunkte(-1);
+  const blind = combo.folge.length >= COMBO_BLIND_AB;
   const status = document.getElementById("combo-status");
   status.textContent = `Schau zu: Combo mit ${combo.folge.length} Moves`;
+  if (blind) {
+    document.getElementById("combo-msg").textContent = "Profi-Runde: Die Knöpfe leuchten nicht mehr mit. Schau genau auf den B-Boy.";
+  }
   const takt = comboTakt();
-  const vorlauf = 700;
+  // auf den nächsten Schlag der Musik warten, damit der Tanz im Takt beginnt
+  const schlag = musikSchrittDauer() * 4 * 1000;
+  let vorlauf = comboBisSchlag();
+  while (vorlauf < 500) vorlauf += schlag;
 
   combo.folge.forEach((moveIndex, i) => {
     comboSpaeter(() => {
       const move = COMBO_MOVES[moveIndex];
       comboPose(move.id);
-      comboLicht(moveIndex);
-      status.textContent = `Schau zu: ${i + 1} von ${combo.folge.length} – ${move.pfeil} ${move.name}`;
+      comboLicht(blind ? -1 : moveIndex);
+      comboPunkte(i);
+      status.textContent = blind
+        ? `Schau zu: ${i + 1} von ${combo.folge.length}`
+        : `Schau zu: ${i + 1} von ${combo.folge.length} – ${move.pfeil} ${move.name}`;
     }, vorlauf + i * takt);
     // kurz zurück in den Stand, damit man zwei gleiche Moves hintereinander erkennt
     comboSpaeter(() => {
@@ -3135,9 +4691,11 @@ function comboZeigeFolge() {
   });
 
   comboSpaeter(() => {
-    combo.phase = "eingabe";
+    comboPhase("eingabe");
     comboKnoepfeAktiv(true);
+    comboPunkte(0);
     status.textContent = `Du bist dran: Move 1 von ${combo.folge.length}`;
+    comboZeitStart();
   }, vorlauf + combo.folge.length * takt);
 }
 
@@ -3151,40 +4709,61 @@ function comboStart() {
   speichereFortschritt();
   zeigeCoins();
   combo.geschafft = 0;
+  combo.leben = COMBO_LEBEN;
+  combo.alterRekord = fortschritt.comboRekord;
   combo.folge = [];
   for (let i = 0; i < COMBO_START_LAENGE; i++) combo.folge.push(comboZufallsMove());
   document.getElementById("combo-msg").textContent = "Merk dir die Reihenfolge.";
+  musikStart();
   comboZeigeFolge();
   comboStartKnopf();
 }
 
-// Längste Combo, die komplett richtig nachgetanzt wurde (0, wenn noch keine geschafft ist)
+// Längste Combo dieser Runde, die komplett richtig nachgetanzt wurde (0, wenn noch keine geschafft ist)
 function comboLaengste() {
   return combo.geschafft > 0 ? COMBO_START_LAENGE + combo.geschafft - 1 : 0;
 }
 
-function comboEnde(erwartet, gedrueckt) {
-  comboStopp();
+// Falscher Move oder zu lange gezögert: kostet ein Leben. Mit Leben übrig wird die Combo nochmal gezeigt.
+function comboFehler(erwartet, grund) {
+  comboZeitStopp();
+  combo.leben -= 1;
+  comboEffekt("falsch");
   comboKnoepfeAktiv(false);
   comboLicht(erwartet);
   comboPose("stand");
-  const laenge = comboLaengste();
-  const neuerRekord = laenge > fortschritt.comboRekord;
-  if (neuerRekord) {
-    fortschritt.comboRekord = laenge;
-    speichereFortschritt();
-  }
   const soll = COMBO_MOVES[erwartet];
-  const ist = COMBO_MOVES[gedrueckt];
-  document.getElementById("combo-status").textContent = `Raus! Dran war ${soll.pfeil} ${soll.name}`;
-  const ergebnis = laenge > 0
-    ? `Deine längste Combo: ${laenge} Moves.`
-    : "Diesmal hast du noch keine Combo komplett geschafft.";
-  const rekord = neuerRekord
-    ? " Neuer Rekord!"
-    : fortschritt.comboRekord > 0 ? ` Dein Rekord: ${fortschritt.comboRekord} Moves.` : "";
+  if (combo.leben <= 0) {
+    comboEnde(`${grund} Dran war ${soll.pfeil} ${soll.name}.`);
+    return;
+  }
+  comboPhase("zeigen");
+  comboKopfAnzeige();
+  document.getElementById("combo-status").textContent = `Dran war ${soll.pfeil} ${soll.name}`;
   document.getElementById("combo-msg").textContent =
-    `Du hast ${ist.pfeil} ${ist.name} getanzt, dran war ${soll.pfeil} ${soll.name}. ${ergebnis}${rekord} Du hast noch ${fortschritt.coins} Coins.`;
+    `${grund} Dran war ${soll.pfeil} ${soll.name}. Noch ${combo.leben} Leben: Schau dir die Combo nochmal an.`;
+  comboSpaeter(comboZeigeFolge, 1400);
+}
+
+function comboEnde(grund) {
+  const laenge = comboLaengste();
+  const stufeVorher = medaillenStufe(combo.alterRekord, COMBO_MEDAILLEN);
+  comboStopp();
+  comboKnoepfeAktiv(false);
+  comboPose("stand");
+  comboKopfAnzeige();
+  comboPunkte(-1);
+  const neuerRekord = laenge > combo.alterRekord;
+  const stufe = medaillenStufe(fortschritt.comboRekord, COMBO_MEDAILLEN);
+  document.getElementById("combo-status").textContent = "Runde vorbei";
+  let text = `${grund} Keine Leben mehr. `;
+  text += laenge > 0 ? `Deine längste Combo: ${laenge} Moves.` : "Diesmal hast du noch keine Combo komplett geschafft.";
+  if (neuerRekord) text += " Neuer Rekord!";
+  else if (fortschritt.comboRekord > 0) text += ` Dein Rekord: ${fortschritt.comboRekord} Moves.`;
+  if (stufe > stufeVorher) text += ` Neue Medaille: ${MEDAILLEN_NAMEN[stufe - 1]}!`;
+  text += ` ${naechstesZiel(fortschritt.comboRekord, COMBO_MEDAILLEN, "Moves")} Du hast noch ${fortschritt.coins} Coins.`;
+  document.getElementById("combo-msg").textContent = text;
+  comboZielAnzeige();
   comboStartKnopf();
 }
 
@@ -3192,27 +4771,52 @@ function comboDruck(moveIndex) {
   if (combo.phase !== "eingabe") return;
   const erwartet = combo.folge[combo.pos];
   if (moveIndex !== erwartet) {
-    comboEnde(erwartet, moveIndex);
+    const ist = COMBO_MOVES[moveIndex];
+    comboFehler(erwartet, `Du hast ${ist.pfeil} ${ist.name} getanzt.`);
     return;
   }
   comboPose(COMBO_MOVES[moveIndex].id);
   comboLicht(moveIndex);
+  comboEffekt("richtig");
   combo.pos += 1;
   const status = document.getElementById("combo-status");
 
   if (combo.pos < combo.folge.length) {
+    comboPunkte(combo.pos);
     status.textContent = `Du bist dran: Move ${combo.pos + 1} von ${combo.folge.length}`;
+    comboZeitStart();
     return;
   }
 
-  // ganze Combo richtig: ein Move kommt dazu
-  combo.phase = "zeigen";
+  // ganze Combo richtig: sofort speichern, dann kommt ein Move dazu
+  comboZeitStopp();
+  comboPunkte(-1);
+  comboPhase("zeigen");
   comboKnoepfeAktiv(false);
   combo.geschafft += 1;
-  status.textContent = `Combo mit ${combo.folge.length} Moves geschafft!`;
-  document.getElementById("combo-msg").textContent = "Jetzt kommt ein Move dazu und es wird schneller.";
+  const laenge = combo.folge.length;
+  const stufeVorher = medaillenStufe(fortschritt.comboRekord, COMBO_MEDAILLEN);
+  const neuerRekord = laenge > fortschritt.comboRekord;
+  if (neuerRekord) {
+    fortschritt.comboRekord = laenge;
+    speichereFortschritt();
+  }
+  const stufe = medaillenStufe(fortschritt.comboRekord, COMBO_MEDAILLEN);
+  comboEffekt("jubel");
+  comboKonfetti();
+  status.textContent = `Combo mit ${laenge} Moves geschafft!`;
+  let text = "Jetzt kommt ein Move dazu.";
+  if (stufe > stufeVorher) text = `${MEDAILLEN_NAMEN[stufe - 1]}-Medaille geschafft! ` + text;
+  else if (neuerRekord && combo.alterRekord > 0) text = "Neuer Rekord! " + text;
+  if (combo.geschafft % COMBO_LEBEN_ZURUECK === 0 && combo.leben < COMBO_LEBEN) {
+    combo.leben += 1;
+    text += " Dafür bekommst du ein Leben zurück.";
+  }
+  document.getElementById("combo-msg").textContent = text;
+  comboZielAnzeige();
   combo.folge.push(comboZufallsMove());
-  comboSpaeter(comboZeigeFolge, 900);
+  comboKopfAnzeige();
+  comboSpaeter(comboZeigeFolge, 1000);
 }
 
 function comboBaueKnoepfe() {
@@ -3238,6 +4842,9 @@ function oeffneCombo() {
   comboKnoepfeAktiv(false);
   comboLicht(-1);
   comboPose("stand");
+  comboKopfAnzeige();
+  comboPunkte(-1);
+  comboZielAnzeige();
   document.getElementById("combo-status").textContent = "";
   document.getElementById("combo-msg").textContent = fortschritt.comboRekord > 0
     ? `Du hast ${fortschritt.coins} Coins. Dein Rekord: Combo mit ${fortschritt.comboRekord} Moves.`
@@ -4103,7 +5710,25 @@ function checkAnswer(rawValue) {
 
 answerForm.addEventListener("submit", (event) => {
   event.preventDefault();
-  // Cheatcode: "bassboost" ins Antwortfeld tippen gibt 1000 Coins (beliebig oft)
+  // Cheatcodes ins Antwortfeld tippen ( Groß/Klein egal ):
+  // "freecoins" = 1000 Coins, "legender" = geheimer Style, "goldkette" = Glücksrad
+  if (answerEl.value.trim().toLowerCase() === STYLE_CODE) {
+    const geheim = "hiphop";
+    if (fortschritt.designs.includes(geheim)) {
+      fortschritt.design = fortschritt.design === geheim ? "standard" : geheim;
+    } else {
+      fortschritt.designs.push(geheim);
+      fortschritt.design = geheim;
+    }
+    speichereFortschritt();
+    wendeDesignAn();
+    answerEl.value = "";
+    showNeutral(fortschritt.design === geheim
+      ? "Cheat aktiviert: Geheimer Style „Hip-Hop Gold“ ist freigeschaltet und aktiv. Nochmal eingeben schaltet ihn aus."
+      : "Cheat aus: Der geheime Style ist aus, bleibt aber freigeschaltet.");
+    if (!document.getElementById("shop-screen").hidden) renderShop();
+    return;
+  }
   if (answerEl.value.trim().toLowerCase() === GLUECK_CODE) {
     glueckCheat = !glueckCheat;
     answerEl.value = "";
@@ -4231,6 +5856,7 @@ comboBaueKnoepfe();
 document.getElementById("combo-btn").addEventListener("click", oeffneCombo);
 document.getElementById("combo-back-btn").addEventListener("click", oeffneSpiele);
 document.getElementById("combo-start").addEventListener("click", comboStart);
+document.getElementById("combo-musik-btn").addEventListener("click", musikUmschalten);
 document.addEventListener("keydown", (event) => {
   if (combo.phase !== "eingabe" || event.repeat) return;
   const index = COMBO_MOVES.findIndex((move) => move.taste === event.code);
@@ -4274,5 +5900,9 @@ zeigeCoins();
 wendeDesignAn();
 showStart();
 </script>
+<script src="heft.js"></script>
+<script src="werkzeuge.js"></script>
+<script src="musik.js"></script>
+<script src="konto.js"></script>
 </body>
 </html>

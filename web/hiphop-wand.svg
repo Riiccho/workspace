@@ -1,0 +1,109 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice">
+  <!-- Eigene Grafik: Backsteinmauer in einer Strasse bei Nacht, 80er-Graffiti, Hochbahn, Strassenlaterne -->
+  <defs>
+    <pattern id="stein" width="96" height="40" patternUnits="userSpaceOnUse">
+      <rect width="96" height="40" fill="#1a0d09"/>
+      <rect x="2" y="2" width="44" height="16" fill="#6b2c1c"/>
+      <rect x="50" y="2" width="44" height="16" fill="#7a3422"/>
+      <rect x="-22" y="22" width="44" height="16" fill="#5e2618"/>
+      <rect x="26" y="22" width="44" height="16" fill="#733020"/>
+      <rect x="74" y="22" width="44" height="16" fill="#5e2618"/>
+      <rect x="10" y="6" width="20" height="3" fill="#8a4430" opacity=".5"/>
+      <rect x="60" y="27" width="16" height="3" fill="#3d170e" opacity=".6"/>
+    </pattern>
+    <radialGradient id="licht" cx="0.82" cy="0.1" r="0.55">
+      <stop offset="0" stop-color="#ffcf6b" stop-opacity=".45"/>
+      <stop offset=".5" stop-color="#ff9a3c" stop-opacity=".08"/>
+      <stop offset="1" stop-color="#000" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="nacht" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#05030a" stop-opacity=".85"/>
+      <stop offset=".25" stop-color="#05030a" stop-opacity=".35"/>
+      <stop offset=".7" stop-color="#05030a" stop-opacity=".25"/>
+      <stop offset="1" stop-color="#05030a" stop-opacity=".8"/>
+    </linearGradient>
+    <linearGradient id="stueck1" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffe14d"/>
+      <stop offset=".5" stop-color="#ff8a1f"/>
+      <stop offset="1" stop-color="#e3261b"/>
+    </linearGradient>
+    <linearGradient id="stueck2" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#40c4ff"/>
+      <stop offset=".55" stop-color="#2f5bff"/>
+      <stop offset="1" stop-color="#8a2bff"/>
+    </linearGradient>
+    <linearGradient id="blech" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#c9ccd2"/>
+      <stop offset=".5" stop-color="#8e939c"/>
+      <stop offset="1" stop-color="#5b6068"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Mauer -->
+  <rect width="1600" height="1000" fill="url(#stein)"/>
+
+  <!-- Graffiti-Stueck links oben: "MATHE" in dicken Buchstaben mit 3D-Kante -->
+  <g transform="translate(40 150) rotate(-6)" font-family="Impact, 'Arial Black', sans-serif" font-size="150" font-weight="900">
+    <path d="M-20 40 C 60 -40, 360 -50, 470 10 S 560 170, 420 190 L 0 200 C -60 180, -70 90, -20 40 Z" fill="#14b84a" opacity=".55"/>
+    <text x="10" y="160" fill="#1e1e8a" transform="translate(12 12)">MATHE</text>
+    <text x="10" y="160" fill="url(#stueck1)" stroke="#111" stroke-width="7" paint-order="stroke">MATHE</text>
+    <path d="M60 165 v40 M150 168 v28 M300 166 v46 M410 164 v30" stroke="#e3261b" stroke-width="9" stroke-linecap="round"/>
+    <g fill="#fff">
+      <path d="M470 20 l8 22 22 0 -18 14 7 22 -19 -13 -19 13 7 -22 -18 -14 22 0z"/>
+      <circle cx="-10" cy="10" r="6"/>
+    </g>
+  </g>
+
+  <!-- Graffiti-Stueck rechts: "BREAK" mit Pfeilen -->
+  <g transform="translate(1130 430) rotate(5)" font-family="Impact, 'Arial Black', sans-serif" font-size="120">
+    <text x="0" y="110" fill="#111" transform="translate(10 10)">BREAK</text>
+    <text x="0" y="110" fill="url(#stueck2)" stroke="#fff" stroke-width="5" paint-order="stroke">BREAK</text>
+    <path d="M-30 40 q -40 40 0 90 l -10 -30 m 10 30 l 28 -12" fill="none" stroke="#ffe14d" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M330 -10 q 60 -20 90 30 l -6 -28 m 6 28 l -28 -4" fill="none" stroke="#ff3d7f" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+
+  <!-- kleine Tags (Unterschriften) verteilt -->
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="5">
+    <path d="M90 520 c 20 -40 30 30 50 -10 s 20 -30 40 0 l 30 -20 c 10 30 30 0 40 20" stroke="#fff"/>
+    <path d="M1240 160 c 10 -30 40 -10 30 20 s 30 -40 50 -5 l 20 -25 30 35" stroke="#ffe14d"/>
+    <path d="M300 760 l 20 -40 20 40 m -30 -15 h 20 m 25 15 v -40 h 20 c 15 0 15 20 0 20 h -20 m 55 20 l 10 -40 10 40" stroke="#40c4ff"/>
+    <path d="M1420 640 c -20 -30 20 -50 30 -20 c 10 30 -30 40 -20 10 m 40 10 l 30 -30" stroke="#ff3d7f"/>
+  </g>
+  <g fill="#ffe14d" font-family="Impact, 'Arial Black', sans-serif">
+    <text x="520" y="90" font-size="44" transform="rotate(-4 520 90)" fill="#fff" opacity=".85">1984</text>
+    <text x="1380" y="900" font-size="38" transform="rotate(-8 1380 900)">B-BOYS</text>
+    <text x="70" y="880" font-size="40" fill="#14b84a" transform="rotate(6 70 880)">FRESH</text>
+  </g>
+
+  <!-- Spruehfarben-Spritzer -->
+  <g opacity=".85">
+    <circle cx="560" cy="300" r="5" fill="#ff3d7f"/><circle cx="574" cy="318" r="3" fill="#ff3d7f"/><circle cx="548" cy="322" r="2" fill="#ff3d7f"/>
+    <circle cx="1060" cy="260" r="6" fill="#40c4ff"/><circle cx="1078" cy="246" r="3" fill="#40c4ff"/>
+    <circle cx="980" cy="820" r="5" fill="#ffe14d"/><circle cx="996" cy="838" r="2" fill="#ffe14d"/>
+  </g>
+
+  <!-- Strassenlaterne rechts oben mit Lichtkegel -->
+  <rect width="1600" height="1000" fill="url(#licht)"/>
+  <g>
+    <rect x="1318" y="0" width="10" height="70" fill="#222"/>
+    <path d="M1290 70 h66 l-10 18 h-46 z" fill="#2b2b2b"/>
+    <ellipse cx="1323" cy="90" rx="22" ry="6" fill="#ffe7a8"/>
+  </g>
+
+  <!-- Hochbahn-Wagen unten, mit Fenstern und eigenem Graffiti -->
+  <g transform="translate(0 905)">
+    <rect x="-10" y="0" width="1620" height="95" fill="url(#blech)"/>
+    <g fill="#1d2230">
+      <rect x="60" y="14" width="90" height="38" rx="4"/><rect x="190" y="14" width="90" height="38" rx="4"/>
+      <rect x="560" y="14" width="90" height="38" rx="4"/><rect x="690" y="14" width="90" height="38" rx="4"/>
+      <rect x="1060" y="14" width="90" height="38" rx="4"/><rect x="1190" y="14" width="90" height="38" rx="4"/>
+      <rect x="1480" y="14" width="90" height="38" rx="4"/>
+    </g>
+    <g stroke="#6d727b" stroke-width="2"><path d="M0 62 H1600 M0 70 H1600"/></g>
+    <text x="320" y="78" font-family="Impact, 'Arial Black', sans-serif" font-size="60" fill="#e3261b" stroke="#fff" stroke-width="3" paint-order="stroke" transform="rotate(-3 320 78)">ZUG 7</text>
+    <text x="820" y="86" font-family="Impact, 'Arial Black', sans-serif" font-size="64" fill="#ffe14d" stroke="#111" stroke-width="4" paint-order="stroke">RECHNEN</text>
+  </g>
+
+  <!-- Nacht-Abdunklung, damit Text davor gut lesbar bleibt -->
+  <rect width="1600" height="1000" fill="url(#nacht)"/>
+</svg>
