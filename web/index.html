@@ -1641,7 +1641,7 @@ body[data-design="glas"] .shop-info { text-align: left; }
     </div>
     <p class="task-label">Glücksrad</p>
     <h2 class="start-title">Dreh das Rad</h2>
-    <p class="start-text">Ein Dreh kostet 10 Coins. Gewinnen kannst du Coins zurück oder einen Gratis-Dreh. Auf dem schmalen schwarzen Feld mit dem Stern wartet das Design „Hip-Hop Gold“. Es ist sehr selten (etwa 1 von 50 Drehs) und nirgends zu kaufen.</p>
+    <p class="start-text">Ein Dreh kostet 10 Coins. Du kannst <strong>+5 bis +50 Coins</strong> oder einen <strong>Gratis-Dreh</strong> gewinnen. Auf dem schmalen schwarzen Feld mit dem Stern wartet außerdem das seltene Design „Hip-Hop Gold“ (etwa 1 von 50 Drehs) – nirgends zu kaufen.</p>
     <div class="rad-wrap">
       <div class="rad-zeiger" aria-hidden="true"></div>
       <canvas id="rad-canvas" class="rad-canvas" width="320" height="320" aria-label="Glücksrad"></canvas>
@@ -5153,14 +5153,14 @@ function oeffneCombo() {
 // ---------------------------------------------------------------------------
 const RAD_PREIS = 10;
 const RAD_FELDER = [
+  { label: "+10", text: "+10 Coins!", coins: 10, gratis: 0, farbe: "#86efac" },
   { label: "+5", text: "+5 Coins", coins: 5, gratis: 0, farbe: "#fde68a" },
-  { label: "0", text: "Leider nichts", coins: 0, gratis: 0, farbe: "#e5e7eb" },
-  { label: "+15", text: "+15 Coins", coins: 15, gratis: 0, farbe: "#86efac" },
-  { label: "+5", text: "+5 Coins", coins: 5, gratis: 0, farbe: "#fde68a" },
-  { label: "Niete", text: "Niete – diesmal nichts", coins: 0, gratis: 0, farbe: "#fca5a5" },
-  { label: "+25", text: "+25 Coins", coins: 25, gratis: 0, farbe: "#93c5fd" },
-  { label: "Gratis", text: "Gratis-Dreh!", coins: 0, gratis: 1, farbe: "#c4b5fd" },
-  { label: "+10", text: "+10 Coins", coins: 10, gratis: 0, farbe: "#fcd34d" },
+  { label: "+20", text: "Super! +20 Coins!", coins: 20, gratis: 0, farbe: "#7dd3fc" },
+  { label: "Gratis", text: "Gratis-Dreh! Du darfst nochmal!", coins: 0, gratis: 1, farbe: "#c4b5fd" },
+  { label: "+15", text: "+15 Coins!", coins: 15, gratis: 0, farbe: "#f9a8d4" },
+  { label: "+50", text: "Jackpot! +50 Coins!", coins: 50, gratis: 0, farbe: "#fbbf24", schrift: "#7a3d00" },
+  { label: "+10", text: "+10 Coins!", coins: 10, gratis: 0, farbe: "#a7f3d0" },
+  { label: "+30", text: "Toll! +30 Coins!", coins: 30, gratis: 0, farbe: "#fdba74" },
   // Sehr seltenes Feld: so schmal gezeichnet, wie die Chance wirklich ist (etwa 1 von 50 Drehs).
   { label: "★", text: "Hip-Hop Gold – das seltene Design!", coins: 0, gratis: 0, design: "hiphop", ersatzCoins: 25, gewicht: 0.16, farbe: "#111111", schrift: "#f5c518" }
 ];
@@ -5321,10 +5321,10 @@ function radDrehen() {
       return;
     }
 
-    let msg = `Ergebnis: ${feld.text}.`;
+    let msg = `🎉 ${feld.text}`;
+    if (feld.coins >= 30) msg = `🎊 ${feld.text} Wow!`;
     if (feld.coins > 0) msg += ` Du hast jetzt ${fortschritt.coins} Coins.`;
-    if (feld.gratis > 0) msg += ` Du darfst noch einmal kostenlos drehen.`;
-    if (feld.coins === 0 && feld.gratis === 0) msg += ` Du hast jetzt ${fortschritt.coins} Coins.`;
+    if (feld.gratis > 0) msg += " Nochmal drehen kostet dich nichts!";
     document.getElementById("rad-msg").textContent = msg;
     renderShop();
     radKnopf();
@@ -5336,9 +5336,9 @@ function oeffneGluecksrad() {
   oeffneExtra("gluecksrad-screen");
   document.getElementById("rad-msg").textContent =
     rad.gratis > 0
-      ? `Du hast ${fortschritt.coins} Coins und ${rad.gratis} Gratis-Dreh(e).`
-      : `Du hast ${fortschritt.coins} Coins. Ein Dreh kostet ${RAD_PREIS} Coins.`;
-  if (glueckCheat) document.getElementById("rad-msg").textContent += " Cheat aktiv: 100 % Glück.";
+      ? `Gratis-Dreh bereit! Du hast ${fortschritt.coins} Coins.`
+      : `Du hast ${fortschritt.coins} Coins. Ein Dreh kostet ${RAD_PREIS} Coins – du kannst bis zu 50 Coins gewinnen!`;
+  if (glueckCheat) document.getElementById("rad-msg").textContent += " (Cheat: 100 % Glück)";
   radZeichne();
   radKnopf();
 }
