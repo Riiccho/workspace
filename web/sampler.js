@@ -391,6 +391,9 @@
   ];
   const KIT = ["kick", "kick808", "snare", "clap", "hatC", "hatO", "rim", "shaker", "tomL", "tomH", "cowbell", "crash", "bass", "stab", "pluck", "zap"];
 
+  // Bei diesen Effekten macht „nur Effekt“ Sinn (Effekt-Anteil über 50 % = Original leiser).
+  // Bei Echo, Hall und „aus“ bleibt das Original immer voll da, sonst wäre der Sound weg.
+  const ERSETZT_ORIGINAL = new Set(["chorus", "flanger", "phaser", "tremolo", "autowah", "ringmod", "verzerrer", "bitcrush"]);
   const FILTER_ARTEN = ["aus", "lpf", "hpf", "bpf", "lpf24", "hpf24", "notch", "peak", "bass", "hoehen", "telefon", "wah", "zu", "vokal"];
   const FX_ARTEN = ["aus", "delay", "hall", "verzerrer", "bitcrush", "pingpong", "bandecho", "chorus", "flanger", "phaser",
     "tremolo", "autowah", "ringmod", "raum", "kathedrale"];
@@ -554,13 +557,29 @@
       puffer.set(s.id, normalisieren(await rendern(oc)));
     }));
   }
+  // Wo hört man im Sample wirklich noch etwas? (danach nur Stille) – wird pro Puffer gemerkt
+  const hoerbarCache = new WeakMap();
+  function hoerbarEnde(buf) {
+    if (hoerbarCache.has(buf)) return hoerbarCache.get(buf);
+    let spitze = 0;
+    const kan = Array.from({ length: buf.numberOfChannels }, (_, k) => buf.getChannelData(k));
+    kan.forEach((d) => { for (let i = 0; i < d.length; i++) spitze = Math.max(spitze, Math.abs(d[i])); });
+    const schwelle = spitze * 0.003; // ca. -50 dB unter der Spitze
+    let ende = buf.length;
+    while (ende > 1 && kan.every((d) => Math.abs(d[ende - 1]) <= schwelle)) ende--;
+    ende = Math.min(buf.length, ende + Math.round(buf.sampleRate * 0.01));
+    hoerbarCache.set(buf, ende);
+    return ende;
+  }
   function holePuffer(id, rueckwaerts) {
     const buf = puffer.get(id);
     if (!buf || !rueckwaerts) return buf || null;
     const key = id + "|r";
     if (!puffer.has(key)) {
-      const r = ctx.createBuffer(buf.numberOfChannels, buf.length, buf.sampleRate);
-      for (let k = 0; k < buf.numberOfChannels; k++) r.getChannelData(k).set(Float32Array.from(buf.getChannelData(k)).reverse());
+      // stille Ausklingzeit vorher abschneiden, sonst beginnt der rückwärts gespielte Sound mit Stille
+      const ende = hoerbarEnde(buf);
+      const r = ctx.createBuffer(buf.numberOfChannels, ende, buf.sampleRate);
+      for (let k = 0; k < buf.numberOfChannels; k++) r.getChannelData(k).set(Float32Array.from(buf.getChannelData(k).subarray(0, ende)).reverse());
       puffer.set(key, r);
     }
     return puffer.get(key);
@@ -887,6 +906,7 @@
     b.fxKnoten.forEach((n) => { try { if (n.stop) n.stop(); } catch (e) { /* lief nicht */ } try { n.disconnect(); } catch (e) { /* schon weg */ } });
     b.fxKnoten = [];
     try { b.fxIn.disconnect(); } catch (e) { /* noch nicht verbunden */ }
+    b.fxArt = fx.art;
     const m = fx.menge;
     if (fx.art === "delay") {
       const d = c.createDelay(2);
@@ -903,10 +923,11 @@
     } else if (fx.art === "verzerrer" || fx.art === "bitcrush") {
       const w = c.createWaveShaper();
       const k = new Float32Array(2048);
-      const stufen = Math.pow(2, 1 + Math.round((1 - m) * 7));
+      const stufen = Math.pow(2, 2 + Math.round((1 - m) * 6)); // 4 … 256 Stufen
       for (let i = 0; i < k.length; i++) {
         const x = i / 1024 - 1;
-        k[i] = fx.art === "verzerrer" ? Math.tanh((2 + m * 30) * x) : Math.round(x * stufen) / stufen;
+        // Bitcrusher mit Verstärkung davor und „Mitte zwischen den Stufen“, damit leise Teile nicht verschwinden
+        k[i] = fx.art === "verzerrer" ? Math.tanh((2 + m * 30) * x) : Math.sign(x) * Math.min(1, Math.ceil(Math.abs(Math.tanh(3 * x)) * stufen / 2) / (stufen / 2));
       }
       w.curve = k;
       const nach = c.createGain(); nach.gain.value = 0.7;
@@ -1005,8 +1026,8 @@
     djFilter = v;
     if (!bus) return;
     const t = ctx.currentTime;
-    const lp = v < 0 ? 18000 * Math.pow(0.008, -v) : 20000;
-    const hp = v > 0 ? 20 * Math.pow(300, v) : 10;
+    const lp = v < 0 ? 18000 * Math.pow(0.014, -v) : 20000; // ganz links: 250 Hz (Bass bleibt hörbar)
+    const hp = v > 0 ? 20 * Math.pow(150, v) : 10; // ganz rechts: 3 kHz (Hi-Hats bleiben hörbar)
     bus.lp.frequency.setTargetAtTime(lp, t, 0.02);
     bus.hp.frequency.setTargetAtTime(hp, t, 0.02);
   }
@@ -1027,38 +1048,47 @@
       return x;
     };
     const kette = (glieder) => { glieder.reduce((v, n) => { v.connect(n); return n; }, quelle); return glieder[glieder.length - 1]; };
+    // Lautstärke-Ausgleich: schmale Filter lassen viel weniger durch, deshalb danach verstärken
+    const ausgleich = (faktor) => { const g = c.createGain(); g.gain.value = faktor; return g; };
+    // sichere Grenzen: Tiefpass nie unter 150 Hz, Hochpass nie über 6 kHz (sonst ist der Sound weg)
+    const tief = Math.max(150, fq);
+    const hoch = Math.min(6000, fq);
+    const qBand = 0.7 + part.reso * 9;
     switch (part.filter) {
-      case "lpf": return kette([biquad("lowpass", fq, q)]);
-      case "hpf": return kette([biquad("highpass", fq, q)]);
-      case "bpf": return kette([biquad("bandpass", fq, q)]);
-      case "lpf24": return kette([biquad("lowpass", fq, 0.54 + part.reso * 6), biquad("lowpass", fq, 1.3 + part.reso * 6)]);
-      case "hpf24": return kette([biquad("highpass", fq, 0.54 + part.reso * 6), biquad("highpass", fq, 1.3 + part.reso * 6)]);
+      case "lpf": return kette([biquad("lowpass", tief, q)]);
+      case "hpf": return kette([biquad("highpass", hoch, q), ausgleich(1 + part.cutoff * 0.8)]);
+      case "bpf": return kette([biquad("bandpass", Math.max(120, Math.min(8000, fq)), qBand), ausgleich(1.2 * Math.sqrt(qBand) + 0.6)]);
+      case "lpf24": return kette([biquad("lowpass", tief, 0.54 + part.reso * 6), biquad("lowpass", tief, 1.3 + part.reso * 6)]);
+      case "hpf24": return kette([biquad("highpass", hoch, 0.54 + part.reso * 6), biquad("highpass", hoch, 1.3 + part.reso * 6), ausgleich(1 + part.cutoff)]);
       case "notch": return kette([biquad("notch", fq, 0.5 + part.reso * 8)]);
       case "peak": return kette([biquad("peaking", fq, 1 + part.reso * 4, staerke)]);
       case "bass": return kette([biquad("lowshelf", Math.min(fq, 400), 0.7, staerke)]);
       case "hoehen": return kette([biquad("highshelf", Math.max(fq, 2000), 0.7, staerke)]);
-      case "telefon": return kette([biquad("highpass", 400, 0.7), biquad("lowpass", 3200, 0.7), biquad("peaking", 1600, 1.5, 6 + part.reso * 8)]);
+      case "telefon": return kette([biquad("highpass", 400, 0.7), biquad("lowpass", 3200, 0.7), biquad("peaking", 1600, 1.5, 6 + part.reso * 8), ausgleich(1.4)]);
       case "wah":
       case "zu": {
         // Filter bewegt sich während des Sounds: "wah" geht auf, "zu" geht zu (wie ein Zupfen)
-        const f = part.filter === "wah" ? biquad("bandpass", fq * 0.15, 2 + part.reso * 10) : biquad("lowpass", fq, q);
+        const wahQ = 2 + part.reso * 6;
+        const ziel = Math.max(600, fq); // Wah geht mindestens bis 600 Hz auf
+        const f = part.filter === "wah" ? biquad("bandpass", ziel * 0.15, wahQ) : biquad("lowpass", tief, q);
         const ende = zeit + Math.max(0.05, len * 0.85);
         if (part.filter === "wah") {
-          f.frequency.setValueAtTime(Math.max(40, fq * 0.15), zeit);
-          f.frequency.exponentialRampToValueAtTime(Math.min(16000, fq), ende);
-        } else {
-          f.frequency.setValueAtTime(Math.min(16000, fq), zeit);
-          f.frequency.exponentialRampToValueAtTime(Math.max(40, fq * 0.06), ende);
+          f.frequency.setValueAtTime(Math.max(150, ziel * 0.15), zeit);
+          f.frequency.exponentialRampToValueAtTime(Math.min(16000, ziel), ende);
+          return kette([f, ausgleich(1.2 * Math.sqrt(wahQ) + 0.6)]);
         }
+        f.frequency.setValueAtTime(Math.min(16000, Math.max(800, fq)), zeit);
+        f.frequency.exponentialRampToValueAtTime(150, ende); // geht zu, aber nicht bis zur Stille
         return kette([f]);
       }
       case "vokal": {
         // drei Resonanzen wie beim Vokal „A“; die Filter-Frequenz verschiebt sie (Mitte = normal)
         const faktor = Math.pow(2, (part.cutoff - 0.5) * 2);
         const summe = c.createGain();
-        summe.gain.value = 2.2;
+        const vq = 4 + part.reso * 8;
+        summe.gain.value = 1.3 * Math.sqrt(vq);
         [[800, 1], [1150, 0.6], [2900, 0.3]].forEach(([fr, lautst]) => {
-          const bp = biquad("bandpass", fr * faktor, 6 + part.reso * 14);
+          const bp = biquad("bandpass", fr * faktor, vq);
           const g = c.createGain();
           g.gain.value = lautst;
           quelle.connect(bp); bp.connect(g); g.connect(summe);
@@ -1082,10 +1112,10 @@
     let letzter = src;
     const amp = c.createGain();
     const laut = Math.max(0.0002, part.level * velocity);
-    const offset = part.start * buf.duration;
+    const offset = part.start * Math.max(0.01, hoerbarEnde(buf) / buf.sampleRate - 0.03); // nie in die Stille am Ende springen
     const rest = (buf.duration - offset) / rate;
     // gedehnt: das ganze (längere) Sample spielen
-    const len = gedehnt || part.decay >= 0.99 ? rest : Math.min(rest, 0.02 + part.decay * part.decay * 3);
+    const len = gedehnt || part.decay >= 0.99 ? rest : Math.min(rest, 0.04 + part.decay * part.decay * 3);
     if (part.filter !== "aus") letzter = filterKette(c, part, letzter, zeit, len);
     amp.gain.setValueAtTime(laut, zeit);
     if (len < rest) {
@@ -1100,7 +1130,7 @@
       amp.connect(pan);
       ausgang = pan;
     }
-    if (part.send > 0.5) {
+    if (part.send > 0.5 && ERSETZT_ORIGINAL.has(b.fxArt)) {
       const trocken = c.createGain();
       trocken.gain.value = (1 - part.send) * 2;
       ausgang.connect(trocken);
@@ -2043,9 +2073,9 @@
           const sek = q ? Math.min(q.duration * dehnFaktor(v), MAX_GEDEHNT_SEK) : 0;
           return `gedehnt ${String(dehnFaktor(v)).replace(".", ",")}×${q ? " (" + sek.toFixed(1).replace(".", ",") + " s)" : ""}`;
         }
-        return v >= 0.99 ? "voll" : (0.02 + v * v * 3).toFixed(2) + " s";
+        return v >= 0.99 ? "voll" : (0.04 + v * v * 3).toFixed(2) + " s";
       },
-      send: (v) => (v >= 0.99 ? "100% (nur Effekt)" : Math.round(v * 100) + "%"),
+      send: (v) => (v >= 0.99 && ERSETZT_ORIGINAL.has(aktPattern().fx.art) ? "100% (nur Effekt)" : Math.round(v * 100) + "%"),
       cutoff: (v) => { const h = cutoffHz(v); return h >= 1000 ? (h / 1000).toFixed(1) + " kHz" : Math.round(h) + " Hz"; },
       reso: (v) => Math.round(v * 100) + "%"
     };
