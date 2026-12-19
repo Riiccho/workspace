@@ -98,6 +98,17 @@
     });
   }
 
+  function lfo(c, rate, tiefe, ziel, dauer) {
+    const o = c.createOscillator();
+    o.frequency.value = rate;
+    const g = c.createGain();
+    g.gain.value = tiefe;
+    o.connect(g);
+    g.connect(ziel);
+    o.start(0);
+    o.stop(dauer);
+  }
+
   const EINGEBAUT = [
     { id: "kick", name: "Bassdrum", art: "drum", dauer: 0.6, bau(c, d) {
       const o = osz(c, "sine", 160, huelle(c, d, 0, 1, 0.5), 0, 0.6);
@@ -199,6 +210,183 @@
       o.frequency.linearRampToValueAtTime(900, 0.1);
       o.frequency.linearRampToValueAtTime(200, 0.22);
       o.frequency.linearRampToValueAtTime(700, 0.35);
+    } },
+    // ---------------- 40 weitere Sounds ----------------
+    // Drums
+    { id: "kickHart", name: "Bassdrum hart", art: "drum", dauer: 0.4, bau(c, d) {
+      const o = osz(c, "sine", 170, huelle(c, d, 0, 1, 0.3), 0, 0.4);
+      o.frequency.exponentialRampToValueAtTime(50, 0.08);
+      rauschen(c, filt(c, "highpass", 3000, 0.7, huelle(c, d, 0, 0.5, 0.008, 0.001)), 0, 0.02);
+    } },
+    { id: "kickWeich", name: "Bassdrum weich", art: "drum", dauer: 0.4, bau(c, d) {
+      const o = osz(c, "sine", 100, filt(c, "lowpass", 600, 0.7, huelle(c, d, 0, 0.8, 0.3, 0.004)), 0, 0.4);
+      o.frequency.exponentialRampToValueAtTime(50, 0.1);
+    } },
+    { id: "kickDist", name: "Bassdrum verzerrt", art: "drum", dauer: 0.6, bau(c, d) {
+      const o = osz(c, "sine", 140, saett(c, 6, filt(c, "lowpass", 3000, 0.7, huelle(c, d, 0, 0.8, 0.5))), 0, 0.6);
+      o.frequency.exponentialRampToValueAtTime(45, 0.15);
+    } },
+    { id: "kickSub", name: "Sub-Boom", art: "drum", dauer: 2, bau(c, d) {
+      const o = osz(c, "sine", 70, huelle(c, d, 0, 1, 1.8, 0.005), 0, 2);
+      o.frequency.exponentialRampToValueAtTime(38, 0.4);
+    } },
+    { id: "snare808", name: "808-Snare", art: "drum", dauer: 0.3, bau(c, d) {
+      osz(c, "triangle", 238, huelle(c, d, 0, 0.5, 0.15), 0, 0.2);
+      osz(c, "sine", 476, huelle(c, d, 0, 0.3, 0.1), 0, 0.15);
+      rauschen(c, filt(c, "highpass", 2000, 0.7, huelle(c, d, 0, 0.6, 0.18)), 0, 0.25);
+    } },
+    { id: "snareBesen", name: "Snare Besen", art: "drum", dauer: 0.45, bau(c, d) {
+      rauschen(c, filt(c, "bandpass", 4000, 0.5, huelle(c, d, 0, 0.45, 0.35, 0.03)), 0, 0.45);
+    } },
+    { id: "snareGross", name: "Snare groß", art: "drum", dauer: 0.6, bau(c, d) {
+      rauschen(c, filt(c, "highpass", 900, 0.7, huelle(c, d, 0, 0.9, 0.45)), 0, 0.55);
+      const o = osz(c, "triangle", 180, huelle(c, d, 0, 0.7, 0.2), 0, 0.3);
+      o.frequency.exponentialRampToValueAtTime(120, 0.15);
+    } },
+    { id: "snareKurz", name: "Snare kurz", art: "drum", dauer: 0.12, bau(c, d) {
+      rauschen(c, filt(c, "highpass", 3000, 0.7, huelle(c, d, 0, 0.7, 0.07, 0.001)), 0, 0.1);
+      const o = osz(c, "triangle", 330, huelle(c, d, 0, 0.5, 0.05, 0.001), 0, 0.08);
+      o.frequency.exponentialRampToValueAtTime(250, 0.05);
+    } },
+    { id: "tomMitte", name: "Tom mittel", art: "drum", dauer: 0.5, bau(c, d) {
+      const o = osz(c, "sine", 190, huelle(c, d, 0, 0.95, 0.4), 0, 0.5);
+      o.frequency.exponentialRampToValueAtTime(125, 0.3);
+      rauschen(c, filt(c, "bandpass", 750, 1, huelle(c, d, 0, 0.2, 0.03)), 0, 0.05);
+    } },
+    // Becken und Hi-Hats
+    { id: "hatPedal", name: "Hi-Hat Pedal", art: "becken", dauer: 0.06, bau(c, d) { metall(c, d, 0, 0.025, 0.6); } },
+    { id: "hatTicker", name: "Hi-Hat Ticker", art: "becken", dauer: 0.05, bau(c, d) {
+      rauschen(c, filt(c, "highpass", 10000, 0.7, huelle(c, d, 0, 0.6, 0.02, 0.001)), 0, 0.04);
+    } },
+    { id: "hatHalb", name: "Hi-Hat halboffen", art: "becken", dauer: 0.3, bau(c, d) { metall(c, d, 0, 0.2, 0.65); } },
+    { id: "ride", name: "Ride-Becken", art: "becken", dauer: 1.4, bau(c, d) {
+      metall(c, d, 0, 0.9, 0.3);
+      osz(c, "sine", 1900, huelle(c, d, 0, 0.15, 1.1), 0, 1.3);
+      osz(c, "sine", 2850, huelle(c, d, 0, 0.1, 0.8), 0, 1);
+    } },
+    { id: "splash", name: "Splash", art: "becken", dauer: 0.8, bau(c, d) {
+      metall(c, d, 0, 0.6, 0.5);
+      rauschen(c, filt(c, "highpass", 6000, 0.7, huelle(c, d, 0, 0.3, 0.5, 0.001)), 0, 0.7);
+    } },
+    { id: "china", name: "China-Becken", art: "becken", dauer: 1.4, bau(c, d) {
+      rauschen(c, filt(c, "bandpass", 3500, 0.7, saett(c, 4, huelle(c, d, 0, 0.45, 1.2, 0.001))), 0, 1.3);
+      metall(c, d, 0, 1, 0.3);
+    } },
+    { id: "beckenRueck", name: "Becken rückwärts", art: "becken", dauer: 1.4, bau(c, d) {
+      const g = c.createGain();
+      g.gain.setValueAtTime(0.0001, 0);
+      g.gain.exponentialRampToValueAtTime(0.8, 1.2);
+      g.gain.linearRampToValueAtTime(0.0001, 1.3);
+      g.connect(d);
+      const bp = filt(c, "bandpass", 4000, 0.6, g);
+      bp.frequency.exponentialRampToValueAtTime(9000, 1.2);
+      rauschen(c, filt(c, "highpass", 4000, 0.7, bp), 0, 1.4);
+    } },
+    // Percussion
+    { id: "bongoH", name: "Bongo hoch", art: "perc", dauer: 0.18, bau(c, d) {
+      const o = osz(c, "sine", 480, huelle(c, d, 0, 0.8, 0.12, 0.001), 0, 0.18);
+      o.frequency.exponentialRampToValueAtTime(420, 0.03);
+    } },
+    { id: "bongoT", name: "Bongo tief", art: "perc", dauer: 0.25, bau(c, d) {
+      const o = osz(c, "sine", 320, huelle(c, d, 0, 0.8, 0.18, 0.001), 0, 0.25);
+      o.frequency.exponentialRampToValueAtTime(280, 0.04);
+    } },
+    { id: "clave", name: "Clave", art: "perc", dauer: 0.08, bau(c, d) { osz(c, "sine", 2500, huelle(c, d, 0, 0.7, 0.05, 0.001), 0, 0.08); } },
+    { id: "holzblock", name: "Holzblock", art: "perc", dauer: 0.12, bau(c, d) {
+      osz(c, "sine", 1000, filt(c, "bandpass", 1000, 8, huelle(c, d, 0, 0.9, 0.08, 0.001)), 0, 0.12);
+      osz(c, "triangle", 1500, huelle(c, d, 0, 0.15, 0.03, 0.001), 0, 0.05);
+    } },
+    { id: "triangel", name: "Triangel", art: "perc", dauer: 1.3, bau(c, d) {
+      osz(c, "sine", 4200, huelle(c, d, 0, 0.3, 1.2, 0.001), 0, 1.3);
+      osz(c, "sine", 4200 * 2.32, huelle(c, d, 0, 0.1, 0.6, 0.001), 0, 0.7);
+    } },
+    { id: "tamburin", name: "Tamburin", art: "perc", dauer: 0.3, bau(c, d) {
+      [0, 0.018, 0.034].forEach((v, i) => rauschen(c, filt(c, "bandpass", 7000, 1.2, huelle(c, d, v, 0.5 - i * 0.1, 0.12, 0.001)), v, 0.15));
+      metall(c, d, 0, 0.22, 0.25);
+    } },
+    { id: "snap", name: "Fingerschnipsen", art: "perc", dauer: 0.08, bau(c, d) {
+      rauschen(c, filt(c, "bandpass", 2200, 3, huelle(c, d, 0, 0.9, 0.04, 0.001)), 0, 0.06);
+      osz(c, "triangle", 1800, huelle(c, d, 0, 0.2, 0.02, 0.001), 0, 0.04);
+    } },
+    { id: "agogo", name: "Agogo", art: "perc", dauer: 0.4, bau(c, d) {
+      osz(c, "sine", 940, huelle(c, d, 0, 0.5, 0.3, 0.001), 0, 0.4);
+      osz(c, "sine", 940 * 2.4, huelle(c, d, 0, 0.2, 0.15, 0.001), 0, 0.2);
+    } },
+    { id: "timbale", name: "Timbale", art: "perc", dauer: 0.45, bau(c, d) {
+      const o = osz(c, "sine", 420, huelle(c, d, 0, 0.7, 0.3, 0.001), 0, 0.4);
+      o.frequency.exponentialRampToValueAtTime(400, 0.05);
+      rauschen(c, filt(c, "bandpass", 3000, 1, huelle(c, d, 0, 0.4, 0.15, 0.001)), 0, 0.2);
+      osz(c, "sine", 1100, huelle(c, d, 0, 0.1, 0.4, 0.001), 0, 0.45);
+    } },
+    // Töne und Bass (alle auf C gestimmt, damit der Tasten-Modus passt)
+    { id: "acid", name: "Acid-Bass (C)", art: "ton", dauer: 0.5, bau(c, d) {
+      const f = filt(c, "lowpass", 2500, 18, huelle(c, d, 0, 0.45, 0.4));
+      f.frequency.exponentialRampToValueAtTime(300, 0.25);
+      osz(c, "sawtooth", hz(36), f, 0, 0.5);
+    } },
+    { id: "reese", name: "Reese-Bass (C)", art: "ton", dauer: 1.3, bau(c, d) {
+      const f = filt(c, "lowpass", 500, 1, huelle(c, d, 0, 0.5, 1.2, 0.02));
+      osz(c, "sawtooth", hz(36) * 0.99, f, 0, 1.3);
+      osz(c, "sawtooth", hz(36) * 1.01, f, 0, 1.3);
+    } },
+    { id: "wobble", name: "Wobble-Bass (C)", art: "ton", dauer: 1.5, bau(c, d) {
+      const f = filt(c, "lowpass", 600, 8, huelle(c, d, 0, 0.5, 1.4, 0.01));
+      lfo(c, 4, 450, f.frequency, 1.5);
+      osz(c, "sawtooth", hz(36), f, 0, 1.5);
+      osz(c, "square", hz(36) * 0.5, f, 0, 1.5);
+    } },
+    { id: "orgel", name: "Orgel (C)", art: "ton", dauer: 1.1, bau(c, d) {
+      const g = huelle(c, d, 0, 0.18, 1, 0.01);
+      [[48, 1], [60, 0.8], [67, 0.6], [72, 0.5]].forEach(([m, l]) => {
+        const lg = c.createGain();
+        lg.gain.value = l;
+        lg.connect(g);
+        osz(c, "sine", hz(m), lg, 0, 1.1);
+      });
+    } },
+    { id: "epiano", name: "E-Piano (Cmaj7)", art: "ton", dauer: 1.6, bau(c, d) {
+      [48, 52, 55, 59].forEach((m, k) => {
+        const t = k * 0.012;
+        osz(c, "sine", hz(m), huelle(c, d, t, 0.2, 1.4, 0.005), t, 1.5);
+        osz(c, "triangle", hz(m + 12), huelle(c, d, t, 0.05, 0.4, 0.003), t, 0.5);
+      });
+    } },
+    { id: "streicher", name: "Streicher (Cm)", art: "ton", dauer: 2.4, bau(c, d) { akkord(c, d, [48, 51, 55, 60], "sawtooth", 0.12, 1.8, 0.45, 2000); } },
+    { id: "blaeser", name: "Bläser (C)", art: "ton", dauer: 0.65, bau(c, d) { akkord(c, d, [48, 52, 55, 60], "sawtooth", 0.18, 0.55, 0.03, 800, 2200); } },
+    { id: "marimba", name: "Marimba (C)", art: "ton", dauer: 0.6, bau(c, d) {
+      osz(c, "sine", hz(60), huelle(c, d, 0, 0.7, 0.5, 0.002), 0, 0.6);
+      osz(c, "sine", hz(60) * 4, huelle(c, d, 0, 0.2, 0.08, 0.001), 0, 0.1);
+    } },
+    { id: "supersaw", name: "Supersaw (C)", art: "ton", dauer: 1, bau(c, d) {
+      const f = filt(c, "lowpass", 4000, 0.7, huelle(c, d, 0, 0.25, 0.9, 0.01));
+      [0.985, 0.993, 1, 1.007, 1.015].forEach((v) => osz(c, "sawtooth", hz(60) * v, f, 0, 1));
+    } },
+    { id: "chip", name: "Chip-Ton (C)", art: "ton", dauer: 0.4, bau(c, d) { osz(c, "square", hz(72), huelle(c, d, 0, 0.3, 0.35, 0.002), 0, 0.4); } },
+    // Effekte
+    { id: "impact", name: "Einschlag", art: "fx", dauer: 1.6, bau(c, d) {
+      const o = osz(c, "sine", 90, huelle(c, d, 0, 1, 1.5, 0.002), 0, 1.6);
+      o.frequency.exponentialRampToValueAtTime(30, 1.2);
+      rauschen(c, filt(c, "lowpass", 1200, 0.7, huelle(c, d, 0, 0.6, 0.8, 0.001)), 0, 1);
+    } },
+    { id: "downlifter", name: "Rauschen runter", art: "fx", dauer: 1.5, bau(c, d) {
+      const f = filt(c, "bandpass", 6000, 3, huelle(c, d, 0, 0.7, 1.4, 0.01));
+      f.frequency.exponentialRampToValueAtTime(200, 1.4);
+      rauschen(c, f, 0, 1.5);
+    } },
+    { id: "blub", name: "Blubb", art: "fx", dauer: 0.16, bau(c, d) {
+      const o = osz(c, "sine", 300, huelle(c, d, 0, 0.7, 0.12, 0.002), 0, 0.16);
+      o.frequency.exponentialRampToValueAtTime(1200, 0.08);
+    } },
+    { id: "tapestopp", name: "Band-Stopp", art: "fx", dauer: 1, bau(c, d) {
+      const f = filt(c, "lowpass", 1800, 0.7, huelle(c, d, 0, 0.3, 0.9, 0.005));
+      [48, 55, 60].forEach((m) => {
+        const o = osz(c, "sawtooth", hz(m), f, 0, 1);
+        o.frequency.exponentialRampToValueAtTime(hz(m) * 0.15, 0.8);
+      });
+    } },
+    { id: "sirene", name: "Sirene", art: "fx", dauer: 1.8, bau(c, d) {
+      const o = osz(c, "square", 600, filt(c, "lowpass", 2500, 0.7, huelle(c, d, 0, 0.25, 1.6, 0.05)), 0, 1.8);
+      lfo(c, 2.5, 250, o.frequency, 1.8);
     } }
   ];
   const KIT = ["kick", "kick808", "snare", "clap", "hatC", "hatO", "rim", "shaker", "tomL", "tomH", "cowbell", "crash", "bass", "stab", "pluck", "zap"];
@@ -1268,7 +1456,8 @@
       liste.forEach((s) => { const o = document.createElement("option"); o.value = s.id; o.textContent = s.name; g.appendChild(o); });
       auswahl.appendChild(g);
     };
-    gruppe("Eingebaut", EINGEBAUT);
+    [["drum", "Drums"], ["becken", "Becken & Hi-Hats"], ["perc", "Percussion"], ["ton", "Töne & Bass"], ["fx", "Effekte"]]
+      .forEach(([art, titel]) => gruppe(titel, EINGEBAUT.filter((s) => s.art === art)));
     gruppe("Eigene", eigene);
     if (!sampleInfo(part.sample)) { const o = document.createElement("option"); o.value = part.sample; o.textContent = "(fehlt)"; auswahl.appendChild(o); }
     auswahl.value = part.sample;
