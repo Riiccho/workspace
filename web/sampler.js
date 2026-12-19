@@ -1317,7 +1317,7 @@
   async function eigenesLoeschen() {
     const part = aktPattern().parts[gewaehlt];
     const s = eigene.find((x) => x.id === part.sample);
-    if (!s || !confirm(`Eigenes Sample „${s.name}“ löschen?`)) return;
+    if (!s) return;
     try { await idbAktion("raus", s.id); } catch (e) { /* trotzdem aus der Liste */ }
     eigene = eigene.filter((x) => x.id !== s.id);
     puffer.delete(s.id);
@@ -1401,6 +1401,7 @@
     #sampler-screen .pw-knopf[aria-pressed="true"] { background: linear-gradient(#2ee6c5, #1fb89c); color: #06231d; }
     #sampler-screen .pw-knopf.pw-rec[aria-pressed="true"] { background: linear-gradient(#ff5a4e, #d93a2f); color: #fff; }
     #sampler-screen .pw-knopf.pw-gross { min-width: 64px; font-size: .95rem; }
+    #sampler-screen .pw-knopf.pw-frage { background: linear-gradient(#ff5a4e, #c62f25); color: #fff; }
     #sampler-screen .pw-knopf.pw-warte { outline: 2px dashed #ffb340; outline-offset: 1px; }
     #sampler-screen .pw-feld { background: #15171b; color: #e9edf2; border: 1px solid #000; border-radius: 6px; padding: 6px; font: inherit;
       font-size: .85rem; min-height: 34px; width: auto; }
@@ -1467,6 +1468,7 @@
       <div class="pw-reihe">
         <button id="pw-play" type="button" class="pw-knopf pw-gross" aria-pressed="false" title="Leertaste">▶ Start</button>
         <button id="pw-rec" type="button" class="pw-knopf pw-rec pw-gross" aria-pressed="false" title="4 Klicks einzählen, dann im Takt auf die Pads tippen">● Aufnahme</button>
+        <button id="pw-beat-loeschen" type="button" class="pw-knopf" title="Alle Steps in diesem Pattern löschen">🗑 Beat löschen</button>
         <span class="pw-etikett">BPM</span>
         <button id="pw-bpm-minus" type="button" class="pw-knopf" aria-label="Tempo langsamer">−</button>
         <input id="pw-bpm" class="pw-feld" type="number" min="60" max="200" inputmode="numeric" aria-label="Tempo in BPM">
@@ -1904,6 +1906,42 @@
     renderLcd();
   }
 
+  // ---------------------------------------------------------------- Sicherheitsfrage ohne Browser-Dialog
+  // Erstes Tippen: Knopf zeigt „Wirklich? Nochmal tippen“. Zweites Tippen (innerhalb 4 s): Aktion.
+  // (confirm() wird in manchen Vorschau-Fenstern und Apps blockiert, dann passierte vorher gar nichts.)
+  function sicherFragen(knopf, frage, aktion) {
+    if (knopf.dataset.fragt === "1") {
+      clearTimeout(knopf._frageTimer);
+      knopf.dataset.fragt = "";
+      knopf.textContent = knopf.dataset.text;
+      knopf.classList.remove("pw-frage");
+      aktion();
+      return;
+    }
+    knopf.dataset.text = knopf.textContent;
+    knopf.dataset.fragt = "1";
+    knopf.textContent = "Wirklich? Nochmal tippen";
+    knopf.classList.add("pw-frage");
+    meldung(frage);
+    knopf._frageTimer = setTimeout(() => {
+      knopf.dataset.fragt = "";
+      knopf.textContent = knopf.dataset.text;
+      knopf.classList.remove("pw-frage");
+    }, 4000);
+  }
+
+  // ganzen Beat (alle Steps im Pattern) löschen; Sounds und Einstellungen bleiben
+  function beatLoeschen() {
+    if (lauf.rec.phase !== "aus") aufnahmeEnde("");
+    lauf.skip.clear();
+    aktPattern().parts.forEach((part) => { part.steps = ".".repeat(MAX_STEPS); part.toene = ""; part.mute = false; });
+    soloPart = null;
+    try { localStorage.setItem(KEY, JSON.stringify(daten)); } catch (e) { /* speichern() versucht es nochmal */ }
+    speichern();
+    renderAlles();
+    meldung(`Beat in Pattern ${daten.aktiv + 1} gelöscht. Du kannst neu anfangen.`);
+  }
+
   // ---------------------------------------------------------------- Bedienung
   async function padDruck(k) {
     if (!(await audioBereit())) return;
@@ -2041,14 +2079,13 @@
     meldung(`Steps von Pad ${gewaehlt + 1} gelöscht.`);
   });
 
-  $("pw-pad-loeschen").addEventListener("click", () => {
-    if (!confirm(`Pad ${gewaehlt + 1} komplett löschen? Sound, Steps und Einstellungen sind dann weg.`)) return;
+  $("pw-pad-loeschen").addEventListener("click", (e) => sicherFragen(e.currentTarget, `Pad ${gewaehlt + 1} komplett löschen? Dann nochmal tippen.`, () => {
     aktPattern().parts[gewaehlt] = Object.assign(neuerPart(gewaehlt), { sample: "", gruppe: "" });
     if (soloPart === gewaehlt) soloPart = null;
     speichern();
     renderAlles();
     meldung(`Pad ${gewaehlt + 1} ist jetzt leer. Unter „Sample“ kannst du einen neuen Sound draufpacken.`);
-  });
+  }));
 
   $("pw-fx").addEventListener("change", (e) => { const p = aktPattern(); p.fx.art = e.target.value; if (bus) fxBauen(bus, p.fx, p.bpm); speichern(); renderFx(); });
   $("pw-fx-zeit").addEventListener("change", (e) => { const p = aktPattern(); p.fx.zeit = e.target.value; if (bus) fxBauen(bus, p.fx, p.bpm); speichern(); });
@@ -2066,34 +2103,33 @@
   $("pw-mikro").addEventListener("click", mikroUmschalten);
   $("pw-datei-knopf").addEventListener("click", () => $("pw-datei").click());
   $("pw-datei").addEventListener("change", (e) => { dateiLaden(e.target.files[0]); e.target.value = ""; });
-  $("pw-eigen-loeschen").addEventListener("click", eigenesLoeschen);
+  $("pw-eigen-loeschen").addEventListener("click", (e) => {
+    const s = eigene.find((x) => x.id === aktPattern().parts[gewaehlt].sample);
+    if (s) sicherFragen(e.currentTarget, `Eigenes Sample „${s.name}“ löschen? Dann nochmal tippen.`, eigenesLoeschen);
+  });
+  $("pw-beat-loeschen").addEventListener("click", (e) => sicherFragen(e.currentTarget, "Ganzen Beat in diesem Pattern löschen? Dann nochmal tippen.", beatLoeschen));
 
   $("pw-name").addEventListener("input", (e) => { aktPattern().name = e.target.value.slice(0, 12) || "Ohne Name"; speichern(); renderLcd(); });
   $("pw-name").addEventListener("change", () => renderPatterns());
   $("pw-kopieren").addEventListener("click", () => {
     const ziel = Number($("pw-kopie-ziel").value);
     if (!Number.isInteger(ziel)) return;
-    if (!confirm(`Pattern ${daten.aktiv + 1} nach Pattern ${ziel + 1} kopieren? Pattern ${ziel + 1} wird überschrieben.`)) return;
+    sicherFragen($("pw-kopieren"), `Pattern ${ziel + 1} wird überschrieben. Dann nochmal tippen.`, () => kopieren(ziel));
+  });
+  function kopieren(ziel) {
     daten.pattern[ziel] = normPattern(JSON.parse(JSON.stringify(aktPattern())));
     speichern();
     renderPatterns();
     meldung(`Kopiert nach Pattern ${ziel + 1}.`);
-  });
-  $("pw-pattern-leeren").addEventListener("click", () => {
-    if (!confirm("Alle Steps in diesem Pattern löschen? Sounds und Einstellungen bleiben.")) return;
-    aktPattern().parts.forEach((part) => { part.steps = ".".repeat(MAX_STEPS); part.toene = ""; });
-    speichern();
-    renderAlles();
-    meldung("Pattern geleert.");
-  });
-  $("pw-demos").addEventListener("click", () => {
-    if (!confirm("Pattern 1 bis 4 wieder auf die Demo-Beats setzen? Deine Änderungen dort gehen verloren.")) return;
+  }
+  $("pw-pattern-leeren").addEventListener("click", (e) => sicherFragen(e.currentTarget, "Alle Steps in diesem Pattern löschen? Dann nochmal tippen.", beatLoeschen));
+  $("pw-demos").addEventListener("click", (e) => sicherFragen(e.currentTarget, "Pattern 1 bis 4 auf die Demo-Beats zurücksetzen? Dann nochmal tippen.", () => {
     demos().forEach((p, i) => { daten.pattern[i] = p; });
     if (bus) fxBauen(bus, aktPattern().fx, aktPattern().bpm);
     speichern();
     renderAlles();
     meldung("Demos 1–4 sind zurück.");
-  });
+  }));
   $("pw-wav").addEventListener("click", exportieren);
 
   $("pw-kaufen").addEventListener("click", async () => {
