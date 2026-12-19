@@ -1,0 +1,169 @@
+/* Pad-Werk im Look des ausgerüsteten Designs.
+   sampler.js bringt seinen eigenen dunklen Geräte-Look mit (der bleibt im Standard-Design).
+   Diese Regeln zielen genauer (body[data-design] …) und gewinnen deshalb bei allen anderen Designs.
+   Jedes Design setzt nur Farben (--pw-…), die Regeln unten verteilen sie auf das Gerät. */
+
+body[data-design="nacht"] #sampler-screen {
+  --pw-geraet: radial-gradient(circle at top, #1c2550, #0f1528 75%);
+  --pw-text: #e6e9f2; --pw-leise: #98a2b8; --pw-rand: #2a3350; --pw-rand-leise: rgba(124, 140, 255, 0.18);
+  --pw-akzent: #7c8cff; --pw-auf-akzent: #0b1020; --pw-akzent2: #ffd666; --pw-auf-akzent2: #3a2f0c;
+  --pw-lcd: #0b1020; --pw-lcd-text: #b4beff; --pw-lcd-glanz: 0 0 6px rgba(124, 140, 255, 0.7);
+  --pw-knopf: linear-gradient(#2d3878, #222a5a); --pw-knopf-schatten: 0 2px 0 #0b1020; --pw-feld: #0f1528;
+  --pw-pad: radial-gradient(circle at 50% 35%, #2d3878, #1c2440); --pw-pad-dunkel: #1c2440;
+  --pw-step: #1c2440; --pw-step-takt: #27325a; --pw-panel: rgba(0, 0, 0, 0.22); --pw-wert: #ffd666;
+  --pw-schatten: 0 0 30px rgba(124, 140, 255, 0.25);
+}
+
+body[data-design="neon"] #sampler-screen {
+  --pw-geraet:
+    repeating-linear-gradient(0deg, rgba(255, 43, 214, 0.08) 0 1px, transparent 1px 28px),
+    repeating-linear-gradient(90deg, rgba(0, 229, 255, 0.08) 0 1px, transparent 1px 28px), #0d0520;
+  --pw-text: #f5eaff; --pw-leise: #b79ad6; --pw-rand: #00e5ff; --pw-rand-leise: rgba(255, 43, 214, 0.35);
+  --pw-akzent: #ff2bd6; --pw-auf-akzent: #05010d; --pw-akzent2: #00e5ff; --pw-auf-akzent2: #05010d;
+  --pw-lcd: #05010d; --pw-lcd-text: #39ffb0; --pw-lcd-glanz: 0 0 8px rgba(57, 255, 176, 0.8);
+  --pw-knopf: #160a33; --pw-knopf-schatten: 0 0 10px rgba(255, 43, 214, 0.45); --pw-feld: #05010d;
+  --pw-pad: radial-gradient(circle at 50% 35%, #26104f, #0d0520); --pw-pad-dunkel: #0d0520;
+  --pw-step: #160a33; --pw-step-takt: #26104f; --pw-panel: rgba(255, 43, 214, 0.06); --pw-wert: #ffe600;
+  --pw-schatten: 0 0 24px rgba(0, 229, 255, 0.45);
+}
+
+body[data-design="papier"] #sampler-screen {
+  --pw-geraet:
+    repeating-linear-gradient(0deg, rgba(29, 78, 216, 0.13) 0 1px, transparent 1px 24px),
+    repeating-linear-gradient(90deg, rgba(29, 78, 216, 0.13) 0 1px, transparent 1px 24px), #fffdf5;
+  --pw-text: #2b2a33; --pw-leise: #6f6a5c; --pw-rand: #2b2a33; --pw-rand-leise: #b9c6dc;
+  --pw-akzent: #1d4ed8; --pw-auf-akzent: #ffffff; --pw-akzent2: #fde047; --pw-auf-akzent2: #2b2a33;
+  --pw-lcd: #fff6c9; --pw-lcd-text: #1e3a8a; --pw-lcd-glanz: none;
+  --pw-knopf: #f4eed9; --pw-knopf-schatten: 2px 2px 0 rgba(43, 42, 51, 0.25); --pw-feld: #fffdf5;
+  --pw-pad: #ffffff; --pw-pad-dunkel: #fffdf5;
+  --pw-step: #fffdf5; --pw-step-takt: #e6ecfb; --pw-panel: rgba(29, 78, 216, 0.05); --pw-wert: #b3261e;
+  --pw-schatten: 5px 7px 0 rgba(43, 42, 51, 0.18);
+}
+
+body[data-design="comic"] #sampler-screen {
+  --pw-geraet: radial-gradient(rgba(17, 17, 17, 0.18) 1.5px, transparent 1.6px) 0 0 / 14px 14px, #ffd60a;
+  --pw-text: #111111; --pw-leise: #333333; --pw-rand: #111111; --pw-rand-leise: #111111;
+  --pw-akzent: #ff3b30; --pw-auf-akzent: #111111; --pw-akzent2: #1e90ff; --pw-auf-akzent2: #ffffff;
+  --pw-lcd: #ffffff; --pw-lcd-text: #111111; --pw-lcd-glanz: none;
+  --pw-knopf: #ffffff; --pw-knopf-schatten: 3px 3px 0 #111111; --pw-feld: #ffffff;
+  --pw-pad: #ffffff; --pw-pad-dunkel: #ffffff;
+  --pw-step: #ffffff; --pw-step-takt: #7ee0ff; --pw-panel: rgba(255, 255, 255, 0.65); --pw-wert: #b3001b;
+  --pw-schatten: 8px 8px 0 #111111;
+}
+
+body[data-design="terminal"] #sampler-screen {
+  --pw-geraet: repeating-linear-gradient(0deg, rgba(51, 255, 102, 0.07) 0 1px, transparent 1px 3px), #000000;
+  --pw-text: #33ff66; --pw-leise: #1faa44; --pw-rand: #33ff66; --pw-rand-leise: #1faa44;
+  --pw-akzent: #33ff66; --pw-auf-akzent: #000000; --pw-akzent2: #cccc33; --pw-auf-akzent2: #000000;
+  --pw-lcd: #000000; --pw-lcd-text: #33ff66; --pw-lcd-glanz: 0 0 6px rgba(51, 255, 102, 0.7);
+  --pw-knopf: #000000; --pw-knopf-schatten: none; --pw-feld: #000000;
+  --pw-pad: #000000; --pw-pad-dunkel: #000000;
+  --pw-step: #000000; --pw-step-takt: #06310f; --pw-panel: transparent; --pw-wert: #cccc33;
+  --pw-schatten: 0 0 18px rgba(51, 255, 102, 0.25);
+}
+
+body[data-design="gameboy"] #sampler-screen {
+  --pw-geraet: repeating-linear-gradient(0deg, rgba(15, 56, 15, 0.09) 0 2px, transparent 2px 4px), #8bac0f;
+  --pw-text: #0f380f; --pw-leise: #1f4a1f; --pw-rand: #0f380f; --pw-rand-leise: #306230;
+  --pw-akzent: #0f380f; --pw-auf-akzent: #9bbc0f; --pw-akzent2: #306230; --pw-auf-akzent2: #cfe38a;
+  --pw-lcd: #9bbc0f; --pw-lcd-text: #0f380f; --pw-lcd-glanz: none;
+  --pw-knopf: #9bbc0f; --pw-knopf-schatten: 3px 3px 0 #306230; --pw-feld: #cfe38a;
+  --pw-pad: #9bbc0f; --pw-pad-dunkel: #8bac0f;
+  --pw-step: #9bbc0f; --pw-step-takt: #cfe38a; --pw-panel: rgba(15, 56, 15, 0.08); --pw-wert: #0f380f;
+  --pw-schatten: 0 0 0 4px #0f380f, 8px 8px 0 #306230;
+}
+
+body[data-design="zeitung"] #sampler-screen {
+  --pw-geraet: #ffffff;
+  --pw-text: #111111; --pw-leise: #555555; --pw-rand: #111111; --pw-rand-leise: #111111;
+  --pw-akzent: #111111; --pw-auf-akzent: #f4f1ea; --pw-akzent2: #8a1c10; --pw-auf-akzent2: #ffffff;
+  --pw-lcd: #f4f1ea; --pw-lcd-text: #111111; --pw-lcd-glanz: none;
+  --pw-knopf: #f4f1ea; --pw-knopf-schatten: none; --pw-feld: #ffffff;
+  --pw-pad: #ffffff; --pw-pad-dunkel: #f4f1ea;
+  --pw-step: #ffffff; --pw-step-takt: #e3dece; --pw-panel: transparent; --pw-wert: #8a1c10;
+  --pw-schatten: none;
+}
+
+body[data-design="zucker"] #sampler-screen {
+  --pw-geraet: linear-gradient(180deg, #fff0f7, #e8f0ff);
+  --pw-text: #5b2a6e; --pw-leise: #a070b0; --pw-rand: #ffb3d4; --pw-rand-leise: #ffd6ea;
+  --pw-akzent: #ff5fa2; --pw-auf-akzent: #3b0d33; --pw-akzent2: #7c4dff; --pw-auf-akzent2: #ffffff;
+  --pw-lcd: #ffffff; --pw-lcd-text: #c2255c; --pw-lcd-glanz: none;
+  --pw-knopf: #ffffff; --pw-knopf-schatten: 0 4px 0 #ffb3d4; --pw-feld: #ffffff;
+  --pw-pad: radial-gradient(circle at 50% 35%, #ffffff, #ffe4f1); --pw-pad-dunkel: #ffe4f1;
+  --pw-step: #ffffff; --pw-step-takt: #ffe4f1; --pw-panel: rgba(255, 255, 255, 0.6); --pw-wert: #7c4dff;
+  --pw-schatten: 0 10px 0 #ffb3d4;
+}
+
+body[data-design="glas"] #sampler-screen {
+  --pw-geraet: rgba(40, 10, 60, 0.42);
+  --pw-text: #ffffff; --pw-leise: rgba(255, 255, 255, 0.9); --pw-rand: rgba(255, 255, 255, 0.5); --pw-rand-leise: rgba(255, 255, 255, 0.25);
+  --pw-akzent: #ffffff; --pw-auf-akzent: #b4307a; --pw-akzent2: #ffe9d6; --pw-auf-akzent2: #7c2d92;
+  --pw-lcd: rgba(0, 0, 0, 0.25); --pw-lcd-text: #ffffff; --pw-lcd-glanz: 0 0 6px rgba(255, 255, 255, 0.6);
+  --pw-knopf: rgba(255, 255, 255, 0.12); --pw-knopf-schatten: 0 4px 12px rgba(60, 20, 80, 0.25); --pw-feld: rgba(0, 0, 0, 0.25);
+  --pw-pad: rgba(255, 255, 255, 0.1); --pw-pad-dunkel: rgba(255, 255, 255, 0.06);
+  --pw-step: rgba(255, 255, 255, 0.08); --pw-step-takt: rgba(255, 255, 255, 0.16); --pw-panel: rgba(0, 0, 0, 0.15); --pw-wert: #ffe9d6;
+  --pw-schatten: 0 20px 50px rgba(60, 20, 80, 0.35);
+}
+
+/* Hip-Hop (80er): ein Ghettoblaster – schwarzes Gehäuse, Chrom-Knöpfe, Rot, Gelb und Blau */
+body[data-design="hiphop"] #sampler-screen {
+  --pw-geraet: linear-gradient(180deg, #2b2b2f, #151517);
+  --pw-text: #f3f3f3; --pw-leise: #b5b5b5; --pw-rand: #111111; --pw-rand-leise: #3a3a3e;
+  --pw-akzent: #ffe14d; --pw-auf-akzent: #111111; --pw-akzent2: #e3261b; --pw-auf-akzent2: #ffffff;
+  --pw-lcd: #111111; --pw-lcd-text: #ffe14d; --pw-lcd-glanz: 0 0 6px rgba(255, 225, 77, 0.6);
+  --pw-knopf: linear-gradient(#ededed, #a9a9a9); --pw-knopf-text: #111111; --pw-knopf-schatten: 3px 3px 0 #111111; --pw-feld: #111111;
+  --pw-pad: radial-gradient(circle at 50% 35%, #3a3a3e, #1d1d20); --pw-pad-dunkel: #1d1d20;
+  --pw-step: #26262a; --pw-step-takt: #36363b; --pw-panel: rgba(0, 0, 0, 0.3); --pw-wert: #2f8bff;
+  --pw-schatten: 9px 9px 0 #111111;
+}
+body[data-design="hiphop"] #sampler-screen .pw-logo b { color: #e3261b; }
+
+/* ---------- die Farben auf das Gerät verteilen ---------- */
+body[data-design] #sampler-screen .pw-geraet {
+  background: var(--pw-geraet); color: var(--pw-text);
+  border: var(--bw, 2px) solid var(--pw-rand); border-radius: var(--radius, 18px);
+  box-shadow: var(--pw-schatten); font-family: var(--font);
+}
+body[data-design="glas"] #sampler-screen .pw-geraet { backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
+body[data-design="zeitung"] #sampler-screen .pw-geraet { border-width: 1px 0; border-top: 4px double #111111; }
+body[data-design] #sampler-screen .pw-logo b { color: var(--pw-akzent); }
+body[data-design] #sampler-screen .pw-untertitel,
+body[data-design] #sampler-screen .pw-etikett,
+body[data-design] #sampler-screen .pw-hinweis { color: var(--pw-leise); }
+body[data-design] #sampler-screen .pw-lcd {
+  background: var(--pw-lcd); color: var(--pw-lcd-text); border-color: var(--pw-rand);
+  border-radius: var(--radius-s, 8px); text-shadow: var(--pw-lcd-glanz); box-shadow: none;
+}
+body[data-design] #sampler-screen .pw-knopf {
+  background: var(--pw-knopf); color: var(--pw-knopf-text, var(--pw-text)); border: 1px solid var(--pw-rand);
+  border-radius: var(--radius-s, 8px); box-shadow: var(--pw-knopf-schatten); font-family: inherit;
+}
+body[data-design] #sampler-screen .pw-knopf[aria-pressed="true"] { background: var(--pw-akzent); color: var(--pw-auf-akzent); }
+body[data-design] #sampler-screen .pw-knopf.pw-rec[aria-pressed="true"] { background: #e3261b; color: #ffffff; }
+body[data-design] #sampler-screen .pw-knopf.pw-warte { outline-color: var(--pw-akzent2); }
+body[data-design] #sampler-screen .pw-feld {
+  background: var(--pw-feld); color: var(--pw-text); border-color: var(--pw-rand); border-radius: var(--radius-s, 6px);
+}
+body[data-design] #sampler-screen .pw-pad {
+  background: var(--pw-pad); color: var(--pw-text); border-color: var(--pw-rand); border-radius: var(--radius-s, 10px);
+  box-shadow: inset 0 -5px 0 var(--pad-farbe), var(--pw-knopf-schatten); font-family: inherit;
+}
+body[data-design] #sampler-screen .pw-pad.pw-gewaehlt { outline-color: var(--pw-akzent); }
+body[data-design] #sampler-screen .pw-pad.pw-blitz { background: radial-gradient(circle at 50% 40%, var(--pad-farbe), var(--pw-pad-dunkel) 85%); }
+body[data-design] #sampler-screen .pw-step {
+  background: var(--pw-step); color: var(--pw-leise); border-color: var(--pw-rand); border-radius: var(--radius-s, 6px);
+}
+body[data-design] #sampler-screen .pw-step:nth-child(4n+1) { background: var(--pw-step-takt); }
+body[data-design] #sampler-screen .pw-step.pw-an { background: var(--pw-akzent); color: var(--pw-auf-akzent); }
+body[data-design] #sampler-screen .pw-step.pw-akzent { background: var(--pw-akzent2); color: var(--pw-auf-akzent2); }
+body[data-design] #sampler-screen .pw-step.pw-jetzt { box-shadow: inset 0 0 0 3px var(--pw-text); }
+body[data-design] #sampler-screen .pw-panel {
+  background: var(--pw-panel); border-color: var(--pw-rand-leise); border-radius: var(--radius-s, 12px);
+}
+body[data-design] #sampler-screen .pw-regler label { color: var(--pw-leise); }
+body[data-design] #sampler-screen .pw-wert { color: var(--pw-wert); }
+body[data-design] #sampler-screen input[type="range"] { accent-color: var(--pw-akzent); }
+body[data-design] #sampler-screen .pw-hilfe p,
+body[data-design] #sampler-screen .pw-hilfe li,
+body[data-design] #sampler-screen .pw-sperre p { color: var(--pw-text); }
