@@ -560,6 +560,81 @@
     return puffer.get(key);
   }
 
+  // ---------------------------------------------------------------- Zeit-Dehnen
+  // Macht ein Sample länger, OHNE die Tonhöhe zu ändern und OHNE es zu wiederholen.
+  // Verfahren (WSOLA): Das Sample wird in kleine, weich überblendete Stückchen (60 ms) zerlegt.
+  // Für die längere Fassung werden die Stückchen langsamer aus dem Original gelesen, aber im
+  // normalen Abstand wieder zusammengesetzt. Damit es nicht flattert, wird jedes Stückchen ein
+  // paar Millisekunden verschoben, bis es am besten an das vorherige passt.
+  const MAX_GEDEHNT_SEK = 12;
+  const dehnFaktor = (v) => Math.round((1 + Math.max(0, v - 1) * 7) * 4) / 4; // Länge 1 … 2  ->  1× … 8×
+  const dehnCache = new Map();
+
+  function dehnen(buf, faktor) {
+    const sr = buf.sampleRate;
+    const N = 2 * Math.round(sr * 0.03); // Stückchen-Länge ~60 ms
+    const hopAus = N / 2;
+    const hopEin = hopAus / faktor;
+    const tol = Math.round(sr * 0.012); // bis 12 ms verschieben
+    const len = buf.length;
+    const ziel = Math.min(Math.round(len * faktor), Math.round(sr * MAX_GEDEHNT_SEK));
+    const kanaele = Array.from({ length: buf.numberOfChannels }, (_, k) => buf.getChannelData(k));
+    const ref = kanaele[0];
+    const aus = kanaele.map(() => new Float32Array(ziel + N));
+    const summe = new Float32Array(ziel + N);
+    const fenster = new Float32Array(N);
+    for (let i = 0; i < N; i++) fenster[i] = 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / N);
+    const wert = (d, i) => (i >= 0 && i < len ? d[i] : 0);
+    let vorher = 0;
+    for (let k = 0, posAus = 0; posAus < ziel; k++, posAus += hopAus) {
+      const soll = Math.round(k * hopEin);
+      let best = soll;
+      if (k > 0) {
+        // natürliche Fortsetzung des vorigen Stückchens suchen
+        const natur = vorher + hopAus;
+        let bestWert = -Infinity;
+        for (let delta = -tol; delta <= tol; delta += 2) {
+          const kand = soll + delta;
+          if (kand < 0 || kand + N > len + N) continue;
+          let korr = 0;
+          for (let i = 0; i < hopAus; i += 4) korr += wert(ref, natur + i) * wert(ref, kand + i);
+          if (korr > bestWert) { bestWert = korr; best = kand; }
+        }
+      }
+      for (let i = 0; i < N; i++) {
+        const w = fenster[i];
+        summe[posAus + i] += w;
+        for (let c = 0; c < kanaele.length; c++) aus[c][posAus + i] += wert(kanaele[c], best + i) * w;
+      }
+      vorher = best;
+    }
+    const neu = ctx.createBuffer(kanaele.length, ziel, sr);
+    const blende = Math.min(Math.round(sr * 0.01), Math.floor(ziel / 2));
+    for (let c = 0; c < kanaele.length; c++) {
+      const d = neu.getChannelData(c);
+      for (let i = 0; i < ziel; i++) d[i] = summe[i] > 0.05 ? aus[c][i] / summe[i] : aus[c][i];
+      for (let i = 0; i < blende; i++) d[ziel - 1 - i] *= i / blende; // am Ende weich aus
+    }
+    return neu;
+  }
+
+  // gedehnter Puffer für einen Part (wird gemerkt, damit er nur einmal berechnet wird)
+  function gedehnterPuffer(id, rueckwaerts, faktor) {
+    const quelle = holePuffer(id, rueckwaerts);
+    if (!quelle || faktor <= 1) return quelle;
+    const key = `${id}|${rueckwaerts ? "r" : "v"}|${faktor}`;
+    if (!dehnCache.has(key)) {
+      if (dehnCache.size > 40) dehnCache.delete(dehnCache.keys().next().value);
+      dehnCache.set(key, dehnen(quelle, faktor));
+    }
+    return dehnCache.get(key);
+  }
+  // vorab berechnen, damit es beim Abspielen nicht hakt
+  function dehnenVorbereiten() {
+    if (!ctx || !soundsFertig) return;
+    aktPattern().parts.forEach((p) => { if (p.decay > 1.005) gedehnterPuffer(p.sample, p.reverse, dehnFaktor(p.decay)); });
+  }
+
   // Signalweg: Stimme -> Panorama -> trocken + Effekt-Anteil -> DJ-Filter -> Lautstärke -> Kompressor
   function baueBus(c) {
     const b = {
@@ -625,12 +700,12 @@
     bus.hp.frequency.setTargetAtTime(hp, t, 0.02);
   }
 
-  const schleifenSek = (v) => 0.5 + Math.pow(Math.max(0, v - 1), 2) * 9.5; // 1 … 2  ->  0,5 … 10 s
   const cutoffHz = (v) => 60 * Math.pow(300, v); // 60 Hz … 18 kHz
 
   // Spielt einen Part. velocity 0..1, ton = Halbtöne zusätzlich zur Tonhöhe des Parts.
   function stimme(b, part, zeit, velocity, ton) {
-    const buf = holePuffer(part.sample, part.reverse);
+    const gedehnt = part.decay > 1.005;
+    const buf = gedehnt ? gedehnterPuffer(part.sample, part.reverse, dehnFaktor(part.decay)) : holePuffer(part.sample, part.reverse);
     if (!buf) return;
     const c = b.c;
     const src = c.createBufferSource();
@@ -650,19 +725,11 @@
     const laut = Math.max(0.0002, part.level * velocity);
     const offset = part.start * buf.duration;
     const rest = (buf.duration - offset) / rate;
-    let len;
-    if (part.decay > 1.005) {
-      // länger als das Sample: Stück vom Startpunkt bis zum Ende als Schleife wiederholen
-      len = Math.max(rest, schleifenSek(part.decay));
-      src.loop = true;
-      src.loopStart = offset;
-      src.loopEnd = buf.duration;
-    } else {
-      len = part.decay >= 0.99 ? rest : Math.min(rest, 0.02 + part.decay * part.decay * 3);
-    }
+    // gedehnt: das ganze (längere) Sample spielen
+    const len = gedehnt || part.decay >= 0.99 ? rest : Math.min(rest, 0.02 + part.decay * part.decay * 3);
     amp.gain.setValueAtTime(laut, zeit);
-    if (len < rest || src.loop) {
-      amp.gain.setValueAtTime(laut, zeit + len * (src.loop ? 0.7 : 0.3));
+    if (len < rest) {
+      amp.gain.setValueAtTime(laut, zeit + len * 0.3);
       amp.gain.exponentialRampToValueAtTime(0.0005, zeit + len);
     }
     letzter.connect(amp);
@@ -742,6 +809,7 @@
         await soundsBauen();
         await eigeneLaden();
         soundsFertig = true;
+        setTimeout(dehnenVorbereiten, 50);
         meldung("Bereit. Tipp auf ein Pad!");
       } catch (e) {
         meldung("Fehler beim Bauen der Sounds: " + (e.message || e));
@@ -774,7 +842,7 @@
           lauf.warte = null;
           speichern();
           fxBauen(bus, aktPattern().fx, aktPattern().bpm);
-          setTimeout(renderAlles, 0);
+          setTimeout(() => { renderAlles(); dehnenVorbereiten(); }, 0);
         }
       }
     }
@@ -1348,6 +1416,7 @@
     } else {
       daten.aktiv = i;
       if (bus) fxBauen(bus, aktPattern().fx, aktPattern().bpm);
+      setTimeout(dehnenVorbereiten, 0);
       speichern();
     }
     renderAlles();
@@ -1491,7 +1560,14 @@
       pan: (v) => (Math.abs(v) < 0.03 ? "Mitte" : v < 0 ? "L " + Math.round(-v * 100) : "R " + Math.round(v * 100)),
       pitch: (v) => (v > 0 ? "+" : "") + v + " HT",
       start: (v) => Math.round(v * 100) + "%",
-      decay: (v) => (v > 1.005 ? "Schleife " + schleifenSek(v).toFixed(1) + " s" : v >= 0.99 ? "voll" : (0.02 + v * v * 3).toFixed(2) + " s"),
+      decay: (v) => {
+        if (v > 1.005) {
+          const q = puffer.get(part.sample);
+          const sek = q ? Math.min(q.duration * dehnFaktor(v), MAX_GEDEHNT_SEK) : 0;
+          return `gedehnt ${String(dehnFaktor(v)).replace(".", ",")}×${q ? " (" + sek.toFixed(1).replace(".", ",") + " s)" : ""}`;
+        }
+        return v >= 0.99 ? "voll" : (0.02 + v * v * 3).toFixed(2) + " s";
+      },
       send: (v) => Math.round(v * 100) + "%",
       cutoff: (v) => { const h = cutoffHz(v); return h >= 1000 ? (h / 1000).toFixed(1) + " kHz" : Math.round(h) + " Hz"; },
       reso: (v) => Math.round(v * 100) + "%"
@@ -1610,6 +1686,17 @@
   $("pw-okt-minus").addEventListener("click", () => { oktave = Math.max(-2, oktave - 1); renderPads(); });
   $("pw-okt-plus").addEventListener("click", () => { oktave = Math.min(1, oktave + 1); renderPads(); });
 
+// Beim Loslassen des Länge-Reglers das gedehnte Sample schon mal ausrechnen und vorspielen
+  seite.querySelector('input[data-param="decay"]').addEventListener("change", () => {
+    const part = aktPattern().parts[gewaehlt];
+    if (part.decay <= 1.005 || !ctx || !soundsFertig) return;
+    meldung("Sound wird gedehnt …");
+    setTimeout(() => {
+      gedehnterPuffer(part.sample, part.reverse, dehnFaktor(part.decay));
+      meldung(`Gedehnt auf ${String(dehnFaktor(part.decay)).replace(".", ",")}× (Tonhöhe bleibt gleich).`);
+      if (!lauf.spielt) { weckeAudio(); stimme(bus, part, ctx.currentTime + 0.02, 1, 0); }
+    }, 20);
+  });
   seite.querySelectorAll("input[data-param]").forEach((r) => r.addEventListener("input", () => {
     aktPattern().parts[gewaehlt][r.dataset.param] = Number(r.value);
     speichern();
