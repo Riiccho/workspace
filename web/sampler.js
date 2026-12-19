@@ -497,6 +497,8 @@
       frei: !!(d && d.frei === true),
       aktiv: d && Number.isInteger(d.aktiv) && d.aktiv >= 0 && d.aktiv < ANZ_PATTERN ? d.aktiv : 0,
       laut: d && Number.isFinite(Number(d.laut)) ? Math.max(0, Math.min(1, Number(d.laut))) : 0.8,
+      aufnahmeModus: d && d.aufnahmeModus === "ersetzen" ? "ersetzen" : "dazu",
+      durchlaeufe: d && [0, 1, 2].includes(d.durchlaeufe) ? d.durchlaeufe : 1,
       pattern
     };
   }
@@ -823,7 +825,11 @@
   }
 
   // ===================================================================== Sequenzer
-  const lauf = { spielt: false, timer: 0, raf: 0, i: 0, naechste: 0, warte: null, anzeige: [], skip: new Set(), aufnahme: false, metronom: true };
+  const lauf = { spielt: false, timer: 0, raf: 0, i: 0, naechste: 0, warte: null, anzeige: [], skip: new Set(), metronom: true,
+    // Aufnahme: aus -> einzaehlen (4 Klicks) bzw. wartet (auf Takt 1) -> laeuft -> aus
+    rec: { phase: "aus", start: 0, ende: 0, ersetzt: new Set(), text: "" } };
+  const hoerZeit = () => ctx.currentTime - (ctx.outputLatency || ctx.baseLatency || 0);
+  const schrittSek = () => 60 / aktPattern().bpm / 4;
 
   function planen() {
     while (lauf.naechste < ctx.currentTime + 0.12) {
@@ -831,7 +837,8 @@
       const len = p.laenge * 16;
       if (lauf.i >= len) lauf.i = 0;
       const r = spieleSchritt(bus, p, lauf.i, lauf.naechste, lauf.skip);
-      if (lauf.aufnahme && lauf.metronom && lauf.i % 4 === 0) klick(lauf.naechste, lauf.i % 16 === 0);
+      if (lauf.metronom && lauf.rec.phase !== "aus" && lauf.i % 4 === 0 &&
+          lauf.naechste >= lauf.rec.start - 0.001 && lauf.naechste < lauf.rec.ende - 0.001) klick(lauf.naechste, lauf.i % 16 === 0);
       lauf.anzeige.push({ t: r.t, i: lauf.i, parts: r.getroffen });
       lauf.naechste += 60 / p.bpm / 4;
       lauf.i++;
@@ -856,16 +863,17 @@
       letzter.parts.forEach(padBlitz);
     }
     if (letzter) zeigePosition(letzter.i);
+    aufnahmePhase(jetzt);
     lauf.raf = requestAnimationFrame(anzeigeSchleife);
   }
-  async function start() {
+  async function start(beginn) {
     if (!(await audioBereit())) return;
     weckeAudio();
     lauf.spielt = true;
     lauf.i = 0;
     lauf.anzeige = [];
     lauf.skip.clear();
-    lauf.naechste = ctx.currentTime + 0.08;
+    lauf.naechste = beginn || ctx.currentTime + 0.08;
     planen();
     lauf.timer = setInterval(planen, 25);
     lauf.raf = requestAnimationFrame(anzeigeSchleife);
@@ -878,9 +886,79 @@
     lauf.spielt = false;
     lauf.warte = null;
     lauf.anzeige = [];
+    lauf.rec.phase = "aus";
+    lauf.rec.text = "";
     zeigePosition(-1);
     renderTransport();
     renderLcd();
+  }
+
+  // ---------------------------------------------------------------- Aufnahme-Knopf
+  // Gestoppt: 4 Klicks einzählen, dann startet die Schleife und die Aufnahme bei Takt 1.
+  // Läuft schon: Aufnahme beginnt am Anfang des nächsten Durchlaufs.
+  // Nach 1 oder 2 Durchläufen (oder bis man nochmal drückt) hört sie auf, die Schleife läuft weiter.
+  async function aufnahmeKnopf() {
+    if (lauf.rec.phase !== "aus") { aufnahmeEnde("Aufnahme beendet. Die Schleife läuft weiter."); return; }
+    if (!(await audioBereit())) return;
+    weckeAudio();
+    const p = aktPattern();
+    const S = schrittSek();
+    const len = p.laenge * 16;
+    lauf.rec.ersetzt = new Set();
+    lauf.warte = null;
+    if (!lauf.spielt) {
+      const t0 = ctx.currentTime + 0.15;
+      for (let n = 0; n < 4; n++) klick(t0 + n * 4 * S, n === 0);
+      lauf.rec.phase = "einzaehlen";
+      lauf.rec.start = t0 + 16 * S;
+      lauf.rec.ende = lauf.rec.start + (daten.durchlaeufe ? daten.durchlaeufe * len * S : Infinity);
+      await start(lauf.rec.start);
+    } else {
+      lauf.rec.phase = "wartet";
+      lauf.rec.start = lauf.i === 0 ? lauf.naechste : lauf.naechste + (len - lauf.i) * S;
+      lauf.rec.ende = lauf.rec.start + (daten.durchlaeufe ? daten.durchlaeufe * len * S : Infinity);
+    }
+    renderTransport();
+  }
+  function aufnahmeEnde(text) {
+    lauf.rec.phase = "aus";
+    lauf.rec.text = "";
+    renderTransport();
+    renderPads();
+    if (text) meldung(text);
+  }
+  // wird ca. 60-mal pro Sekunde aufgerufen (mit der gehörten Zeit)
+  function aufnahmePhase(jetzt) {
+    const rec = lauf.rec;
+    if (rec.phase === "aus") return;
+    const p = aktPattern();
+    const S = schrittSek();
+    let text = rec.text;
+    if (jetzt < rec.start) {
+      if (rec.phase === "einzaehlen") {
+        const schlag = Math.floor((jetzt - (rec.start - 16 * S)) / (4 * S)) + 1;
+        text = schlag >= 1 ? "EINZÄHLEN  " + ["1", "1 2", "1 2 3", "1 2 3 4"][Math.min(3, schlag - 1)] : "EINZÄHLEN …";
+      } else {
+        text = "AUFNAHME AB TAKT 1 …";
+      }
+    } else if (jetzt >= rec.ende) {
+      aufnahmeEnde(`Aufnahme fertig! Dein Rhythmus läuft jetzt in Schleife.`);
+      return;
+    } else {
+      if (rec.phase !== "laeuft") { rec.phase = "laeuft"; renderTransport(); }
+      const schritt = Math.floor((jetzt - rec.start) / S);
+      const takt = Math.floor((schritt % (p.laenge * 16)) / 16) + 1;
+      const durchlauf = Math.floor(schritt / (p.laenge * 16)) + 1;
+      text = `● AUFNAHME  TAKT ${takt}/${p.laenge}${daten.durchlaeufe === 2 ? `  (${durchlauf}/2)` : daten.durchlaeufe === 0 ? "  (bis Stopp)" : ""}`;
+    }
+    if (text !== rec.text) { rec.text = text; renderLcd(); }
+  }
+  // Nimmt ein Schlag gerade auf? (innerhalb des Aufnahme-Fensters, halber Step Toleranz)
+  function aufnahmeAktiv() {
+    if (!lauf.spielt || lauf.rec.phase === "aus") return false;
+    const jetzt = hoerZeit();
+    const halb = schrittSek() / 2;
+    return jetzt >= lauf.rec.start - halb && jetzt < lauf.rec.ende - halb;
   }
 
   // Live-Aufnahme: Schlag auf den nächsten Step einrasten
@@ -892,6 +970,12 @@
     const abstand = Math.round((gehoert - lauf.naechste) / S);
     const i = (((lauf.i + abstand) % len) + len) % len;
     const part = p.parts[k];
+    if (daten.aufnahmeModus === "ersetzen" && !lauf.rec.ersetzt.has(k)) {
+      lauf.rec.ersetzt.add(k);
+      part.steps = ".".repeat(MAX_STEPS);
+      part.toene = "";
+      if (k === gewaehlt) renderSteps();
+    }
     setzeStep(part, i, "x");
     setzeTon(part, i, ton);
     // ist der Step noch nicht eingeplant, beim ersten Mal nicht doppelt spielen
@@ -1189,13 +1273,22 @@
       <pre id="pw-lcd" class="pw-lcd" aria-live="polite"></pre>
       <div class="pw-reihe">
         <button id="pw-play" type="button" class="pw-knopf pw-gross" aria-pressed="false" title="Leertaste">▶ Start</button>
-        <button id="pw-rec" type="button" class="pw-knopf pw-rec" aria-pressed="false" title="Bei laufendem Pattern auf die Pads trommeln">● Rec</button>
-        <button id="pw-metro" type="button" class="pw-knopf" aria-pressed="true" title="Klick beim Aufnehmen">Metronom</button>
+        <button id="pw-rec" type="button" class="pw-knopf pw-rec pw-gross" aria-pressed="false" title="4 Klicks einzählen, dann im Takt auf die Pads tippen">● Aufnahme</button>
         <span class="pw-etikett">BPM</span>
         <button id="pw-bpm-minus" type="button" class="pw-knopf" aria-label="Tempo langsamer">−</button>
         <input id="pw-bpm" class="pw-feld" type="number" min="60" max="200" inputmode="numeric" aria-label="Tempo in BPM">
         <button id="pw-bpm-plus" type="button" class="pw-knopf" aria-label="Tempo schneller">+</button>
         <button id="pw-tap" type="button" class="pw-knopf" title="Im Takt mehrmals tippen">Tap</button>
+      </div>
+      <div class="pw-reihe">
+        <span class="pw-etikett">Aufnahme</span>
+        <button type="button" class="pw-knopf pw-recmodus" data-auswahl="dazu" title="Neue Schläge kommen zu den alten dazu">Dazu spielen</button>
+        <button type="button" class="pw-knopf pw-recmodus" data-auswahl="ersetzen" title="Neue Schläge ersetzen den alten Rhythmus des Pads">Ersetzen</button>
+        <span class="pw-etikett">Durchläufe</span>
+        <button type="button" class="pw-knopf pw-durch" data-auswahl="1">1</button>
+        <button type="button" class="pw-knopf pw-durch" data-auswahl="2">2</button>
+        <button type="button" class="pw-knopf pw-durch" data-auswahl="0" title="Nimmt auf, bis du nochmal auf Aufnahme drückst">bis Stopp</button>
+        <button id="pw-metro" type="button" class="pw-knopf" aria-pressed="true" title="Klicks beim Aufnehmen">Metronom</button>
       </div>
       <div class="pw-reihe"><span class="pw-etikett">Pattern</span><span id="pw-patterns" class="pw-reihe" style="margin:0"></span></div>
       <div class="pw-reihe">
@@ -1294,7 +1387,8 @@
             <ul>
               <li><b>Start</b> spielt das Pattern in Schleife. Ein anderes Pattern wählen, während es läuft: Es wechselt am Ende der Schleife.</li>
               <li><b>Pad antippen</b> spielt den Sound und wählt den Part aus. Unten siehst du seine 16 Steps.</li>
-              <li><b>Rec</b> + Start: Trommle auf die Pads, die Schläge werden auf den nächsten Step eingerastet.</li>
+              <li><b>Aufnahme</b>: Es werden 4 Klicks eingezählt, dann tippst du im Takt auf die Pads. Die Schläge rasten ins Raster ein. Nach dem Durchlauf (1, 2 oder „bis Stopp“) läuft dein Rhythmus in Schleife weiter. Wie lang ein Durchlauf ist, stellst du mit „Länge“ (1–4 Takte) ein.</li>
+              <li><b>Dazu spielen</b>: Nochmal Aufnahme drücken und z.B. eine Snare über die Bassdrum legen. <b>Ersetzen</b>: Das Pad, auf das du tippst, verliert seinen alten Rhythmus.</li>
               <li><b>Tasten</b>: Die Pads spielen den gewählten Sound in 16 Tonhöhen, gut für Bass und Melodien.</li>
               <li><b>Stumm</b>: Pad antippen schaltet den Part stumm oder wieder an, perfekt zum Live-Spielen.</li>
               <li><b>Stopp-Gruppe</b>: Sounds derselben Gruppe schneiden sich ab (z.B. offene und geschlossene Hi-Hat).</li>
@@ -1347,9 +1441,9 @@
     const p = aktPattern();
     const part = p.parts[gewaehlt];
     const warte = lauf.warte !== null ? ` → P${zwei(lauf.warte + 1)}` : "";
-    const zeile1 = `P${zwei(daten.aktiv + 1)} ${p.name.padEnd(12)} ${lauf.spielt ? "▶" : "■"} ${p.bpm} BPM${lauf.aufnahme ? "  ●REC" : ""}${warte}`;
+    const zeile1 = `P${zwei(daten.aktiv + 1)} ${p.name.padEnd(12)} ${lauf.spielt ? "▶" : "■"} ${p.bpm} BPM${lauf.rec.phase !== "aus" ? "  ●REC" : ""}${warte}`;
     const zeile2 = `PAD ${zwei(gewaehlt + 1)} ${sampleName(part.sample).toUpperCase()}${modus === "tasten" ? `  TON ${notenName(letzterTon)}` : ""}${part.mute ? "  STUMM" : ""}${soloPart === gewaehlt ? "  SOLO" : ""}`;
-    const zeile3 = meldungText || `TAKT ${bearbeiteTakt + 1}/${p.laenge}  SWING ${Math.round(50 + p.swing * 50)}%`;
+    const zeile3 = (lauf.rec.phase !== "aus" && lauf.rec.text) || meldungText || `TAKT ${bearbeiteTakt + 1}/${p.laenge}  SWING ${Math.round(50 + p.swing * 50)}%`;
     $("pw-lcd").textContent = `${zeile1}\n${zeile2}\n${zeile3}`;
   }
 
@@ -1357,7 +1451,11 @@
     const p = aktPattern();
     $("pw-play").textContent = lauf.spielt ? "■ Stopp" : "▶ Start";
     $("pw-play").setAttribute("aria-pressed", String(lauf.spielt));
-    $("pw-rec").setAttribute("aria-pressed", String(lauf.aufnahme));
+    const ph = lauf.rec.phase;
+    $("pw-rec").setAttribute("aria-pressed", String(ph !== "aus"));
+    $("pw-rec").textContent = ph === "einzaehlen" ? "Einzählen …" : ph === "wartet" ? "● wartet auf Takt 1" : ph === "laeuft" ? "● Nimmt auf" : "● Aufnahme";
+    seite.querySelectorAll(".pw-recmodus").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.auswahl === daten.aufnahmeModus)));
+    seite.querySelectorAll(".pw-durch").forEach((b) => b.setAttribute("aria-pressed", String(Number(b.dataset.auswahl) === daten.durchlaeufe)));
     $("pw-metro").setAttribute("aria-pressed", String(lauf.metronom));
     if (document.activeElement !== $("pw-bpm")) $("pw-bpm").value = p.bpm;
     $("pw-swing").value = p.swing;
@@ -1630,13 +1728,13 @@
       letzterTon = ton;
       stimme(bus, p.parts[gewaehlt], ctx.currentTime + 0.003, 1, ton);
       padBlitz(k);
-      if (lauf.spielt && lauf.aufnahme) aufnehmen(gewaehlt, ton);
+      if (aufnahmeAktiv()) aufnehmen(gewaehlt, ton);
       renderLcd();
       return;
     }
     stimme(bus, p.parts[k], ctx.currentTime + 0.003, 1, 0);
     padBlitz(k);
-    if (lauf.spielt && lauf.aufnahme) aufnehmen(k, 0);
+    if (aufnahmeAktiv()) aufnehmen(k, 0);
     if (k !== gewaehlt) {
       gewaehlt = k;
       renderPads();
@@ -1647,7 +1745,18 @@
   }
 
   $("pw-play").addEventListener("click", () => (lauf.spielt ? stopp() : start()));
-  $("pw-rec").addEventListener("click", () => { lauf.aufnahme = !lauf.aufnahme; renderTransport(); });
+  $("pw-rec").addEventListener("click", aufnahmeKnopf);
+  seite.querySelectorAll(".pw-recmodus").forEach((b) => b.addEventListener("click", () => {
+    daten.aufnahmeModus = b.dataset.auswahl;
+    speichern();
+    renderTransport();
+    meldung(daten.aufnahmeModus === "ersetzen" ? "Ersetzen: Ein Pad verliert beim ersten Schlag seinen alten Rhythmus." : "Dazu spielen: Neue Schläge kommen zu den alten dazu.");
+  }));
+  seite.querySelectorAll(".pw-durch").forEach((b) => b.addEventListener("click", () => {
+    daten.durchlaeufe = Number(b.dataset.auswahl);
+    speichern();
+    renderTransport();
+  }));
   $("pw-metro").addEventListener("click", () => { lauf.metronom = !lauf.metronom; renderTransport(); });
 
   function setzeBpm(wert) {
