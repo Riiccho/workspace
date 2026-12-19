@@ -468,7 +468,7 @@
     const zahl = (v, min, max, std) => (Number.isFinite(Number(v)) ? Math.max(min, Math.min(max, Number(v))) : std);
     return {
       sample: typeof p.sample === "string" ? p.sample : d.sample,
-      level: zahl(p.level, 0, 1, d.level), pan: zahl(p.pan, -1, 1, 0), pitch: zahl(p.pitch, -24, 24, 0),
+      level: zahl(p.level, 0, 2, d.level), pan: zahl(p.pan, -1, 1, 0), pitch: zahl(p.pitch, -24, 24, 0),
       start: zahl(p.start, 0, 0.95, 0), decay: zahl(p.decay, 0, 2, 1), reverse: p.reverse === true,
       filter: FILTER_ARTEN.includes(p.filter) ? p.filter : "aus",
       cutoff: zahl(p.cutoff, 0, 1, 0.7), reso: zahl(p.reso, 0, 1, 0.15), send: zahl(p.send, 0, 1, 0),
@@ -503,7 +503,7 @@
     return {
       frei: !!(d && d.frei === true),
       aktiv: d && Number.isInteger(d.aktiv) && d.aktiv >= 0 && d.aktiv < ANZ_PATTERN ? d.aktiv : 0,
-      laut: d && Number.isFinite(Number(d.laut)) ? Math.max(0, Math.min(1, Number(d.laut))) : 0.8,
+      laut: d && Number.isFinite(Number(d.laut)) ? Math.max(0, Math.min(2, Number(d.laut))) : 0.8,
       aufnahmeModus: d && d.aufnahmeModus === "ersetzen" ? "ersetzen" : "dazu",
       durchlaeufe: d && [0, 1, 2].includes(d.durchlaeufe) ? d.durchlaeufe : 1,
       pattern
@@ -850,19 +850,38 @@
     aktPattern().parts.forEach((p) => { if (p.decay > 1.005) gedehnterPuffer(p.sample, p.reverse, dehnFaktor(p.decay)); });
   }
 
-  // Signalweg: Stimme -> Panorama -> trocken + Effekt-Anteil -> DJ-Filter -> Lautstärke -> Kompressor
+  // Übersteuern: über 100 % wird das Signal weich abgeschnitten (klingt verzerrt und druckvoll)
+  const zerrCache = new Map();
+  function zerrKurve(zuViel) { // zuViel 0..1 (= 100 % … 200 %)
+    const stufe = Math.round(Math.max(0, Math.min(1, zuViel)) * 50);
+    if (!stufe) return null;
+    if (!zerrCache.has(stufe)) {
+      const k = 1 + (stufe / 50) * 7, n = 2048, kurve = new Float32Array(n);
+      for (let i = 0; i < n; i++) { const x = (i / (n - 1)) * 2 - 1; kurve[i] = Math.tanh(k * x) / Math.tanh(k); }
+      zerrCache.set(stufe, kurve);
+    }
+    return zerrCache.get(stufe);
+  }
+  function masterSetzen(b, sofort) {
+    const kurve = zerrKurve(daten.laut - 1);
+    b.zerre.curve = kurve;
+    b.zerre.oversample = kurve ? "4x" : "none";
+    if (sofort) b.master.gain.value = daten.laut;
+    else b.master.gain.setTargetAtTime(daten.laut, b.c.currentTime, 0.02);
+  }
+  // Signalweg: Stimme -> Panorama -> trocken + Effekt-Anteil -> DJ-Filter -> Lautstärke -> Übersteuern -> Kompressor
   function baueBus(c) {
     const b = {
       c, trocken: c.createGain(), fxIn: c.createGain(), fxOut: c.createGain(),
-      lp: c.createBiquadFilter(), hp: c.createBiquadFilter(), master: c.createGain(),
+      lp: c.createBiquadFilter(), hp: c.createBiquadFilter(), master: c.createGain(), zerre: c.createWaveShaper(),
       presse: c.createDynamicsCompressor(), fxKnoten: [], aktiv: []
     };
     b.lp.type = "lowpass"; b.lp.frequency.value = 20000; b.lp.Q.value = 1.2;
     b.hp.type = "highpass"; b.hp.frequency.value = 10; b.hp.Q.value = 1.2;
     b.presse.threshold.value = -10; b.presse.ratio.value = 4;
     b.trocken.connect(b.lp); b.fxOut.connect(b.lp);
-    b.lp.connect(b.hp); b.hp.connect(b.master); b.master.connect(b.presse); b.presse.connect(c.destination);
-    b.master.gain.value = daten.laut;
+    b.lp.connect(b.hp); b.hp.connect(b.master); b.master.connect(b.zerre); b.zerre.connect(b.presse); b.presse.connect(c.destination);
+    masterSetzen(b, true);
     return b;
   }
   const DELAY_SCHLAEGE = { "1/16": 0.25, "1/8T": 1 / 3, "1/8": 0.5, "3/16": 0.75, "1/4": 1 };
@@ -1121,6 +1140,14 @@
     if (len < rest) {
       amp.gain.setValueAtTime(laut, zeit + len * 0.3);
       amp.gain.exponentialRampToValueAtTime(0.0005, zeit + len);
+    }
+    if (part.level > 1.005) {
+      // Pad übersteuern: weich verzerren, bevor die Hüllkurve kommt
+      const zerre = c.createWaveShaper();
+      zerre.curve = zerrKurve(part.level - 1);
+      zerre.oversample = "2x";
+      letzter.connect(zerre);
+      letzter = zerre;
     }
     letzter.connect(amp);
     let ausgang = amp;
@@ -1723,7 +1750,7 @@
               <label><span>Sample</span><select id="pw-sample" class="pw-feld"></select></label>
               <label><span>Stopp-Gruppe</span><select id="pw-gruppe" class="pw-feld">
                 <option value="">keine</option><option value="A">A</option><option value="B">B</option></select></label>
-              <label><span>Lautstärke <b class="pw-wert" data-wert="level"></b></span><input type="range" data-param="level" min="0" max="1" step="0.01"></label>
+              <label><span>Lautstärke <b class="pw-wert" data-wert="level"></b></span><input type="range" data-param="level" min="0" max="2" step="0.01"></label>
               <label><span>Panorama <b class="pw-wert" data-wert="pan"></b></span><input type="range" data-param="pan" min="-1" max="1" step="0.05"></label>
               <label><span>Tonhöhe <b class="pw-wert" data-wert="pitch"></b></span><input type="range" data-param="pitch" min="-24" max="24" step="1"></label>
               <label><span>Startpunkt <b class="pw-wert" data-wert="start"></b></span><input type="range" data-param="start" min="0" max="0.95" step="0.01"></label>
@@ -1762,7 +1789,7 @@
                 <option value="3/16">3/16 (punktiert)</option><option value="1/4">1/4</option></select></label>
               <label><span>Effekt-Stärke <b class="pw-wert" id="pw-fx-menge-wert"></b></span><input id="pw-fx-menge" type="range" min="0" max="1" step="0.01"></label>
               <label><span>DJ-Filter <b class="pw-wert" id="pw-dj-wert"></b></span><input id="pw-dj" type="range" min="-1" max="1" step="0.01" value="0"></label>
-              <label><span>Lautstärke gesamt <b class="pw-wert" id="pw-laut-wert"></b></span><input id="pw-laut" type="range" min="0" max="1" step="0.01"></label>
+              <label><span>Lautstärke gesamt <b class="pw-wert" id="pw-laut-wert"></b></span><input id="pw-laut" type="range" min="0" max="2" step="0.01"></label>
             </div>
             <p class="pw-hinweis">Der Effekt wirkt auf jeden Part mit „Effekt-Anteil“ über 0. Über 50 % wird der Original-Klang leiser, bei 100 % hörst du nur noch den Effekt. DJ-Filter: nach links dumpf, nach rechts dünn, Mitte = aus (Doppeltipp setzt zurück).</p>
           </details>
@@ -2063,7 +2090,7 @@
   function renderWerte() {
     const part = aktPattern().parts[gewaehlt];
     const f = {
-      level: (v) => Math.round(v * 100) + "%",
+      level: (v) => Math.round(v * 100) + "%" + (v > 1.005 ? " übersteuert" : ""),
       pan: (v) => (Math.abs(v) < 0.03 ? "Mitte" : v < 0 ? "L " + Math.round(-v * 100) : "R " + Math.round(v * 100)),
       pitch: (v) => (v > 0 ? "+" : "") + v + " HT",
       start: (v) => Math.round(v * 100) + "%",
@@ -2090,7 +2117,7 @@
     $("pw-fx-menge").value = p.fx.menge;
     $("pw-fx-menge-wert").textContent = Math.round(p.fx.menge * 100) + "%";
     $("pw-laut").value = daten.laut;
-    $("pw-laut-wert").textContent = Math.round(daten.laut * 100) + "%";
+    $("pw-laut-wert").textContent = Math.round(daten.laut * 100) + "%" + (daten.laut > 1.005 ? " übersteuert" : "");
     $("pw-dj").value = djFilter;
     $("pw-dj-wert").textContent = Math.abs(djFilter) < 0.02 ? "aus" : djFilter < 0 ? "dumpf " + Math.round(-djFilter * 100) : "dünn " + Math.round(djFilter * 100);
   }
@@ -2309,7 +2336,7 @@
   $("pw-dj").addEventListener("dblclick", () => { djFilterSetzen(0); renderFx(); });
   $("pw-laut").addEventListener("input", (e) => {
     daten.laut = Number(e.target.value);
-    if (bus) bus.master.gain.setTargetAtTime(daten.laut, ctx.currentTime, 0.02);
+    if (bus) masterSetzen(bus, false);
     speichern();
     renderFx();
   });
