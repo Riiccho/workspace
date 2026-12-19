@@ -8,7 +8,8 @@
   const SPIELE = [
     { id: "spiel-screen", quer: true },
     { id: "rhythmus-screen", quer: true },
-    { id: "combo-screen", quer: false }
+    { id: "combo-screen", quer: false },
+    { id: "sampler-screen", quer: false }
   ];
 
   const stil = document.createElement("style");

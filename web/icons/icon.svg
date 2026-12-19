@@ -1,20 +1,12 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <!-- Eigenes App-Icon für Mathe-Training: vier Rechen-Kacheln (+, −, ×, =) -->
-  <defs>
-    <linearGradient id="grund" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#5b52f0"/>
-      <stop offset="1" stop-color="#3b2fc9"/>
-    </linearGradient>
-  </defs>
-  <rect width="512" height="512" rx="112" fill="url(#grund)"/>
-  <g fill="none" stroke-linecap="round" stroke-width="24">
-    <rect x="90" y="90" width="152" height="152" rx="36" fill="#ffffff" stroke="none"/>
-    <rect x="270" y="90" width="152" height="152" rx="36" fill="#ffffff" stroke="none"/>
-    <rect x="90" y="270" width="152" height="152" rx="36" fill="#ffffff" stroke="none"/>
-    <rect x="270" y="270" width="152" height="152" rx="36" fill="#f5c518" stroke="none"/>
-    <path d="M166 128 V204 M128 166 H204" stroke="#4f46e5"/>
-    <path d="M308 166 H384" stroke="#4f46e5"/>
-    <path d="M139 319 L193 373 M193 319 L139 373" stroke="#4f46e5"/>
-    <path d="M308 325 H384 M308 367 H384" stroke="#3b2fc9"/>
-  </g>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!-- Eigenes App-Icon für Mathe-Training: goldene Münze mit Plus, Musiknote und Funkeln -->
+<defs><linearGradient id="grund" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4f46e5"/><stop offset="1" stop-color="#2a2384"/></linearGradient>
+      <radialGradient id="gold" cx="0.38" cy="0.32" r="0.8"><stop offset="0" stop-color="#ffe066"/><stop offset="1" stop-color="#f0b400"/></radialGradient><clipPath id="form"><rect width="512" height="512" rx="112"/></clipPath></defs><g clip-path="url(#form)"><rect width="512" height="512" fill="url(#grund)"/><circle cx="256" cy="282" r="152" fill="#a86b00"/>
+      <circle cx="256" cy="266" r="152" fill="url(#gold)"/>
+      <circle cx="256" cy="266" r="120" fill="none" stroke="#d99a00" stroke-width="10"/>
+      <path d="M256 196 V336 M186 266 H326" stroke="#3b2fc9" stroke-width="42" stroke-linecap="round"/>
+      <g fill="#ffffff">
+        <ellipse cx="104" cy="166" rx="26" ry="20" transform="rotate(-22 104 166)"/>
+        <rect x="120" y="70" width="11" height="96" rx="5"/>
+        <path d="M126 70 Q176 82 168 132 Q160 104 126 100 Z"/>
+      </g>
+      <path d="M410 70 Q416.12 97.88 444 104 Q416.12 110.12 410 138 Q403.88 110.12 376 104 Q403.88 97.88 410 70 Z" fill="#ffffff"/><path d="M444 157 Q446.7 169.3 459 172 Q446.7 174.7 444 187 Q441.3 174.7 429 172 Q441.3 169.3 444 157 Z" fill="#ffe066"/></g></svg>

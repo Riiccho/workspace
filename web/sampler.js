@@ -1,0 +1,1568 @@
+// Pad-Werk S16: ein Groove-Sampler (Drum-Machine mit Samples) als Spiel unter „Spiele“.
+// Eigenes Gerät mit eigenem Namen und Aussehen, kein Nachbau eines echten Produkts.
+//
+// Was er kann:
+// - 16 Pads (Parts), jedes mit einem Sample. Alle eingebauten Sounds werden im Browser
+//   erzeugt (Web Audio), es wird keine fremde Sounddatei benutzt.
+// - Eigene Samples: mit dem Mikrofon aufnehmen oder eine eigene Audiodatei laden.
+//   Sie bleiben nur in diesem Browser (IndexedDB), nichts wird hochgeladen.
+// - Step-Sequenzer: 8 Patterns, je 1–4 Takte à 16 Steps, Akzente, Tonhöhe pro Step.
+// - Live-Aufnahme: bei laufendem Pattern auf die Pads trommeln, wird auf Steps eingerastet.
+// - Pro Part: Lautstärke, Panorama, Tonhöhe, Startpunkt, Länge, Rückwärts, Filter, Effekt-Anteil,
+//   Stopp-Gruppe (z.B. offene Hi-Hat wird von der geschlossenen abgeschnitten).
+// - Effekte: Echo, Hall, Verzerrer, Bitcrusher; DJ-Filter und Lautstärke für alles.
+// - Tasten-Modus: die 16 Pads spielen den gewählten Sound in 16 Tonhöhen.
+// - Tap-Tempo, Swing, Metronom, Pattern kopieren, Pattern als WAV-Datei speichern.
+// - PC-Tasten: Pads 1 2 3 4 / Q W E R / A S D F / Y(Z) X C V, Leertaste = Start/Stopp.
+//
+// Patterns und Einstellungen liegen in localStorage "mathe-sampler" (mit Konto auch auf dem Server).
+(function () {
+  "use strict";
+
+  const main = document.querySelector("main.app");
+  const spieleListe = document.querySelector("#spiele-screen .topic-list");
+  if (!main || !spieleListe || typeof oeffneExtra !== "function") return;
+
+  const PREIS = 80;
+  const KEY = "mathe-sampler";
+  const ANZ_PATTERN = 8;
+  const ANZ_PARTS = 16;
+  const MAX_STEPS = 64;
+  const MAX_EIGENE = 12;
+  const MAX_SAMPLE_SEK = 8;
+  const TASTEN = ["1", "2", "3", "4", "q", "w", "e", "r", "a", "s", "d", "f", "y", "x", "c", "v"];
+  const NOTEN = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "H"];
+  const FARBEN = { drum: "#ff8a3d", becken: "#ffd34d", perc: "#37d6c4", ton: "#b48cff", fx: "#ff5fa2", eigen: "#7cff6b" };
+
+  // ===================================================================== eingebaute Sounds
+  // Jeder Sound wird einmal in einen Puffer "gerendert" (wie ein echtes Sample).
+  const hz = (m) => 440 * Math.pow(2, (m - 69) / 12);
+  function huelle(c, ziel, t, spitze, dauer, angriff = 0.002) {
+    const g = c.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(spitze, t + angriff);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + angriff + dauer);
+    g.connect(ziel);
+    return g;
+  }
+  function osz(c, typ, f, ziel, t, dauer) {
+    const o = c.createOscillator();
+    o.type = typ;
+    o.frequency.setValueAtTime(f, t);
+    o.connect(ziel);
+    o.start(t);
+    o.stop(t + dauer);
+    return o;
+  }
+  function rauschen(c, ziel, t, dauer) {
+    const b = c.createBuffer(1, Math.max(1, Math.ceil(c.sampleRate * dauer)), c.sampleRate);
+    const d = b.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    const s = c.createBufferSource();
+    s.buffer = b;
+    s.connect(ziel);
+    s.start(t);
+    return s;
+  }
+  function filt(c, typ, f, q, ziel) {
+    const x = c.createBiquadFilter();
+    x.type = typ;
+    x.frequency.value = f;
+    x.Q.value = q;
+    x.connect(ziel);
+    return x;
+  }
+  function saett(c, menge, ziel) {
+    const w = c.createWaveShaper();
+    const k = new Float32Array(1024);
+    for (let i = 0; i < 1024; i++) { const x = i / 512 - 1; k[i] = Math.tanh(menge * x) / Math.tanh(menge); }
+    w.curve = k;
+    w.connect(ziel);
+    return w;
+  }
+  // metallisches Rauschen aus sechs Rechteck-Tönen (für Hi-Hats und Becken)
+  function metall(c, ziel, t, dauer, laut) {
+    const hp = filt(c, "highpass", 7000, 0.7, huelle(c, ziel, t, laut, dauer, 0.001));
+    const bp = filt(c, "bandpass", 10000, 0.8, hp);
+    const summe = c.createGain();
+    summe.gain.value = 0.3;
+    summe.connect(bp);
+    [205.3, 304.4, 369.6, 522.7, 540, 800].forEach((f) => osz(c, "square", f * 1.5, summe, t, dauer + 0.05));
+  }
+  function akkord(c, d, noten, typ, laut, dauer, angriff, cutoffVon, cutoffBis) {
+    const f = filt(c, "lowpass", cutoffVon, 1, huelle(c, d, 0, laut, dauer, angriff));
+    if (cutoffBis) f.frequency.exponentialRampToValueAtTime(cutoffBis, angriff + dauer);
+    noten.forEach((m) => {
+      osz(c, typ, hz(m) * 0.996, f, 0, angriff + dauer + 0.05);
+      osz(c, typ, hz(m) * 1.004, f, 0, angriff + dauer + 0.05);
+    });
+  }
+
+  const EINGEBAUT = [
+    { id: "kick", name: "Bassdrum", art: "drum", dauer: 0.6, bau(c, d) {
+      const o = osz(c, "sine", 160, huelle(c, d, 0, 1, 0.5), 0, 0.6);
+      o.frequency.exponentialRampToValueAtTime(45, 0.12);
+      rauschen(c, filt(c, "highpass", 2500, 0.7, huelle(c, d, 0, 0.35, 0.012)), 0, 0.03);
+    } },
+    { id: "kick808", name: "808-Bassdrum", art: "drum", dauer: 1.5, bau(c, d) {
+      const o = osz(c, "sine", 115, saett(c, 1.6, huelle(c, d, 0, 0.95, 1.35, 0.003)), 0, 1.5);
+      o.frequency.exponentialRampToValueAtTime(43, 0.25);
+    } },
+    { id: "snare", name: "Snare", art: "drum", dauer: 0.35, bau(c, d) {
+      rauschen(c, filt(c, "highpass", 1300, 0.7, huelle(c, d, 0, 0.7, 0.22)), 0, 0.3);
+      const o = osz(c, "triangle", 200, huelle(c, d, 0, 0.6, 0.12), 0, 0.2);
+      o.frequency.exponentialRampToValueAtTime(150, 0.1);
+    } },
+    { id: "clap", name: "Klatschen", art: "drum", dauer: 0.4, bau(c, d) {
+      [0, 0.012, 0.024].forEach((v) => rauschen(c, filt(c, "bandpass", 1200, 1.2, huelle(c, d, v, 0.8, 0.02, 0.001)), v, 0.03));
+      rauschen(c, filt(c, "bandpass", 1100, 1, huelle(c, d, 0.035, 0.9, 0.22, 0.001)), 0.035, 0.3);
+    } },
+    { id: "hatC", name: "Hi-Hat zu", art: "becken", dauer: 0.12, bau(c, d) { metall(c, d, 0, 0.06, 0.8); } },
+    { id: "hatO", name: "Hi-Hat offen", art: "becken", dauer: 0.6, bau(c, d) { metall(c, d, 0, 0.5, 0.65); } },
+    { id: "rim", name: "Rimshot", art: "perc", dauer: 0.12, bau(c, d) {
+      osz(c, "triangle", 1700, filt(c, "bandpass", 1700, 3, huelle(c, d, 0, 0.8, 0.05, 0.001)), 0, 0.1);
+      rauschen(c, filt(c, "bandpass", 3000, 1, huelle(c, d, 0, 0.35, 0.03, 0.001)), 0, 0.06);
+    } },
+    { id: "shaker", name: "Shaker", art: "perc", dauer: 0.16, bau(c, d) {
+      rauschen(c, filt(c, "bandpass", 6500, 1, huelle(c, d, 0, 0.6, 0.09, 0.02)), 0, 0.15);
+    } },
+    { id: "tomL", name: "Tom tief", art: "drum", dauer: 0.55, bau(c, d) {
+      const o = osz(c, "sine", 150, huelle(c, d, 0, 0.95, 0.45), 0, 0.55);
+      o.frequency.exponentialRampToValueAtTime(95, 0.35);
+      rauschen(c, filt(c, "bandpass", 600, 1, huelle(c, d, 0, 0.2, 0.03)), 0, 0.05);
+    } },
+    { id: "tomH", name: "Tom hoch", art: "drum", dauer: 0.45, bau(c, d) {
+      const o = osz(c, "sine", 240, huelle(c, d, 0, 0.95, 0.35), 0, 0.45);
+      o.frequency.exponentialRampToValueAtTime(160, 0.3);
+      rauschen(c, filt(c, "bandpass", 900, 1, huelle(c, d, 0, 0.2, 0.03)), 0, 0.05);
+    } },
+    { id: "cowbell", name: "Kuhglocke", art: "perc", dauer: 0.4, bau(c, d) {
+      const f = filt(c, "bandpass", 900, 2, huelle(c, d, 0, 0.7, 0.35, 0.001));
+      osz(c, "square", 540, f, 0, 0.4);
+      osz(c, "square", 800, f, 0, 0.4);
+    } },
+    { id: "crash", name: "Becken", art: "becken", dauer: 2, bau(c, d) {
+      metall(c, d, 0, 1.8, 0.5);
+      rauschen(c, filt(c, "highpass", 5000, 0.7, huelle(c, d, 0, 0.4, 1.6, 0.001)), 0, 1.9);
+    } },
+    { id: "conga", name: "Conga", art: "perc", dauer: 0.35, bau(c, d) {
+      const o = osz(c, "sine", 360, huelle(c, d, 0, 0.9, 0.28), 0, 0.35);
+      o.frequency.exponentialRampToValueAtTime(320, 0.05);
+    } },
+    { id: "bass", name: "Bass (C)", art: "ton", dauer: 0.8, bau(c, d) {
+      const f = filt(c, "lowpass", 1200, 4, huelle(c, d, 0, 0.7, 0.7));
+      f.frequency.exponentialRampToValueAtTime(200, 0.5);
+      osz(c, "sawtooth", hz(36), f, 0, 0.8);
+      osz(c, "square", hz(36) * 0.5, f, 0, 0.8);
+    } },
+    { id: "sub", name: "808-Bass (C)", art: "ton", dauer: 1.8, bau(c, d) {
+      osz(c, "sine", hz(36), saett(c, 2.2, huelle(c, d, 0, 0.9, 1.6, 0.004)), 0, 1.8);
+    } },
+    { id: "stab", name: "Akkord (Cm)", art: "ton", dauer: 0.6, bau(c, d) { akkord(c, d, [48, 51, 55, 60], "sawtooth", 0.25, 0.5, 0.003, 2400, 600); } },
+    { id: "pluck", name: "Zupfen (C)", art: "ton", dauer: 0.5, bau(c, d) {
+      const f = filt(c, "lowpass", 3000, 2, huelle(c, d, 0, 0.6, 0.45));
+      f.frequency.exponentialRampToValueAtTime(300, 0.3);
+      osz(c, "triangle", hz(60), f, 0, 0.5);
+      osz(c, "sawtooth", hz(60), f, 0, 0.5);
+    } },
+    { id: "pad", name: "Fläche (Cm)", art: "ton", dauer: 2.4, bau(c, d) { akkord(c, d, [48, 51, 55, 58], "sawtooth", 0.14, 1.7, 0.6, 1500); } },
+    { id: "lead", name: "Lead (C)", art: "ton", dauer: 0.9, bau(c, d) {
+      const o = osz(c, "square", hz(60), filt(c, "lowpass", 2500, 1, huelle(c, d, 0, 0.35, 0.8, 0.01)), 0, 0.9);
+      const lfo = osz(c, "sine", 5.5, c.createGain(), 0, 0.9);
+      const tiefe = c.createGain();
+      tiefe.gain.value = 6;
+      lfo.disconnect();
+      lfo.connect(tiefe);
+      tiefe.connect(o.frequency);
+    } },
+    { id: "bell", name: "Glocke (C)", art: "ton", dauer: 1.6, bau(c, d) {
+      osz(c, "sine", hz(72), huelle(c, d, 0, 0.5, 1.4), 0, 1.6);
+      osz(c, "sine", hz(72) * 2.76, huelle(c, d, 0, 0.2, 0.7), 0, 1);
+      osz(c, "sine", hz(72) * 5.4, huelle(c, d, 0, 0.1, 0.3), 0, 0.5);
+    } },
+    { id: "zap", name: "Laser", art: "fx", dauer: 0.4, bau(c, d) {
+      const o = osz(c, "square", 2400, huelle(c, d, 0, 0.4, 0.32), 0, 0.4);
+      o.frequency.exponentialRampToValueAtTime(80, 0.3);
+    } },
+    { id: "riser", name: "Rauschen hoch", art: "fx", dauer: 1.6, bau(c, d) {
+      const g = c.createGain();
+      g.gain.setValueAtTime(0.0001, 0);
+      g.gain.linearRampToValueAtTime(0.8, 1.4);
+      g.gain.linearRampToValueAtTime(0.0001, 1.55);
+      g.connect(d);
+      const f = filt(c, "bandpass", 300, 4, g);
+      f.frequency.exponentialRampToValueAtTime(7000, 1.4);
+      rauschen(c, f, 0, 1.6);
+    } },
+    { id: "scratch", name: "Scratch", art: "fx", dauer: 0.45, bau(c, d) {
+      const o = osz(c, "sawtooth", 300, filt(c, "bandpass", 1200, 1.5, huelle(c, d, 0, 0.5, 0.38, 0.005)), 0, 0.45);
+      o.frequency.linearRampToValueAtTime(900, 0.1);
+      o.frequency.linearRampToValueAtTime(200, 0.22);
+      o.frequency.linearRampToValueAtTime(700, 0.35);
+    } }
+  ];
+  const KIT = ["kick", "kick808", "snare", "clap", "hatC", "hatO", "rim", "shaker", "tomL", "tomH", "cowbell", "crash", "bass", "stab", "pluck", "zap"];
+
+  // ===================================================================== Patterns
+  function neuerPart(i) {
+    return {
+      sample: KIT[i], level: 0.8, pan: 0, pitch: 0, start: 0, decay: 1, reverse: false,
+      filter: "aus", cutoff: 0.7, reso: 0.15, send: 0, mute: false,
+      gruppe: i === 4 || i === 5 ? "A" : "", steps: ".".repeat(MAX_STEPS), toene: ""
+    };
+  }
+  function neuesPattern(name = "Leer", bpm = 120) {
+    return { name, bpm, swing: 0, laenge: 1, fx: { art: "delay", menge: 0.4, zeit: "3/16" }, parts: Array.from({ length: ANZ_PARTS }, (_, i) => neuerPart(i)) };
+  }
+  const tonVon = (part, i) => (part.toene ? part.toene.charCodeAt(i) - 100 : 0);
+  function setzeTon(part, i, ton) {
+    if (!part.toene) { if (!ton) return; part.toene = "d".repeat(MAX_STEPS); }
+    part.toene = part.toene.slice(0, i) + String.fromCharCode(100 + Math.max(-24, Math.min(24, ton))) + part.toene.slice(i + 1);
+  }
+  function setzeStep(part, i, zeichen) { part.steps = part.steps.slice(0, i) + zeichen + part.steps.slice(i + 1); }
+
+  // Demo-Patterns (selbst ausgedacht). "x" = Schlag, "X" = Akzent, "." = Pause.
+  function demo(name, bpm, swing, laenge, spuren, extra = {}) {
+    const p = neuesPattern(name, bpm);
+    p.swing = swing;
+    p.laenge = laenge;
+    Object.assign(p, extra);
+    Object.entries(spuren).forEach(([k, s]) => {
+      const part = p.parts[Number(k)];
+      let muster = s.m;
+      while (muster.length < laenge * 16) muster += muster;
+      part.steps = (muster.slice(0, laenge * 16) + ".".repeat(MAX_STEPS)).slice(0, MAX_STEPS);
+      if (s.toene) {
+        let n = 0;
+        for (let i = 0; i < laenge * 16; i++) if (part.steps[i] !== ".") setzeTon(part, i, s.toene[n++ % s.toene.length]);
+      }
+      Object.assign(part, s.p || {});
+    });
+    return p;
+  }
+  function demos() {
+    return [
+      demo("BOOM BAP", 90, 0.22, 1, {
+        0: { m: "X.....x...x....." }, 2: { m: "....X.......X..." }, 4: { m: "x.x.x.x.x.x.x.x.", p: { level: 0.55 } },
+        5: { m: "..............x.", p: { level: 0.5 } }, 6: { m: ".......x........", p: { level: 0.4 } },
+        12: { m: "x.....x...x.....", toene: [0, 0, 3] }, 13: { m: "x...............", p: { level: 0.45, send: 0.35 } }
+      }, { fx: { art: "hall", menge: 0.35, zeit: "3/16" } }),
+      demo("ELECTRO", 116, 0, 2, {
+        1: { m: "X.....x...x.....X.....x..x.x...." }, 3: { m: "....x.......x..." }, 4: { m: "XxXxXxXxXxXxXxXx", p: { level: 0.5 } },
+        10: { m: "..x...x...x.x...", p: { level: 0.45 } }, 15: { m: "x...............................", p: { send: 0.5 } },
+        12: { m: "x..x..x...x..x..", toene: [0, 0, 12, 3, 5, 7] }
+      }, { fx: { art: "delay", menge: 0.45, zeit: "3/16" } }),
+      demo("HOUSE", 124, 0.08, 1, {
+        0: { m: "X...X...X...X..." }, 3: { m: "....x.......x..." }, 5: { m: "..x...x...x...x.", p: { level: 0.5 } },
+        7: { m: "xxxxxxxxxxxxxxxx", p: { level: 0.35 } }, 13: { m: "...x.....x....x.", toene: [0, 0, 5], p: { level: 0.5, send: 0.4 } },
+        12: { m: "..x...x...x...x.", toene: [0, 0, 0, 7] }
+      }, { fx: { art: "delay", menge: 0.35, zeit: "1/8" } }),
+      demo("BREAKS", 132, 0.1, 2, {
+        0: { m: "X.x.......x.....x.x...x...x....." }, 2: { m: "....X..x.x..X.......X..x....X..x" }, 4: { m: "x.x.x.x.x.x.x.x.", p: { level: 0.5 } },
+        11: { m: "x...............................", p: { level: 0.45 } },
+        14: { m: "................x..x..x.x...x...", toene: [12, 15, 19, 17, 15], p: { send: 0.45, level: 0.6 } },
+        12: { m: "x.......x.x.....x.......x.....x.", toene: [0, 0, -2, 0, 0, 3] }
+      }, { fx: { art: "delay", menge: 0.4, zeit: "3/16" } })
+    ];
+  }
+
+  // ===================================================================== Speichern
+  function normPart(p, i) {
+    const d = neuerPart(i);
+    if (!p || typeof p !== "object") return d;
+    const zahl = (v, min, max, std) => (Number.isFinite(Number(v)) ? Math.max(min, Math.min(max, Number(v))) : std);
+    return {
+      sample: typeof p.sample === "string" ? p.sample : d.sample,
+      level: zahl(p.level, 0, 1, d.level), pan: zahl(p.pan, -1, 1, 0), pitch: zahl(p.pitch, -24, 24, 0),
+      start: zahl(p.start, 0, 0.95, 0), decay: zahl(p.decay, 0, 1, 1), reverse: p.reverse === true,
+      filter: ["aus", "lpf", "hpf", "bpf"].includes(p.filter) ? p.filter : "aus",
+      cutoff: zahl(p.cutoff, 0, 1, 0.7), reso: zahl(p.reso, 0, 1, 0.15), send: zahl(p.send, 0, 1, 0),
+      mute: p.mute === true, gruppe: ["", "A", "B"].includes(p.gruppe) ? p.gruppe : d.gruppe,
+      steps: typeof p.steps === "string" && /^[.xX]{64}$/.test(p.steps) ? p.steps : d.steps,
+      toene: typeof p.toene === "string" && p.toene.length === MAX_STEPS ? p.toene : ""
+    };
+  }
+  function normPattern(p) {
+    const d = neuesPattern();
+    if (!p || typeof p !== "object") return d;
+    const fx = p.fx && typeof p.fx === "object" ? p.fx : {};
+    return {
+      name: typeof p.name === "string" ? p.name.slice(0, 12) : d.name,
+      bpm: Number.isFinite(Number(p.bpm)) ? Math.max(60, Math.min(200, Math.round(Number(p.bpm)))) : 120,
+      swing: Number.isFinite(Number(p.swing)) ? Math.max(0, Math.min(0.6, Number(p.swing))) : 0,
+      laenge: [1, 2, 3, 4].includes(p.laenge) ? p.laenge : 1,
+      fx: {
+        art: ["aus", "delay", "hall", "verzerrer", "bitcrush"].includes(fx.art) ? fx.art : "delay",
+        menge: Number.isFinite(Number(fx.menge)) ? Math.max(0, Math.min(1, Number(fx.menge))) : 0.4,
+        zeit: ["1/16", "1/8T", "1/8", "3/16", "1/4"].includes(fx.zeit) ? fx.zeit : "3/16"
+      },
+      parts: Array.from({ length: ANZ_PARTS }, (_, i) => normPart(Array.isArray(p.parts) ? p.parts[i] : null, i))
+    };
+  }
+  function laden() {
+    let d = null;
+    try { d = JSON.parse(localStorage.getItem(KEY) || "null"); } catch (e) { d = null; }
+    const start = demos();
+    const pattern = Array.from({ length: ANZ_PATTERN }, (_, i) =>
+      d && Array.isArray(d.pattern) && d.pattern[i] ? normPattern(d.pattern[i]) : start[i] || neuesPattern());
+    return {
+      frei: !!(d && d.frei === true),
+      aktiv: d && Number.isInteger(d.aktiv) && d.aktiv >= 0 && d.aktiv < ANZ_PATTERN ? d.aktiv : 0,
+      laut: d && Number.isFinite(Number(d.laut)) ? Math.max(0, Math.min(1, Number(d.laut))) : 0.8,
+      pattern
+    };
+  }
+  let daten = laden();
+  let speicherTimer = 0;
+  function speichern() {
+    clearTimeout(speicherTimer);
+    speicherTimer = setTimeout(() => {
+      try { localStorage.setItem(KEY, JSON.stringify(daten)); } catch (e) { meldung("Speichern ging nicht (Speicher voll?)."); }
+    }, 400);
+  }
+
+  // ===================================================================== Audio
+  let ctx = null;
+  let bus = null;
+  const puffer = new Map(); // Sample-Id -> AudioBuffer (Id + "|r" = rückwärts)
+  let eigene = []; // [{ id, name }]
+  let soundsFertig = false;
+  let soloPart = null;
+
+  const aktPattern = () => daten.pattern[daten.aktiv];
+  const sampleInfo = (id) => EINGEBAUT.find((s) => s.id === id) || eigene.find((s) => s.id === id) || null;
+  const sampleName = (id) => (sampleInfo(id) ? sampleInfo(id).name : "(fehlt)");
+  const sampleFarbe = (id) => { const s = EINGEBAUT.find((x) => x.id === id); return s ? FARBEN[s.art] : eigene.some((x) => x.id === id) ? FARBEN.eigen : "#666"; };
+
+  function rendern(oc) {
+    return new Promise((res, rej) => {
+      oc.oncomplete = (e) => res(e.renderedBuffer);
+      try {
+        const p = oc.startRendering();
+        if (p && p.then) p.then(res, rej);
+      } catch (e) { rej(e); }
+    });
+  }
+  function normalisieren(buf, ziel = 0.9) {
+    let spitze = 0;
+    for (let k = 0; k < buf.numberOfChannels; k++) { const d = buf.getChannelData(k); for (let i = 0; i < d.length; i++) spitze = Math.max(spitze, Math.abs(d[i])); }
+    if (spitze < 0.0001) return buf;
+    const f = ziel / spitze;
+    for (let k = 0; k < buf.numberOfChannels; k++) { const d = buf.getChannelData(k); for (let i = 0; i < d.length; i++) d[i] *= f; }
+    return buf;
+  }
+  async function soundsBauen() {
+    const Off = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+    if (!Off) throw new Error("Dein Browser kann keine Sounds erzeugen.");
+    await Promise.all(EINGEBAUT.map(async (s) => {
+      const oc = new Off(1, Math.ceil(44100 * s.dauer), 44100);
+      s.bau(oc, oc.destination);
+      puffer.set(s.id, normalisieren(await rendern(oc)));
+    }));
+  }
+  function holePuffer(id, rueckwaerts) {
+    const buf = puffer.get(id);
+    if (!buf || !rueckwaerts) return buf || null;
+    const key = id + "|r";
+    if (!puffer.has(key)) {
+      const r = ctx.createBuffer(buf.numberOfChannels, buf.length, buf.sampleRate);
+      for (let k = 0; k < buf.numberOfChannels; k++) r.getChannelData(k).set(Float32Array.from(buf.getChannelData(k)).reverse());
+      puffer.set(key, r);
+    }
+    return puffer.get(key);
+  }
+
+  // Signalweg: Stimme -> Panorama -> trocken + Effekt-Anteil -> DJ-Filter -> Lautstärke -> Kompressor
+  function baueBus(c) {
+    const b = {
+      c, trocken: c.createGain(), fxIn: c.createGain(), fxOut: c.createGain(),
+      lp: c.createBiquadFilter(), hp: c.createBiquadFilter(), master: c.createGain(),
+      presse: c.createDynamicsCompressor(), fxKnoten: [], aktiv: []
+    };
+    b.lp.type = "lowpass"; b.lp.frequency.value = 20000; b.lp.Q.value = 1.2;
+    b.hp.type = "highpass"; b.hp.frequency.value = 10; b.hp.Q.value = 1.2;
+    b.presse.threshold.value = -10; b.presse.ratio.value = 4;
+    b.trocken.connect(b.lp); b.fxOut.connect(b.lp);
+    b.lp.connect(b.hp); b.hp.connect(b.master); b.master.connect(b.presse); b.presse.connect(c.destination);
+    b.master.gain.value = daten.laut;
+    return b;
+  }
+  const DELAY_SCHLAEGE = { "1/16": 0.25, "1/8T": 1 / 3, "1/8": 0.5, "3/16": 0.75, "1/4": 1 };
+  function hallImpuls(c, sek) {
+    const len = Math.ceil(c.sampleRate * sek);
+    const b = c.createBuffer(2, len, c.sampleRate);
+    for (let k = 0; k < 2; k++) { const d = b.getChannelData(k); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3); }
+    return b;
+  }
+  function fxBauen(b, fx, bpm) {
+    const c = b.c;
+    b.fxKnoten.forEach((n) => { try { n.disconnect(); } catch (e) { /* schon weg */ } });
+    b.fxKnoten = [];
+    try { b.fxIn.disconnect(); } catch (e) { /* noch nicht verbunden */ }
+    const m = fx.menge;
+    if (fx.art === "delay") {
+      const d = c.createDelay(2);
+      d.delayTime.value = Math.min(1.9, (60 / bpm) * DELAY_SCHLAEGE[fx.zeit]);
+      const fb = c.createGain(); fb.gain.value = 0.15 + m * 0.7;
+      const f = c.createBiquadFilter(); f.type = "lowpass"; f.frequency.value = 3500;
+      b.fxIn.connect(d); d.connect(f); f.connect(fb); fb.connect(d); f.connect(b.fxOut);
+      b.fxKnoten = [d, fb, f];
+    } else if (fx.art === "hall") {
+      const conv = c.createConvolver();
+      conv.buffer = hallImpuls(c, 0.8 + m * 3.2);
+      b.fxIn.connect(conv); conv.connect(b.fxOut);
+      b.fxKnoten = [conv];
+    } else if (fx.art === "verzerrer" || fx.art === "bitcrush") {
+      const w = c.createWaveShaper();
+      const k = new Float32Array(2048);
+      const stufen = Math.pow(2, 1 + Math.round((1 - m) * 7));
+      for (let i = 0; i < k.length; i++) {
+        const x = i / 1024 - 1;
+        k[i] = fx.art === "verzerrer" ? Math.tanh((2 + m * 30) * x) : Math.round(x * stufen) / stufen;
+      }
+      w.curve = k;
+      const nach = c.createGain(); nach.gain.value = 0.7;
+      b.fxIn.connect(w); w.connect(nach); nach.connect(b.fxOut);
+      b.fxKnoten = [w, nach];
+    }
+  }
+  let djFilter = 0; // -1 = alles dumpf (Tiefpass) … 0 = aus … +1 = alles dünn (Hochpass)
+  function djFilterSetzen(v) {
+    djFilter = v;
+    if (!bus) return;
+    const t = ctx.currentTime;
+    const lp = v < 0 ? 18000 * Math.pow(0.008, -v) : 20000;
+    const hp = v > 0 ? 20 * Math.pow(300, v) : 10;
+    bus.lp.frequency.setTargetAtTime(lp, t, 0.02);
+    bus.hp.frequency.setTargetAtTime(hp, t, 0.02);
+  }
+
+  const cutoffHz = (v) => 60 * Math.pow(300, v); // 60 Hz … 18 kHz
+
+  // Spielt einen Part. velocity 0..1, ton = Halbtöne zusätzlich zur Tonhöhe des Parts.
+  function stimme(b, part, zeit, velocity, ton) {
+    const buf = holePuffer(part.sample, part.reverse);
+    if (!buf) return;
+    const c = b.c;
+    const src = c.createBufferSource();
+    src.buffer = buf;
+    const rate = Math.pow(2, (part.pitch + ton) / 12);
+    src.playbackRate.value = rate;
+    let letzter = src;
+    if (part.filter !== "aus") {
+      const f = c.createBiquadFilter();
+      f.type = { lpf: "lowpass", hpf: "highpass", bpf: "bandpass" }[part.filter];
+      f.frequency.value = cutoffHz(part.cutoff);
+      f.Q.value = 0.7 + part.reso * 18;
+      letzter.connect(f);
+      letzter = f;
+    }
+    const amp = c.createGain();
+    const laut = Math.max(0.0002, part.level * velocity);
+    const offset = part.start * buf.duration;
+    const rest = (buf.duration - offset) / rate;
+    const len = part.decay >= 0.99 ? rest : Math.min(rest, 0.02 + part.decay * part.decay * 3);
+    amp.gain.setValueAtTime(laut, zeit);
+    if (len < rest) {
+      amp.gain.setValueAtTime(laut, zeit + len * 0.3);
+      amp.gain.exponentialRampToValueAtTime(0.0005, zeit + len);
+    }
+    letzter.connect(amp);
+    let ausgang = amp;
+    if (c.createStereoPanner) {
+      const pan = c.createStereoPanner();
+      pan.pan.value = part.pan;
+      amp.connect(pan);
+      ausgang = pan;
+    }
+    ausgang.connect(b.trocken);
+    if (part.send > 0) {
+      const s = c.createGain();
+      s.gain.value = part.send;
+      ausgang.connect(s);
+      s.connect(b.fxIn);
+    }
+    // Stopp-Gruppe: andere Sounds derselben Gruppe abschneiden
+    b.aktiv = b.aktiv.filter((v) => v.ende > zeit);
+    if (part.gruppe) {
+      b.aktiv.forEach((v) => {
+        if (v.gruppe !== part.gruppe) return;
+        try {
+          v.amp.gain.cancelScheduledValues(zeit);
+          v.amp.gain.setTargetAtTime(0.0001, zeit, 0.008);
+          v.src.stop(zeit + 0.06);
+        } catch (e) { /* schon zu Ende */ }
+      });
+    }
+    src.start(zeit, offset);
+    src.stop(zeit + len + 0.05);
+    b.aktiv.push({ src, amp, gruppe: part.gruppe, ende: zeit + len + 0.05 });
+  }
+
+  // Ein Step eines Patterns: alle Parts mit Schlag auf Step i spielen.
+  function spieleSchritt(b, p, i, zeit, skip) {
+    const S = 60 / p.bpm / 4;
+    const t = zeit + (i % 2 === 1 ? S * p.swing : 0);
+    const getroffen = [];
+    p.parts.forEach((part, k) => {
+      const z = part.steps[i];
+      if (z !== "x" && z !== "X") return;
+      if (part.mute || (soloPart !== null && soloPart !== k)) return;
+      if (skip && skip.delete(k + ":" + i)) return;
+      stimme(b, part, t, z === "X" ? 1 : 0.7, tonVon(part, i));
+      getroffen.push(k);
+    });
+    return { t, getroffen };
+  }
+
+  function klick(zeit, betont) {
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, zeit);
+    g.gain.linearRampToValueAtTime(betont ? 0.35 : 0.2, zeit + 0.001);
+    g.gain.exponentialRampToValueAtTime(0.0001, zeit + 0.05);
+    g.connect(bus.master);
+    const o = ctx.createOscillator();
+    o.type = "square";
+    o.frequency.value = betont ? 1800 : 1200;
+    o.connect(g);
+    o.start(zeit);
+    o.stop(zeit + 0.06);
+  }
+
+  async function audioBereit() {
+    if (ctx && soundsFertig) return true;
+    const Klasse = window.AudioContext || window.webkitAudioContext;
+    if (!Klasse) { meldung("Dein Browser kann leider keine Töne abspielen."); return false; }
+    if (!ctx) {
+      try { ctx = new Klasse({ latencyHint: "interactive" }); } catch (e) { ctx = new Klasse(); }
+      bus = baueBus(ctx);
+      fxBauen(bus, aktPattern().fx, aktPattern().bpm);
+    }
+    if (!soundsFertig) {
+      meldung("Sounds werden gebaut …");
+      try {
+        await soundsBauen();
+        await eigeneLaden();
+        soundsFertig = true;
+        meldung("Bereit. Tipp auf ein Pad!");
+      } catch (e) {
+        meldung("Fehler beim Bauen der Sounds: " + (e.message || e));
+        return false;
+      }
+    }
+    return true;
+  }
+  function weckeAudio() {
+    if (ctx && ctx.state === "suspended") ctx.resume();
+  }
+
+  // ===================================================================== Sequenzer
+  const lauf = { spielt: false, timer: 0, raf: 0, i: 0, naechste: 0, warte: null, anzeige: [], skip: new Set(), aufnahme: false, metronom: true };
+
+  function planen() {
+    while (lauf.naechste < ctx.currentTime + 0.12) {
+      const p = aktPattern();
+      const len = p.laenge * 16;
+      if (lauf.i >= len) lauf.i = 0;
+      const r = spieleSchritt(bus, p, lauf.i, lauf.naechste, lauf.skip);
+      if (lauf.aufnahme && lauf.metronom && lauf.i % 4 === 0) klick(lauf.naechste, lauf.i % 16 === 0);
+      lauf.anzeige.push({ t: r.t, i: lauf.i, parts: r.getroffen });
+      lauf.naechste += 60 / p.bpm / 4;
+      lauf.i++;
+      if (lauf.i >= len) {
+        lauf.i = 0;
+        if (lauf.warte !== null) {
+          daten.aktiv = lauf.warte;
+          lauf.warte = null;
+          speichern();
+          fxBauen(bus, aktPattern().fx, aktPattern().bpm);
+          setTimeout(renderAlles, 0);
+        }
+      }
+    }
+  }
+  function anzeigeSchleife() {
+    if (!lauf.spielt) return;
+    const jetzt = ctx.currentTime - (ctx.outputLatency || ctx.baseLatency || 0);
+    let letzter = null;
+    while (lauf.anzeige.length && lauf.anzeige[0].t <= jetzt) {
+      letzter = lauf.anzeige.shift();
+      letzter.parts.forEach(padBlitz);
+    }
+    if (letzter) zeigePosition(letzter.i);
+    lauf.raf = requestAnimationFrame(anzeigeSchleife);
+  }
+  async function start() {
+    if (!(await audioBereit())) return;
+    weckeAudio();
+    lauf.spielt = true;
+    lauf.i = 0;
+    lauf.anzeige = [];
+    lauf.skip.clear();
+    lauf.naechste = ctx.currentTime + 0.08;
+    planen();
+    lauf.timer = setInterval(planen, 25);
+    lauf.raf = requestAnimationFrame(anzeigeSchleife);
+    renderTransport();
+  }
+  function stopp() {
+    clearInterval(lauf.timer);
+    cancelAnimationFrame(lauf.raf);
+    lauf.timer = 0;
+    lauf.spielt = false;
+    lauf.warte = null;
+    lauf.anzeige = [];
+    zeigePosition(-1);
+    renderTransport();
+    renderLcd();
+  }
+
+  // Live-Aufnahme: Schlag auf den nächsten Step einrasten
+  function aufnehmen(k, ton) {
+    const p = aktPattern();
+    const S = 60 / p.bpm / 4;
+    const len = p.laenge * 16;
+    const gehoert = ctx.currentTime - (ctx.outputLatency || ctx.baseLatency || 0);
+    const abstand = Math.round((gehoert - lauf.naechste) / S);
+    const i = (((lauf.i + abstand) % len) + len) % len;
+    const part = p.parts[k];
+    setzeStep(part, i, "x");
+    setzeTon(part, i, ton);
+    // ist der Step noch nicht eingeplant, beim ersten Mal nicht doppelt spielen
+    if (abstand >= 0) lauf.skip.add(k + ":" + i);
+    speichern();
+    if (k === gewaehlt && Math.floor(i / 16) === bearbeiteTakt) renderSteps();
+    renderPads();
+  }
+
+  // ===================================================================== eigene Samples (IndexedDB)
+  function idb() {
+    return new Promise((res, rej) => {
+      if (!window.indexedDB) return rej(new Error("Dieser Browser kann keine eigenen Samples speichern."));
+      const r = indexedDB.open("pad-werk", 1);
+      r.onupgradeneeded = () => r.result.createObjectStore("samples", { keyPath: "id" });
+      r.onsuccess = () => res(r.result);
+      r.onerror = () => rej(r.error);
+    });
+  }
+  async function idbAktion(modus, wert) {
+    const db = await idb();
+    return new Promise((res, rej) => {
+      const tx = db.transaction("samples", modus === "alle" ? "readonly" : "readwrite");
+      const store = tx.objectStore("samples");
+      const q = modus === "alle" ? store.getAll() : modus === "rein" ? store.put(wert) : store.delete(wert);
+      q.onsuccess = () => res(q.result);
+      q.onerror = () => rej(q.error);
+    });
+  }
+  async function eigeneLaden() {
+    let alle = [];
+    try { alle = (await idbAktion("alle")) || []; } catch (e) { return; }
+    eigene = [];
+    alle.forEach((s) => {
+      if (!s || !s.daten || !s.rate) return;
+      const b = ctx.createBuffer(1, s.daten.length, s.rate);
+      b.getChannelData(0).set(s.daten);
+      puffer.set(s.id, b);
+      eigene.push({ id: s.id, name: s.name });
+    });
+  }
+  function dekodieren(ab) {
+    return new Promise((res, rej) => {
+      const p = ctx.decodeAudioData(ab, res, rej);
+      if (p && p.then) p.then(res, rej);
+    });
+  }
+  async function neuesSample(ab, name) {
+    if (eigene.length >= MAX_EIGENE) throw new Error(`Höchstens ${MAX_EIGENE} eigene Samples. Lösche zuerst eins.`);
+    const buf = await dekodieren(ab);
+    // Mono mischen
+    const mono = new Float32Array(buf.length);
+    for (let k = 0; k < buf.numberOfChannels; k++) { const d = buf.getChannelData(k); for (let i = 0; i < d.length; i++) mono[i] += d[i] / buf.numberOfChannels; }
+    // Stille am Anfang und Ende abschneiden, höchstens MAX_SAMPLE_SEK Sekunden
+    let spitze = 0;
+    for (let i = 0; i < mono.length; i++) spitze = Math.max(spitze, Math.abs(mono[i]));
+    if (spitze < 0.005) throw new Error("Da war fast nichts zu hören. Geh näher ans Mikrofon.");
+    const schwelle = spitze * 0.06;
+    let anfang = 0;
+    while (anfang < mono.length && Math.abs(mono[anfang]) < schwelle) anfang++;
+    anfang = Math.max(0, anfang - Math.round(buf.sampleRate * 0.005));
+    let ende = mono.length - 1;
+    while (ende > anfang && Math.abs(mono[ende]) < schwelle * 0.5) ende--;
+    ende = Math.min(mono.length, ende + Math.round(buf.sampleRate * 0.05), anfang + buf.sampleRate * MAX_SAMPLE_SEK);
+    const stueck = mono.slice(anfang, ende);
+    for (let i = 0; i < stueck.length; i++) stueck[i] *= 0.95 / spitze;
+    // kurz ein- und ausblenden, damit es nicht knackt
+    const blende = Math.min(Math.round(buf.sampleRate * 0.004), Math.floor(stueck.length / 2));
+    for (let i = 0; i < blende; i++) { stueck[i] *= i / blende; stueck[stueck.length - 1 - i] *= i / blende; }
+    const id = "e-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    const b = ctx.createBuffer(1, stueck.length, buf.sampleRate);
+    b.getChannelData(0).set(stueck);
+    puffer.set(id, b);
+    eigene.push({ id, name });
+    try { await idbAktion("rein", { id, name, rate: buf.sampleRate, daten: stueck }); }
+    catch (e) { meldung("Sample geht, wird aber nicht dauerhaft gespeichert."); }
+    const part = aktPattern().parts[gewaehlt];
+    part.sample = id;
+    part.start = 0;
+    part.reverse = false;
+    speichern();
+    renderAlles();
+    stimme(bus, part, ctx.currentTime + 0.01, 1, 0);
+    return id;
+  }
+  function naechsterName(basis) {
+    let n = 1;
+    while (eigene.some((s) => s.name === `${basis} ${n}`)) n++;
+    return `${basis} ${n}`;
+  }
+
+  let mikro = null;
+  async function mikroUmschalten() {
+    if (mikro) { mikro.stopp(); return; }
+    if (!(await audioBereit())) return;
+    weckeAudio();
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.MediaRecorder) {
+      meldung("Mikrofon-Aufnahme geht in diesem Browser nicht. Lade stattdessen eine Datei.");
+      return;
+    }
+    let stream;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+    } catch (e) {
+      meldung("Kein Zugriff aufs Mikrofon. Erlaube es oben in der Adressleiste.");
+      return;
+    }
+    const teile = [];
+    const rec = new MediaRecorder(stream);
+    rec.ondataavailable = (e) => { if (e.data && e.data.size) teile.push(e.data); };
+    let rest = 5;
+    const uhr = setInterval(() => { rest--; meldung(`● Aufnahme läuft … noch ${rest} s`); if (rest <= 0) mikro && mikro.stopp(); }, 1000);
+    rec.onstop = async () => {
+      clearInterval(uhr);
+      stream.getTracks().forEach((t) => t.stop());
+      mikro = null;
+      renderSampleKnoepfe();
+      try {
+        const blob = new Blob(teile, { type: rec.mimeType || "audio/webm" });
+        const name = naechsterName("Aufnahme");
+        await neuesSample(await blob.arrayBuffer(), name);
+        meldung(`„${name}“ liegt jetzt auf Pad ${gewaehlt + 1}.`);
+      } catch (e) {
+        meldung(e.message || "Die Aufnahme konnte nicht gelesen werden.");
+      }
+    };
+    mikro = { stopp: () => { if (rec.state !== "inactive") rec.stop(); } };
+    rec.start();
+    meldung("● Aufnahme läuft … noch 5 s (nochmal tippen = stoppen)");
+    renderSampleKnoepfe();
+  }
+
+  async function dateiLaden(datei) {
+    if (!datei) return;
+    if (!(await audioBereit())) return;
+    if (datei.size > 15 * 1024 * 1024) { meldung("Die Datei ist zu groß (höchstens 15 MB)."); return; }
+    try {
+      const name = (datei.name.replace(/\.[^.]+$/, "") || "Datei").slice(0, 16);
+      await neuesSample(await datei.arrayBuffer(), name);
+      meldung(`„${name}“ liegt jetzt auf Pad ${gewaehlt + 1}. Nimm nur Sounds, die du selbst gemacht hast oder frei benutzen darfst.`);
+    } catch (e) {
+      meldung(e.message && !/decod/i.test(e.message) ? e.message : "Diese Datei kann der Browser nicht lesen. Nimm z.B. WAV oder MP3.");
+    }
+  }
+
+  async function eigenesLoeschen() {
+    const part = aktPattern().parts[gewaehlt];
+    const s = eigene.find((x) => x.id === part.sample);
+    if (!s || !confirm(`Eigenes Sample „${s.name}“ löschen?`)) return;
+    try { await idbAktion("raus", s.id); } catch (e) { /* trotzdem aus der Liste */ }
+    eigene = eigene.filter((x) => x.id !== s.id);
+    puffer.delete(s.id);
+    puffer.delete(s.id + "|r");
+    daten.pattern.forEach((p) => p.parts.forEach((pt, i) => { if (pt.sample === s.id) pt.sample = KIT[i]; }));
+    speichern();
+    renderAlles();
+    meldung(`„${s.name}“ gelöscht.`);
+  }
+
+  // ===================================================================== WAV-Export
+  function alsWav(buf) {
+    const kanaele = buf.numberOfChannels;
+    const laenge = buf.length;
+    const daten16 = new DataView(new ArrayBuffer(44 + laenge * kanaele * 2));
+    const schreib = (o, s) => { for (let i = 0; i < s.length; i++) daten16.setUint8(o + i, s.charCodeAt(i)); };
+    schreib(0, "RIFF"); daten16.setUint32(4, 36 + laenge * kanaele * 2, true); schreib(8, "WAVE");
+    schreib(12, "fmt "); daten16.setUint32(16, 16, true); daten16.setUint16(20, 1, true); daten16.setUint16(22, kanaele, true);
+    daten16.setUint32(24, buf.sampleRate, true); daten16.setUint32(28, buf.sampleRate * kanaele * 2, true);
+    daten16.setUint16(32, kanaele * 2, true); daten16.setUint16(34, 16, true);
+    schreib(36, "data"); daten16.setUint32(40, laenge * kanaele * 2, true);
+    const ch = Array.from({ length: kanaele }, (_, k) => buf.getChannelData(k));
+    let o = 44;
+    for (let i = 0; i < laenge; i++) {
+      for (let k = 0; k < kanaele; k++) {
+        const v = Math.max(-1, Math.min(1, ch[k][i]));
+        daten16.setInt16(o, v < 0 ? v * 0x8000 : v * 0x7fff, true);
+        o += 2;
+      }
+    }
+    return new Blob([daten16], { type: "audio/wav" });
+  }
+  async function exportieren() {
+    if (!(await audioBereit())) return;
+    const Off = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+    const p = aktPattern();
+    const S = 60 / p.bpm / 4;
+    const schritte = p.laenge * 16 * 2; // zwei Durchläufe
+    const dauer = schritte * S + 2.5; // plus Ausklingen (Echo, Hall)
+    meldung("WAV wird erstellt …");
+    try {
+      const oc = new Off(2, Math.ceil(44100 * dauer), 44100);
+      const b = baueBus(oc);
+      fxBauen(b, p.fx, p.bpm);
+      for (let n = 0; n < schritte; n++) spieleSchritt(b, p, n % (p.laenge * 16), 0.05 + n * S, null);
+      const blob = alsWav(await rendern(oc));
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `pad-werk-${String(daten.aktiv + 1).padStart(2, "0")}-${p.name.toLowerCase().replace(/[^a-z0-9]+/g, "-") || "pattern"}.wav`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 10000);
+      meldung(`WAV gespeichert (${dauer.toFixed(1)} s, zwei Durchläufe). Schau in deinen Downloads.`);
+    } catch (e) {
+      meldung("WAV ging nicht: " + (e.message || e));
+    }
+  }
+
+  // ===================================================================== Oberfläche
+  const stil = document.createElement("style");
+  stil.textContent = `
+    #sampler-screen .pw-geraet { background: linear-gradient(160deg, #30343c, #1b1e24); color: #e9edf2; border-radius: 18px;
+      padding: 14px; border: 1px solid #0d0f12; box-shadow: inset 0 1px 0 rgba(255,255,255,.08), 0 10px 30px rgba(0,0,0,.35);
+      font-family: system-ui, -apple-system, "Segoe UI", sans-serif; text-align: left; }
+    #sampler-screen .pw-kopf { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; margin-bottom: 8px; }
+    #sampler-screen .pw-logo { font-weight: 900; letter-spacing: .14em; font-size: .95rem; }
+    #sampler-screen .pw-logo b { color: #2ee6c5; }
+    #sampler-screen .pw-untertitel { font-size: .7rem; letter-spacing: .12em; color: #8d96a1; text-transform: uppercase; }
+    #sampler-screen .pw-lcd { background: #140f02; color: #ffb340; font-family: "Courier New", Courier, monospace; border-radius: 8px;
+      padding: 8px 10px; border: 2px solid #000; box-shadow: inset 0 0 14px rgba(255,160,40,.15); font-size: .9rem; line-height: 1.4;
+      white-space: pre-wrap; min-height: 4.4em; overflow: hidden; text-shadow: 0 0 6px rgba(255,170,50,.5); margin: 0; }
+    #sampler-screen .pw-reihe { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 8px 0; }
+    #sampler-screen .pw-etikett { font-size: .68rem; letter-spacing: .12em; color: #8d96a1; text-transform: uppercase; margin-right: 2px; }
+    #sampler-screen .pw-knopf { background: linear-gradient(#4a4f58, #353940); color: #e9edf2; border: 1px solid #111; border-radius: 8px;
+      padding: 6px 10px; font: inherit; font-size: .82rem; font-weight: 700; cursor: pointer; min-height: 36px; min-width: 36px;
+      box-shadow: 0 2px 0 #0b0c0e; width: auto; height: auto; }
+    #sampler-screen .pw-knopf:active { transform: translateY(1px); box-shadow: none; }
+    #sampler-screen .pw-knopf:disabled { opacity: .4; cursor: not-allowed; }
+    #sampler-screen .pw-knopf[aria-pressed="true"] { background: linear-gradient(#2ee6c5, #1fb89c); color: #06231d; }
+    #sampler-screen .pw-knopf.pw-rec[aria-pressed="true"] { background: linear-gradient(#ff5a4e, #d93a2f); color: #fff; }
+    #sampler-screen .pw-knopf.pw-gross { min-width: 64px; font-size: .95rem; }
+    #sampler-screen .pw-knopf.pw-warte { outline: 2px dashed #ffb340; outline-offset: 1px; }
+    #sampler-screen .pw-feld { background: #15171b; color: #e9edf2; border: 1px solid #000; border-radius: 6px; padding: 6px; font: inherit;
+      font-size: .85rem; min-height: 34px; width: auto; }
+    #sampler-screen input.pw-feld[type="number"] { width: 4.6em; }
+    #sampler-screen input.pw-feld[type="text"] { width: 8em; }
+    #sampler-screen .pw-pads { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 10px 0; touch-action: none; }
+    #sampler-screen .pw-pad { --pad-farbe: #666; aspect-ratio: 1 / 0.82; border-radius: 10px; border: 2px solid #0b0c0e; position: relative;
+      background: radial-gradient(circle at 50% 35%, #50555f, #2c3036); color: #e9edf2; font: inherit; font-size: .7rem; font-weight: 700;
+      padding: 6px; display: flex; flex-direction: column; justify-content: flex-end; align-items: flex-start; text-align: left; cursor: pointer;
+      user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; overflow: hidden; width: auto; height: auto; min-height: 0;
+      box-shadow: inset 0 -5px 0 var(--pad-farbe), 0 2px 0 #0b0c0e; transition: background .08s; line-height: 1.15; }
+    #sampler-screen .pw-pad .pw-nr { position: absolute; top: 5px; left: 7px; opacity: .7; }
+    #sampler-screen .pw-pad .pw-taste { position: absolute; top: 5px; right: 7px; opacity: .4; text-transform: uppercase; }
+    #sampler-screen .pw-pad .pw-name { padding-bottom: 5px; word-break: break-word; }
+    #sampler-screen .pw-pad.pw-gewaehlt { outline: 3px solid #2ee6c5; outline-offset: 1px; }
+    #sampler-screen .pw-pad.pw-blitz { background: radial-gradient(circle at 50% 40%, var(--pad-farbe), #2c3036 85%); }
+    #sampler-screen .pw-pad.pw-stumm { opacity: .35; }
+    #sampler-screen .pw-pad.pw-steps .pw-nr::after { content: " ●"; color: var(--pad-farbe); }
+    #sampler-screen .pw-steps { display: grid; grid-template-columns: repeat(16, 1fr); gap: 4px; margin: 6px 0; }
+    @media (max-width: 600px) { #sampler-screen .pw-steps { grid-template-columns: repeat(8, 1fr); } }
+    #sampler-screen .pw-step { height: 40px; border-radius: 6px; border: 1px solid #0b0c0e; background: #24272d; color: #9aa3ad;
+      font: 700 .66rem system-ui, sans-serif; cursor: pointer; padding: 0; width: auto; min-height: 0; }
+    #sampler-screen .pw-step:nth-child(4n+1) { background: #31353d; }
+    #sampler-screen .pw-step.pw-an { background: #2ee6c5; color: #06231d; }
+    #sampler-screen .pw-step.pw-akzent { background: #ff9f2e; color: #2a1600; }
+    #sampler-screen .pw-step.pw-jetzt { box-shadow: inset 0 0 0 3px #fff; }
+    #sampler-screen .pw-panel { background: rgba(0,0,0,.22); border-radius: 12px; padding: 8px 12px; margin-top: 10px; border: 1px solid rgba(255,255,255,.06); }
+    #sampler-screen .pw-panel > summary { cursor: pointer; font-weight: 800; letter-spacing: .04em; padding: 4px 0; }
+    #sampler-screen .pw-regler { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 16px; margin: 8px 0 4px; }
+    @media (max-width: 440px) { #sampler-screen .pw-regler { grid-template-columns: 1fr; } }
+    #sampler-screen .pw-regler label { display: flex; flex-direction: column; gap: 2px; font-size: .76rem; color: #b9c2cc; }
+    #sampler-screen .pw-regler label > span { display: flex; justify-content: space-between; gap: 8px; }
+    #sampler-screen .pw-wert { color: #ffb340; font-family: "Courier New", monospace; }
+    #sampler-screen input[type="range"] { width: 100%; accent-color: #2ee6c5; background: transparent; border: 0; padding: 0; min-height: 28px; box-shadow: none; }
+    #sampler-screen .pw-hinweis { font-size: .78rem; color: #9aa3ad; margin: 6px 0 0; line-height: 1.4; }
+    #sampler-screen .pw-hilfe p, #sampler-screen .pw-hilfe li { font-size: .82rem; line-height: 1.45; color: #c9d0d8; }
+    #sampler-screen .pw-sperre { text-align: center; padding: 10px 0; }
+    #sampler-screen .pw-sperre p { color: #c9d0d8; }
+    section#sampler-screen.gross-aktiv .pw-geraet { max-width: 1200px; margin: 0 auto; }
+    @media (min-width: 980px) {
+      section#sampler-screen.gross-aktiv .pw-haupt { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+    }
+  `;
+  document.head.appendChild(stil);
+
+  const seite = document.createElement("section");
+  seite.id = "sampler-screen";
+  seite.className = "card";
+  seite.hidden = true;
+  seite.innerHTML = `
+    <div class="quiz-top">
+      <button id="pw-zurueck" type="button" class="text-btn back-btn">← Zu den Spielen</button>
+    </div>
+    <p class="task-label">Musik-Gerät</p>
+    <h2 class="start-title">Pad-Werk S16</h2>
+    <p class="start-text">Ein Groove-Sampler: Bau eigene Beats mit 16 Pads und einem Step-Sequenzer. Nimm mit dem Mikrofon eigene Sounds auf und spiel live dazu.</p>
+    <div id="pw-sperre" class="pw-sperre" hidden>
+      <p>Das Gerät schaltest du einmal mit Coins frei. Danach gehört es dir und du kannst so lange Beats bauen, wie du willst.</p>
+      <button id="pw-kaufen" type="button" class="primary-btn">Freischalten (${PREIS} Coins)</button>
+    </div>
+    <div id="pw-geraet" class="pw-geraet" hidden>
+      <div class="pw-kopf"><span class="pw-logo">PAD-WERK <b>S16</b></span><span class="pw-untertitel">Groove-Sampler</span></div>
+      <pre id="pw-lcd" class="pw-lcd" aria-live="polite"></pre>
+      <div class="pw-reihe">
+        <button id="pw-play" type="button" class="pw-knopf pw-gross" aria-pressed="false" title="Leertaste">▶ Start</button>
+        <button id="pw-rec" type="button" class="pw-knopf pw-rec" aria-pressed="false" title="Bei laufendem Pattern auf die Pads trommeln">● Rec</button>
+        <button id="pw-metro" type="button" class="pw-knopf" aria-pressed="true" title="Klick beim Aufnehmen">Metronom</button>
+        <span class="pw-etikett">BPM</span>
+        <button id="pw-bpm-minus" type="button" class="pw-knopf" aria-label="Tempo langsamer">−</button>
+        <input id="pw-bpm" class="pw-feld" type="number" min="60" max="200" inputmode="numeric" aria-label="Tempo in BPM">
+        <button id="pw-bpm-plus" type="button" class="pw-knopf" aria-label="Tempo schneller">+</button>
+        <button id="pw-tap" type="button" class="pw-knopf" title="Im Takt mehrmals tippen">Tap</button>
+      </div>
+      <div class="pw-reihe"><span class="pw-etikett">Pattern</span><span id="pw-patterns" class="pw-reihe" style="margin:0"></span></div>
+      <div class="pw-reihe">
+        <span class="pw-etikett">Länge</span><span id="pw-laengen" class="pw-reihe" style="margin:0"></span>
+        <span class="pw-etikett">Swing</span>
+        <input id="pw-swing" type="range" min="0" max="0.6" step="0.02" style="width:110px" aria-label="Swing">
+      </div>
+      <div class="pw-haupt">
+        <div>
+          <div class="pw-reihe">
+            <span class="pw-etikett">Pads</span>
+            <button type="button" class="pw-knopf pw-modus" data-modus="spielen">Spielen</button>
+            <button type="button" class="pw-knopf pw-modus" data-modus="tasten">Tasten</button>
+            <button type="button" class="pw-knopf pw-modus" data-modus="stumm">Stumm</button>
+            <span id="pw-oktave" class="pw-reihe" style="margin:0">
+              <button id="pw-okt-minus" type="button" class="pw-knopf" aria-label="Oktave tiefer">Okt −</button>
+              <button id="pw-okt-plus" type="button" class="pw-knopf" aria-label="Oktave höher">Okt +</button>
+            </span>
+          </div>
+          <div id="pw-pads" class="pw-pads"></div>
+          <div class="pw-reihe" style="justify-content:space-between">
+            <span id="pw-steps-titel" class="pw-etikett"></span>
+            <span id="pw-takte" class="pw-reihe" style="margin:0"></span>
+          </div>
+          <div id="pw-steps" class="pw-steps"></div>
+          <p class="pw-hinweis">Step antippen: an → Akzent (lauter) → aus. Im Tasten-Modus bekommt ein neuer Step den zuletzt gespielten Ton.</p>
+        </div>
+        <div>
+          <details class="pw-panel" open>
+            <summary id="pw-part-titel">Part</summary>
+            <div class="pw-regler">
+              <label><span>Sample</span><select id="pw-sample" class="pw-feld"></select></label>
+              <label><span>Stopp-Gruppe</span><select id="pw-gruppe" class="pw-feld">
+                <option value="">keine</option><option value="A">A</option><option value="B">B</option></select></label>
+              <label><span>Lautstärke <b class="pw-wert" data-wert="level"></b></span><input type="range" data-param="level" min="0" max="1" step="0.01"></label>
+              <label><span>Panorama <b class="pw-wert" data-wert="pan"></b></span><input type="range" data-param="pan" min="-1" max="1" step="0.05"></label>
+              <label><span>Tonhöhe <b class="pw-wert" data-wert="pitch"></b></span><input type="range" data-param="pitch" min="-24" max="24" step="1"></label>
+              <label><span>Startpunkt <b class="pw-wert" data-wert="start"></b></span><input type="range" data-param="start" min="0" max="0.95" step="0.01"></label>
+              <label><span>Länge <b class="pw-wert" data-wert="decay"></b></span><input type="range" data-param="decay" min="0" max="1" step="0.01"></label>
+              <label><span>Effekt-Anteil <b class="pw-wert" data-wert="send"></b></span><input type="range" data-param="send" min="0" max="1" step="0.01"></label>
+              <label><span>Filter</span><select id="pw-filter" class="pw-feld">
+                <option value="aus">aus</option><option value="lpf">Tiefpass (dumpf)</option><option value="hpf">Hochpass (dünn)</option><option value="bpf">Bandpass</option></select></label>
+              <label><span>Filter-Frequenz <b class="pw-wert" data-wert="cutoff"></b></span><input type="range" data-param="cutoff" min="0" max="1" step="0.01"></label>
+              <label><span>Resonanz <b class="pw-wert" data-wert="reso"></b></span><input type="range" data-param="reso" min="0" max="1" step="0.01"></label>
+            </div>
+            <div class="pw-reihe">
+              <button id="pw-anhoeren" type="button" class="pw-knopf">▶ Anhören</button>
+              <button id="pw-rueckwaerts" type="button" class="pw-knopf" aria-pressed="false">Rückwärts</button>
+              <button id="pw-solo" type="button" class="pw-knopf" aria-pressed="false">Solo</button>
+              <button id="pw-part-leeren" type="button" class="pw-knopf">Steps leeren</button>
+            </div>
+          </details>
+          <details class="pw-panel">
+            <summary>Effekt &amp; Master</summary>
+            <div class="pw-regler">
+              <label><span>Effekt</span><select id="pw-fx" class="pw-feld">
+                <option value="aus">aus</option><option value="delay">Echo</option><option value="hall">Hall</option>
+                <option value="verzerrer">Verzerrer</option><option value="bitcrush">Bitcrusher</option></select></label>
+              <label><span>Echo-Abstand</span><select id="pw-fx-zeit" class="pw-feld">
+                <option value="1/16">1/16</option><option value="1/8T">1/8 Triole</option><option value="1/8">1/8</option>
+                <option value="3/16">3/16 (punktiert)</option><option value="1/4">1/4</option></select></label>
+              <label><span>Effekt-Stärke <b class="pw-wert" id="pw-fx-menge-wert"></b></span><input id="pw-fx-menge" type="range" min="0" max="1" step="0.01"></label>
+              <label><span>DJ-Filter <b class="pw-wert" id="pw-dj-wert"></b></span><input id="pw-dj" type="range" min="-1" max="1" step="0.01" value="0"></label>
+              <label><span>Lautstärke gesamt <b class="pw-wert" id="pw-laut-wert"></b></span><input id="pw-laut" type="range" min="0" max="1" step="0.01"></label>
+            </div>
+            <p class="pw-hinweis">Der Effekt wirkt auf jeden Part mit „Effekt-Anteil“ über 0. DJ-Filter: nach links dumpf, nach rechts dünn, Mitte = aus (Doppeltipp setzt zurück).</p>
+          </details>
+          <details class="pw-panel">
+            <summary>Eigene Samples</summary>
+            <div class="pw-reihe">
+              <button id="pw-mikro" type="button" class="pw-knopf pw-rec" aria-pressed="false">● Mikrofon (5 s)</button>
+              <button id="pw-datei-knopf" type="button" class="pw-knopf">Datei laden</button>
+              <input id="pw-datei" type="file" accept="audio/*" hidden>
+              <button id="pw-eigen-loeschen" type="button" class="pw-knopf">Eigenes Sample löschen</button>
+            </div>
+            <p class="pw-hinweis">Das neue Sample landet auf dem gewählten Pad. Eigene Samples bleiben nur in diesem Browser. Nimm nur Sounds auf, die du selbst machst oder frei benutzen darfst (keine Songs aus dem Radio).</p>
+          </details>
+          <details class="pw-panel">
+            <summary>Pattern-Werkzeuge</summary>
+            <div class="pw-reihe">
+              <span class="pw-etikett">Name</span><input id="pw-name" class="pw-feld" type="text" maxlength="12">
+            </div>
+            <div class="pw-reihe">
+              <button id="pw-kopieren" type="button" class="pw-knopf">Kopieren nach</button>
+              <select id="pw-kopie-ziel" class="pw-feld" aria-label="Ziel-Pattern"></select>
+            </div>
+            <div class="pw-reihe">
+              <button id="pw-pattern-leeren" type="button" class="pw-knopf">Pattern leeren</button>
+              <button id="pw-demos" type="button" class="pw-knopf">Demos 1–4 zurück</button>
+              <button id="pw-wav" type="button" class="pw-knopf">Als WAV speichern</button>
+            </div>
+          </details>
+          <details class="pw-panel pw-hilfe">
+            <summary>So geht’s</summary>
+            <ul>
+              <li><b>Start</b> spielt das Pattern in Schleife. Ein anderes Pattern wählen, während es läuft: Es wechselt am Ende der Schleife.</li>
+              <li><b>Pad antippen</b> spielt den Sound und wählt den Part aus. Unten siehst du seine 16 Steps.</li>
+              <li><b>Rec</b> + Start: Trommle auf die Pads, die Schläge werden auf den nächsten Step eingerastet.</li>
+              <li><b>Tasten</b>: Die Pads spielen den gewählten Sound in 16 Tonhöhen, gut für Bass und Melodien.</li>
+              <li><b>Stumm</b>: Pad antippen schaltet den Part stumm oder wieder an, perfekt zum Live-Spielen.</li>
+              <li><b>Stopp-Gruppe</b>: Sounds derselben Gruppe schneiden sich ab (z.B. offene und geschlossene Hi-Hat).</li>
+              <li>Am PC: Pads auf <b>1 2 3 4 / Q W E R / A S D F / Y X C V</b>, Leertaste = Start/Stopp.</li>
+            </ul>
+          </details>
+        </div>
+      </div>
+    </div>
+  `;
+  main.appendChild(seite);
+  const $ = (id) => document.getElementById(id);
+
+  // Eintrag in der Spiele-Übersicht
+  const spieleKnopf = document.createElement("button");
+  spieleKnopf.type = "button";
+  spieleKnopf.id = "sampler-btn";
+  spieleKnopf.className = "topic-btn";
+  spieleKnopf.innerHTML = 'Pad-Werk S16<span id="sampler-btn-info" class="topic-count"></span>';
+  spieleListe.appendChild(spieleKnopf);
+  function spieleInfo() {
+    $("sampler-btn-info").textContent = daten.frei
+      ? "Groove-Sampler · freigeschaltet · eigene Beats bauen"
+      : `Groove-Sampler · einmal ${PREIS} Coins zum Freischalten`;
+  }
+
+  // ---------------------------------------------------------------- Zustand der Oberfläche
+  let gewaehlt = 0;
+  let bearbeiteTakt = 0;
+  let modus = "spielen";
+  let oktave = 0;
+  let letzterTon = 0;
+  let meldungText = "";
+  let meldungTimer = 0;
+
+  function meldung(text) {
+    meldungText = text;
+    clearTimeout(meldungTimer);
+    meldungTimer = setTimeout(() => { meldungText = ""; renderLcd(); }, 6000);
+    renderLcd();
+  }
+  const notenName = (ton) => {
+    const n = NOTEN[((ton % 12) + 12) % 12];
+    return ton >= 12 ? n + "'" : ton < 0 ? n + "," : n;
+  };
+  const zwei = (n) => String(n).padStart(2, "0");
+
+  function renderLcd() {
+    if (!$("pw-lcd")) return;
+    const p = aktPattern();
+    const part = p.parts[gewaehlt];
+    const warte = lauf.warte !== null ? ` → P${zwei(lauf.warte + 1)}` : "";
+    const zeile1 = `P${zwei(daten.aktiv + 1)} ${p.name.padEnd(12)} ${lauf.spielt ? "▶" : "■"} ${p.bpm} BPM${lauf.aufnahme ? "  ●REC" : ""}${warte}`;
+    const zeile2 = `PAD ${zwei(gewaehlt + 1)} ${sampleName(part.sample).toUpperCase()}${modus === "tasten" ? `  TON ${notenName(letzterTon)}` : ""}${part.mute ? "  STUMM" : ""}${soloPart === gewaehlt ? "  SOLO" : ""}`;
+    const zeile3 = meldungText || `TAKT ${bearbeiteTakt + 1}/${p.laenge}  SWING ${Math.round(50 + p.swing * 50)}%`;
+    $("pw-lcd").textContent = `${zeile1}\n${zeile2}\n${zeile3}`;
+  }
+
+  function renderTransport() {
+    const p = aktPattern();
+    $("pw-play").textContent = lauf.spielt ? "■ Stopp" : "▶ Start";
+    $("pw-play").setAttribute("aria-pressed", String(lauf.spielt));
+    $("pw-rec").setAttribute("aria-pressed", String(lauf.aufnahme));
+    $("pw-metro").setAttribute("aria-pressed", String(lauf.metronom));
+    if (document.activeElement !== $("pw-bpm")) $("pw-bpm").value = p.bpm;
+    $("pw-swing").value = p.swing;
+    renderLcd();
+  }
+
+  function renderPatterns() {
+    const box = $("pw-patterns");
+    box.replaceChildren();
+    daten.pattern.forEach((p, i) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "pw-knopf" + (lauf.warte === i ? " pw-warte" : "");
+      b.textContent = i + 1;
+      b.title = p.name;
+      b.setAttribute("aria-pressed", String(daten.aktiv === i));
+      b.setAttribute("aria-label", `Pattern ${i + 1}: ${p.name}`);
+      b.addEventListener("click", () => wahlPattern(i));
+      box.appendChild(b);
+    });
+    const laengen = $("pw-laengen");
+    laengen.replaceChildren();
+    [1, 2, 3, 4].forEach((n) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "pw-knopf";
+      b.textContent = n;
+      b.setAttribute("aria-label", `${n} Takt${n > 1 ? "e" : ""}`);
+      b.setAttribute("aria-pressed", String(aktPattern().laenge === n));
+      b.addEventListener("click", () => {
+        aktPattern().laenge = n;
+        if (bearbeiteTakt >= n) bearbeiteTakt = n - 1;
+        speichern();
+        renderPatterns();
+        renderSteps();
+        renderLcd();
+      });
+      laengen.appendChild(b);
+    });
+    const ziel = $("pw-kopie-ziel");
+    ziel.replaceChildren();
+    daten.pattern.forEach((p, i) => {
+      if (i === daten.aktiv) return;
+      const o = document.createElement("option");
+      o.value = i;
+      o.textContent = `Pattern ${i + 1} (${p.name})`;
+      ziel.appendChild(o);
+    });
+    if (document.activeElement !== $("pw-name")) $("pw-name").value = aktPattern().name;
+  }
+
+  function wahlPattern(i) {
+    if (i === daten.aktiv) { lauf.warte = null; renderPatterns(); renderLcd(); return; }
+    if (lauf.spielt) {
+      lauf.warte = i; // wechselt am Ende der Schleife
+    } else {
+      daten.aktiv = i;
+      if (bus) fxBauen(bus, aktPattern().fx, aktPattern().bpm);
+      speichern();
+    }
+    renderAlles();
+  }
+
+  function renderPads() {
+    const box = $("pw-pads");
+    if (!box.children.length) {
+      for (let k = 0; k < ANZ_PARTS; k++) {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "pw-pad";
+        b.dataset.k = k;
+        b.innerHTML = `<span class="pw-nr"></span><span class="pw-taste">${TASTEN[k]}</span><span class="pw-name"></span>`;
+        b.addEventListener("pointerdown", (e) => { e.preventDefault(); padDruck(k); });
+        b.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); padDruck(k); } });
+        b.addEventListener("contextmenu", (e) => e.preventDefault());
+        box.appendChild(b);
+      }
+    }
+    const p = aktPattern();
+    [...box.children].forEach((b, k) => {
+      const part = p.parts[k];
+      b.style.setProperty("--pad-farbe", modus === "tasten" ? sampleFarbe(p.parts[gewaehlt].sample) : sampleFarbe(part.sample));
+      b.classList.toggle("pw-gewaehlt", modus === "tasten" ? false : k === gewaehlt);
+      b.classList.toggle("pw-stumm", modus !== "tasten" && (part.mute || (soloPart !== null && soloPart !== k)));
+      b.classList.toggle("pw-steps", modus !== "tasten" && /[xX]/.test(part.steps.slice(0, p.laenge * 16)));
+      b.querySelector(".pw-nr").textContent = k + 1;
+      b.querySelector(".pw-name").textContent = modus === "tasten" ? notenName(k + 12 * oktave) : sampleName(part.sample);
+      b.setAttribute("aria-label", modus === "tasten" ? `Ton ${notenName(k + 12 * oktave)}` : `Pad ${k + 1}: ${sampleName(part.sample)}${part.mute ? " (stumm)" : ""}`);
+    });
+    document.querySelectorAll("#sampler-screen .pw-modus").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.modus === modus)));
+    $("pw-oktave").hidden = modus !== "tasten";
+  }
+
+  const blitzTimer = new Map();
+  function padBlitz(k) {
+    const b = $("pw-pads").children[k];
+    if (!b) return;
+    b.classList.add("pw-blitz");
+    clearTimeout(blitzTimer.get(k));
+    blitzTimer.set(k, setTimeout(() => b.classList.remove("pw-blitz"), 110));
+  }
+
+  let positionJetzt = -1;
+  function zeigePosition(i) {
+    positionJetzt = i;
+    const takt = i >= 0 ? Math.floor(i / 16) : -1;
+    [...$("pw-steps").children].forEach((b, s) => b.classList.toggle("pw-jetzt", takt === bearbeiteTakt && i % 16 === s));
+  }
+
+  function renderSteps() {
+    const box = $("pw-steps");
+    const p = aktPattern();
+    const part = p.parts[gewaehlt];
+    if (!box.children.length) {
+      for (let s = 0; s < 16; s++) {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "pw-step";
+        b.addEventListener("click", () => stepTippen(s));
+        box.appendChild(b);
+      }
+    }
+    [...box.children].forEach((b, s) => {
+      const i = bearbeiteTakt * 16 + s;
+      const z = part.steps[i];
+      const t = tonVon(part, i);
+      b.classList.toggle("pw-an", z === "x");
+      b.classList.toggle("pw-akzent", z === "X");
+      b.textContent = z !== "." && t ? notenName(t) : s + 1;
+      b.setAttribute("aria-label", `Step ${s + 1}: ${z === "x" ? "an" : z === "X" ? "Akzent" : "aus"}${t ? ", Ton " + notenName(t) : ""}`);
+      b.setAttribute("aria-pressed", String(z !== "."));
+    });
+    $("pw-steps-titel").textContent = `Steps · Pad ${gewaehlt + 1} · ${sampleName(part.sample)}`;
+    const takte = $("pw-takte");
+    takte.replaceChildren();
+    if (p.laenge > 1) {
+      for (let n = 0; n < p.laenge; n++) {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "pw-knopf";
+        b.textContent = `Takt ${n + 1}`;
+        b.setAttribute("aria-pressed", String(n === bearbeiteTakt));
+        b.addEventListener("click", () => { bearbeiteTakt = n; renderSteps(); renderLcd(); });
+        takte.appendChild(b);
+      }
+    }
+    zeigePosition(positionJetzt);
+  }
+
+  function stepTippen(s) {
+    const part = aktPattern().parts[gewaehlt];
+    const i = bearbeiteTakt * 16 + s;
+    const z = part.steps[i];
+    const neu = z === "." ? "x" : z === "x" ? "X" : ".";
+    setzeStep(part, i, neu);
+    if (z === ".") setzeTon(part, i, modus === "tasten" ? letzterTon : 0);
+    speichern();
+    renderSteps();
+    renderPads();
+    if (neu !== "." && !lauf.spielt && ctx && soundsFertig) {
+      weckeAudio();
+      stimme(bus, part, ctx.currentTime + 0.01, neu === "X" ? 1 : 0.7, tonVon(part, i));
+    }
+  }
+
+  function renderPart() {
+    const part = aktPattern().parts[gewaehlt];
+    $("pw-part-titel").textContent = `Part ${gewaehlt + 1}: ${sampleName(part.sample)}`;
+    const auswahl = $("pw-sample");
+    auswahl.replaceChildren();
+    const gruppe = (titel, liste) => {
+      if (!liste.length) return;
+      const g = document.createElement("optgroup");
+      g.label = titel;
+      liste.forEach((s) => { const o = document.createElement("option"); o.value = s.id; o.textContent = s.name; g.appendChild(o); });
+      auswahl.appendChild(g);
+    };
+    gruppe("Eingebaut", EINGEBAUT);
+    gruppe("Eigene", eigene);
+    if (!sampleInfo(part.sample)) { const o = document.createElement("option"); o.value = part.sample; o.textContent = "(fehlt)"; auswahl.appendChild(o); }
+    auswahl.value = part.sample;
+    $("pw-gruppe").value = part.gruppe;
+    $("pw-filter").value = part.filter;
+    seite.querySelectorAll("input[data-param]").forEach((r) => { r.value = part[r.dataset.param]; });
+    renderWerte();
+    $("pw-rueckwaerts").setAttribute("aria-pressed", String(part.reverse));
+    $("pw-solo").setAttribute("aria-pressed", String(soloPart === gewaehlt));
+    $("pw-eigen-loeschen").disabled = !eigene.some((s) => s.id === part.sample);
+  }
+  function renderWerte() {
+    const part = aktPattern().parts[gewaehlt];
+    const f = {
+      level: (v) => Math.round(v * 100) + "%",
+      pan: (v) => (Math.abs(v) < 0.03 ? "Mitte" : v < 0 ? "L " + Math.round(-v * 100) : "R " + Math.round(v * 100)),
+      pitch: (v) => (v > 0 ? "+" : "") + v + " HT",
+      start: (v) => Math.round(v * 100) + "%",
+      decay: (v) => (v >= 0.99 ? "voll" : (0.02 + v * v * 3).toFixed(2) + " s"),
+      send: (v) => Math.round(v * 100) + "%",
+      cutoff: (v) => { const h = cutoffHz(v); return h >= 1000 ? (h / 1000).toFixed(1) + " kHz" : Math.round(h) + " Hz"; },
+      reso: (v) => Math.round(v * 100) + "%"
+    };
+    seite.querySelectorAll("[data-wert]").forEach((el) => { el.textContent = f[el.dataset.wert](part[el.dataset.wert]); });
+  }
+
+  function renderFx() {
+    const p = aktPattern();
+    $("pw-fx").value = p.fx.art;
+    $("pw-fx-zeit").value = p.fx.zeit;
+    $("pw-fx-zeit").disabled = p.fx.art !== "delay";
+    $("pw-fx-menge").value = p.fx.menge;
+    $("pw-fx-menge-wert").textContent = Math.round(p.fx.menge * 100) + "%";
+    $("pw-laut").value = daten.laut;
+    $("pw-laut-wert").textContent = Math.round(daten.laut * 100) + "%";
+    $("pw-dj").value = djFilter;
+    $("pw-dj-wert").textContent = Math.abs(djFilter) < 0.02 ? "aus" : djFilter < 0 ? "dumpf " + Math.round(-djFilter * 100) : "dünn " + Math.round(djFilter * 100);
+  }
+
+  function renderSampleKnoepfe() {
+    $("pw-mikro").setAttribute("aria-pressed", String(!!mikro));
+    $("pw-mikro").textContent = mikro ? "■ Aufnahme stoppen" : "● Mikrofon (5 s)";
+  }
+
+  function renderAlles() {
+    const frei = daten.frei;
+    $("pw-sperre").hidden = frei;
+    $("pw-geraet").hidden = !frei;
+    if (!frei) {
+      const genug = typeof fortschritt !== "undefined" && fortschritt.coins >= PREIS;
+      $("pw-kaufen").disabled = !genug;
+      $("pw-kaufen").textContent = genug ? `Freischalten (${PREIS} Coins)` : `Noch ${PREIS - (typeof fortschritt !== "undefined" ? fortschritt.coins : 0)} Coins bis zum Freischalten`;
+      return;
+    }
+    renderTransport();
+    renderPatterns();
+    renderPads();
+    renderSteps();
+    renderPart();
+    renderFx();
+    renderSampleKnoepfe();
+    renderLcd();
+  }
+
+  // ---------------------------------------------------------------- Bedienung
+  async function padDruck(k) {
+    if (!(await audioBereit())) return;
+    weckeAudio();
+    const p = aktPattern();
+    if (modus === "stumm") {
+      p.parts[k].mute = !p.parts[k].mute;
+      speichern();
+      renderPads();
+      renderLcd();
+      return;
+    }
+    if (modus === "tasten") {
+      const ton = k + 12 * oktave;
+      letzterTon = ton;
+      stimme(bus, p.parts[gewaehlt], ctx.currentTime + 0.003, 1, ton);
+      padBlitz(k);
+      if (lauf.spielt && lauf.aufnahme) aufnehmen(gewaehlt, ton);
+      renderLcd();
+      return;
+    }
+    stimme(bus, p.parts[k], ctx.currentTime + 0.003, 1, 0);
+    padBlitz(k);
+    if (lauf.spielt && lauf.aufnahme) aufnehmen(k, 0);
+    if (k !== gewaehlt) {
+      gewaehlt = k;
+      renderPads();
+      renderSteps();
+      renderPart();
+    }
+    renderLcd();
+  }
+
+  $("pw-play").addEventListener("click", () => (lauf.spielt ? stopp() : start()));
+  $("pw-rec").addEventListener("click", () => { lauf.aufnahme = !lauf.aufnahme; renderTransport(); });
+  $("pw-metro").addEventListener("click", () => { lauf.metronom = !lauf.metronom; renderTransport(); });
+
+  function setzeBpm(wert) {
+    const p = aktPattern();
+    p.bpm = Math.max(60, Math.min(200, Math.round(Number(wert) || p.bpm)));
+    if (bus) fxBauen(bus, p.fx, p.bpm); // Echo-Abstand passt sich dem Tempo an
+    speichern();
+    renderTransport();
+  }
+  $("pw-bpm-minus").addEventListener("click", () => setzeBpm(aktPattern().bpm - 1));
+  $("pw-bpm-plus").addEventListener("click", () => setzeBpm(aktPattern().bpm + 1));
+  $("pw-bpm").addEventListener("change", (e) => setzeBpm(e.target.value));
+  const taps = [];
+  $("pw-tap").addEventListener("click", () => {
+    const jetzt = performance.now();
+    if (taps.length && jetzt - taps[taps.length - 1] > 2000) taps.length = 0;
+    taps.push(jetzt);
+    if (taps.length > 5) taps.shift();
+    if (taps.length >= 3) {
+      const abstaende = taps.slice(1).map((t, i) => t - taps[i]);
+      setzeBpm(60000 / (abstaende.reduce((a, b) => a + b, 0) / abstaende.length));
+      meldung(`Tap: ${aktPattern().bpm} BPM`);
+    } else {
+      meldung("Weiter im Takt tippen …");
+    }
+  });
+  $("pw-swing").addEventListener("input", (e) => { aktPattern().swing = Number(e.target.value); speichern(); renderLcd(); });
+
+  seite.querySelectorAll(".pw-modus").forEach((b) => b.addEventListener("click", () => {
+    modus = b.dataset.modus;
+    renderPads();
+    renderLcd();
+    if (modus === "tasten") meldung(`Tasten: Pads spielen „${sampleName(aktPattern().parts[gewaehlt].sample)}“ in 16 Tönen.`);
+    if (modus === "stumm") meldung("Stumm: Pad antippen = Part aus/an.");
+  }));
+  $("pw-okt-minus").addEventListener("click", () => { oktave = Math.max(-2, oktave - 1); renderPads(); });
+  $("pw-okt-plus").addEventListener("click", () => { oktave = Math.min(1, oktave + 1); renderPads(); });
+
+  seite.querySelectorAll("input[data-param]").forEach((r) => r.addEventListener("input", () => {
+    aktPattern().parts[gewaehlt][r.dataset.param] = Number(r.value);
+    speichern();
+    renderWerte();
+  }));
+  $("pw-sample").addEventListener("change", (e) => {
+    const part = aktPattern().parts[gewaehlt];
+    part.sample = e.target.value;
+    speichern();
+    renderAlles();
+    if (ctx && soundsFertig) { weckeAudio(); stimme(bus, part, ctx.currentTime + 0.01, 1, 0); }
+  });
+  $("pw-gruppe").addEventListener("change", (e) => { aktPattern().parts[gewaehlt].gruppe = e.target.value; speichern(); });
+  $("pw-filter").addEventListener("change", (e) => { aktPattern().parts[gewaehlt].filter = e.target.value; speichern(); });
+  $("pw-anhoeren").addEventListener("click", async () => {
+    if (!(await audioBereit())) return;
+    weckeAudio();
+    stimme(bus, aktPattern().parts[gewaehlt], ctx.currentTime + 0.01, 1, 0);
+    padBlitz(gewaehlt);
+  });
+  $("pw-rueckwaerts").addEventListener("click", () => {
+    const part = aktPattern().parts[gewaehlt];
+    part.reverse = !part.reverse;
+    speichern();
+    renderPart();
+  });
+  $("pw-solo").addEventListener("click", () => {
+    soloPart = soloPart === gewaehlt ? null : gewaehlt;
+    renderPart();
+    renderPads();
+    renderLcd();
+  });
+  $("pw-part-leeren").addEventListener("click", () => {
+    const part = aktPattern().parts[gewaehlt];
+    part.steps = ".".repeat(MAX_STEPS);
+    part.toene = "";
+    speichern();
+    renderSteps();
+    renderPads();
+    meldung(`Steps von Pad ${gewaehlt + 1} gelöscht.`);
+  });
+
+  $("pw-fx").addEventListener("change", (e) => { const p = aktPattern(); p.fx.art = e.target.value; if (bus) fxBauen(bus, p.fx, p.bpm); speichern(); renderFx(); });
+  $("pw-fx-zeit").addEventListener("change", (e) => { const p = aktPattern(); p.fx.zeit = e.target.value; if (bus) fxBauen(bus, p.fx, p.bpm); speichern(); });
+  $("pw-fx-menge").addEventListener("change", (e) => { const p = aktPattern(); p.fx.menge = Number(e.target.value); if (bus) fxBauen(bus, p.fx, p.bpm); speichern(); renderFx(); });
+  $("pw-fx-menge").addEventListener("input", (e) => { $("pw-fx-menge-wert").textContent = Math.round(Number(e.target.value) * 100) + "%"; });
+  $("pw-dj").addEventListener("input", (e) => { djFilterSetzen(Number(e.target.value)); renderFx(); });
+  $("pw-dj").addEventListener("dblclick", () => { djFilterSetzen(0); renderFx(); });
+  $("pw-laut").addEventListener("input", (e) => {
+    daten.laut = Number(e.target.value);
+    if (bus) bus.master.gain.setTargetAtTime(daten.laut, ctx.currentTime, 0.02);
+    speichern();
+    renderFx();
+  });
+
+  $("pw-mikro").addEventListener("click", mikroUmschalten);
+  $("pw-datei-knopf").addEventListener("click", () => $("pw-datei").click());
+  $("pw-datei").addEventListener("change", (e) => { dateiLaden(e.target.files[0]); e.target.value = ""; });
+  $("pw-eigen-loeschen").addEventListener("click", eigenesLoeschen);
+
+  $("pw-name").addEventListener("input", (e) => { aktPattern().name = e.target.value.slice(0, 12) || "Ohne Name"; speichern(); renderLcd(); });
+  $("pw-name").addEventListener("change", () => renderPatterns());
+  $("pw-kopieren").addEventListener("click", () => {
+    const ziel = Number($("pw-kopie-ziel").value);
+    if (!Number.isInteger(ziel)) return;
+    if (!confirm(`Pattern ${daten.aktiv + 1} nach Pattern ${ziel + 1} kopieren? Pattern ${ziel + 1} wird überschrieben.`)) return;
+    daten.pattern[ziel] = normPattern(JSON.parse(JSON.stringify(aktPattern())));
+    speichern();
+    renderPatterns();
+    meldung(`Kopiert nach Pattern ${ziel + 1}.`);
+  });
+  $("pw-pattern-leeren").addEventListener("click", () => {
+    if (!confirm("Alle Steps in diesem Pattern löschen? Sounds und Einstellungen bleiben.")) return;
+    aktPattern().parts.forEach((part) => { part.steps = ".".repeat(MAX_STEPS); part.toene = ""; });
+    speichern();
+    renderAlles();
+    meldung("Pattern geleert.");
+  });
+  $("pw-demos").addEventListener("click", () => {
+    if (!confirm("Pattern 1 bis 4 wieder auf die Demo-Beats setzen? Deine Änderungen dort gehen verloren.")) return;
+    demos().forEach((p, i) => { daten.pattern[i] = p; });
+    if (bus) fxBauen(bus, aktPattern().fx, aktPattern().bpm);
+    speichern();
+    renderAlles();
+    meldung("Demos 1–4 sind zurück.");
+  });
+  $("pw-wav").addEventListener("click", exportieren);
+
+  $("pw-kaufen").addEventListener("click", async () => {
+    if (daten.frei || typeof fortschritt === "undefined" || fortschritt.coins < PREIS) return;
+    fortschritt.coins -= PREIS;
+    speichereFortschritt();
+    if (typeof zeigeCoins === "function") zeigeCoins();
+    daten.frei = true;
+    try { localStorage.setItem(KEY, JSON.stringify(daten)); } catch (e) { /* trotzdem weiter */ }
+    spieleInfo();
+    renderAlles();
+    await audioBereit();
+    renderAlles();
+    meldung(`Freigeschaltet! Du hast noch ${fortschritt.coins} Coins. Drück Start.`);
+  });
+
+  // Tastatur am PC
+  document.addEventListener("keydown", (e) => {
+    if (seite.hidden || !daten.frei || e.ctrlKey || e.metaKey || e.altKey) return;
+    const ziel = e.target;
+    if (ziel && (ziel.tagName === "SELECT" || ziel.tagName === "TEXTAREA" || (ziel.tagName === "INPUT" && ziel.type !== "range"))) return;
+    if (e.key === " ") {
+      if (ziel && ziel.tagName === "BUTTON") return; // Leertaste drückt dann den Knopf
+      e.preventDefault();
+      lauf.spielt ? stopp() : start();
+      return;
+    }
+    if (e.repeat) return;
+    const taste = e.key.toLowerCase() === "z" ? "y" : e.key.toLowerCase();
+    const k = TASTEN.indexOf(taste);
+    if (k >= 0) { e.preventDefault(); padDruck(k); }
+  });
+
+  // ---------------------------------------------------------------- Öffnen und Schließen
+  function oeffnen() {
+    oeffneExtra("sampler-screen"); // versteckt alles andere und merkt sich, wo man war
+    seite.hidden = false;
+    renderAlles();
+    window.scrollTo(0, 0);
+    if (daten.frei) audioBereit().then(renderAlles);
+  }
+  spieleKnopf.addEventListener("click", oeffnen);
+  $("pw-zurueck").addEventListener("click", () => { if (typeof oeffneSpiele === "function") oeffneSpiele(); });
+
+  // Wird ein anderer Bildschirm geöffnet (Shop, Spiele, Glücksrad …), den Sampler schließen
+  const altOeffne = oeffneExtra;
+  oeffneExtra = function (id) {
+    if (id !== "sampler-screen" && !seite.hidden) {
+      seite.hidden = true;
+      // damit „Zurück“ danach nicht auf der Aufgabe landet, sondern dort, wo man vor dem Sampler war
+      const spiele = document.getElementById("spiele-screen");
+      if (spiele) spiele.hidden = false;
+    }
+    return altOeffne(id);
+  };
+  const altSchliesse = schliesseExtra;
+  schliesseExtra = function () {
+    seite.hidden = true;
+    return altSchliesse();
+  };
+
+  new MutationObserver(() => {
+    if (seite.hidden) {
+      if (lauf.spielt) stopp();
+      if (mikro) mikro.stopp();
+    }
+  }).observe(seite, { attributes: true, attributeFilter: ["hidden"] });
+  new MutationObserver(() => { if (!$("spiele-screen").hidden) spieleInfo(); })
+    .observe($("spiele-screen"), { attributes: true, attributeFilter: ["hidden"] });
+  document.addEventListener("visibilitychange", () => { if (document.hidden && lauf.spielt) stopp(); });
+
+  spieleInfo();
+  window.padWerk = { daten: () => daten, alsWav, spieleSchritt, normPattern, demos }; // für Tests
+})();

@@ -4,7 +4,7 @@
 // sofort), und sie wird nebenbei gespeichert. Ohne Internet (oder wenn der Server länger als
 // 4 Sekunden braucht) kommt die zuletzt gespeicherte Version.
 // Alles unter /api/ (KI-Aufgaben, Heft, Konto) geht immer direkt zum Server und wird nie gespeichert.
-const CACHE = "mathe-training-v1";
+const CACHE = "mathe-training-v2";
 const WARTEZEIT = 4000;
 const DATEIEN = [
   "./", "index.html", "app.js", "heft.js", "werkzeuge.js", "musik.js", "konto.js",
