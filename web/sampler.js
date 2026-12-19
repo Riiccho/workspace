@@ -462,7 +462,7 @@
     return {
       sample: typeof p.sample === "string" ? p.sample : d.sample,
       level: zahl(p.level, 0, 1, d.level), pan: zahl(p.pan, -1, 1, 0), pitch: zahl(p.pitch, -24, 24, 0),
-      start: zahl(p.start, 0, 0.95, 0), decay: zahl(p.decay, 0, 1, 1), reverse: p.reverse === true,
+      start: zahl(p.start, 0, 0.95, 0), decay: zahl(p.decay, 0, 2, 1), reverse: p.reverse === true,
       filter: ["aus", "lpf", "hpf", "bpf"].includes(p.filter) ? p.filter : "aus",
       cutoff: zahl(p.cutoff, 0, 1, 0.7), reso: zahl(p.reso, 0, 1, 0.15), send: zahl(p.send, 0, 1, 0),
       mute: p.mute === true, gruppe: ["", "A", "B"].includes(p.gruppe) ? p.gruppe : d.gruppe,
@@ -519,7 +519,7 @@
 
   const aktPattern = () => daten.pattern[daten.aktiv];
   const sampleInfo = (id) => EINGEBAUT.find((s) => s.id === id) || eigene.find((s) => s.id === id) || null;
-  const sampleName = (id) => (sampleInfo(id) ? sampleInfo(id).name : "(fehlt)");
+  const sampleName = (id) => (id === "" ? "leer" : sampleInfo(id) ? sampleInfo(id).name : "(fehlt)");
   const sampleFarbe = (id) => { const s = EINGEBAUT.find((x) => x.id === id); return s ? FARBEN[s.art] : eigene.some((x) => x.id === id) ? FARBEN.eigen : "#666"; };
 
   function rendern(oc) {
@@ -625,6 +625,7 @@
     bus.hp.frequency.setTargetAtTime(hp, t, 0.02);
   }
 
+  const schleifenSek = (v) => 0.5 + Math.pow(Math.max(0, v - 1), 2) * 9.5; // 1 … 2  ->  0,5 … 10 s
   const cutoffHz = (v) => 60 * Math.pow(300, v); // 60 Hz … 18 kHz
 
   // Spielt einen Part. velocity 0..1, ton = Halbtöne zusätzlich zur Tonhöhe des Parts.
@@ -649,10 +650,19 @@
     const laut = Math.max(0.0002, part.level * velocity);
     const offset = part.start * buf.duration;
     const rest = (buf.duration - offset) / rate;
-    const len = part.decay >= 0.99 ? rest : Math.min(rest, 0.02 + part.decay * part.decay * 3);
+    let len;
+    if (part.decay > 1.005) {
+      // länger als das Sample: Stück vom Startpunkt bis zum Ende als Schleife wiederholen
+      len = Math.max(rest, schleifenSek(part.decay));
+      src.loop = true;
+      src.loopStart = offset;
+      src.loopEnd = buf.duration;
+    } else {
+      len = part.decay >= 0.99 ? rest : Math.min(rest, 0.02 + part.decay * part.decay * 3);
+    }
     amp.gain.setValueAtTime(laut, zeit);
-    if (len < rest) {
-      amp.gain.setValueAtTime(laut, zeit + len * 0.3);
+    if (len < rest || src.loop) {
+      amp.gain.setValueAtTime(laut, zeit + len * (src.loop ? 0.7 : 0.3));
       amp.gain.exponentialRampToValueAtTime(0.0005, zeit + len);
     }
     letzter.connect(amp);
@@ -1156,7 +1166,7 @@
               <label><span>Panorama <b class="pw-wert" data-wert="pan"></b></span><input type="range" data-param="pan" min="-1" max="1" step="0.05"></label>
               <label><span>Tonhöhe <b class="pw-wert" data-wert="pitch"></b></span><input type="range" data-param="pitch" min="-24" max="24" step="1"></label>
               <label><span>Startpunkt <b class="pw-wert" data-wert="start"></b></span><input type="range" data-param="start" min="0" max="0.95" step="0.01"></label>
-              <label><span>Länge <b class="pw-wert" data-wert="decay"></b></span><input type="range" data-param="decay" min="0" max="1" step="0.01"></label>
+              <label><span>Länge <b class="pw-wert" data-wert="decay"></b></span><input type="range" data-param="decay" min="0" max="2" step="0.01"></label>
               <label><span>Effekt-Anteil <b class="pw-wert" data-wert="send"></b></span><input type="range" data-param="send" min="0" max="1" step="0.01"></label>
               <label><span>Filter</span><select id="pw-filter" class="pw-feld">
                 <option value="aus">aus</option><option value="lpf">Tiefpass (dumpf)</option><option value="hpf">Hochpass (dünn)</option><option value="bpf">Bandpass</option></select></label>
@@ -1168,6 +1178,7 @@
               <button id="pw-rueckwaerts" type="button" class="pw-knopf" aria-pressed="false">Rückwärts</button>
               <button id="pw-solo" type="button" class="pw-knopf" aria-pressed="false">Solo</button>
               <button id="pw-part-leeren" type="button" class="pw-knopf">Steps leeren</button>
+              <button id="pw-pad-loeschen" type="button" class="pw-knopf">Pad löschen</button>
             </div>
           </details>
           <details class="pw-panel">
@@ -1459,7 +1470,11 @@
     [["drum", "Drums"], ["becken", "Becken & Hi-Hats"], ["perc", "Percussion"], ["ton", "Töne & Bass"], ["fx", "Effekte"]]
       .forEach(([art, titel]) => gruppe(titel, EINGEBAUT.filter((s) => s.art === art)));
     gruppe("Eigene", eigene);
-    if (!sampleInfo(part.sample)) { const o = document.createElement("option"); o.value = part.sample; o.textContent = "(fehlt)"; auswahl.appendChild(o); }
+    const leer = document.createElement("option");
+    leer.value = "";
+    leer.textContent = "— leer (kein Sound) —";
+    auswahl.prepend(leer);
+    if (part.sample !== "" && !sampleInfo(part.sample)) { const o = document.createElement("option"); o.value = part.sample; o.textContent = "(fehlt)"; auswahl.appendChild(o); }
     auswahl.value = part.sample;
     $("pw-gruppe").value = part.gruppe;
     $("pw-filter").value = part.filter;
@@ -1476,7 +1491,7 @@
       pan: (v) => (Math.abs(v) < 0.03 ? "Mitte" : v < 0 ? "L " + Math.round(-v * 100) : "R " + Math.round(v * 100)),
       pitch: (v) => (v > 0 ? "+" : "") + v + " HT",
       start: (v) => Math.round(v * 100) + "%",
-      decay: (v) => (v >= 0.99 ? "voll" : (0.02 + v * v * 3).toFixed(2) + " s"),
+      decay: (v) => (v > 1.005 ? "Schleife " + schleifenSek(v).toFixed(1) + " s" : v >= 0.99 ? "voll" : (0.02 + v * v * 3).toFixed(2) + " s"),
       send: (v) => Math.round(v * 100) + "%",
       cutoff: (v) => { const h = cutoffHz(v); return h >= 1000 ? (h / 1000).toFixed(1) + " kHz" : Math.round(h) + " Hz"; },
       reso: (v) => Math.round(v * 100) + "%"
@@ -1635,6 +1650,15 @@
     renderSteps();
     renderPads();
     meldung(`Steps von Pad ${gewaehlt + 1} gelöscht.`);
+  });
+
+  $("pw-pad-loeschen").addEventListener("click", () => {
+    if (!confirm(`Pad ${gewaehlt + 1} komplett löschen? Sound, Steps und Einstellungen sind dann weg.`)) return;
+    aktPattern().parts[gewaehlt] = Object.assign(neuerPart(gewaehlt), { sample: "", gruppe: "" });
+    if (soloPart === gewaehlt) soloPart = null;
+    speichern();
+    renderAlles();
+    meldung(`Pad ${gewaehlt + 1} ist jetzt leer. Unter „Sample“ kannst du einen neuen Sound draufpacken.`);
   });
 
   $("pw-fx").addEventListener("change", (e) => { const p = aktPattern(); p.fx.art = e.target.value; if (bus) fxBauen(bus, p.fx, p.bpm); speichern(); renderFx(); });
