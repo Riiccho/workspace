@@ -895,7 +895,7 @@
 
   // ---------------------------------------------------------------- Aufnahme-Knopf
   // Gestoppt: 4 Klicks einzählen, dann startet die Schleife und die Aufnahme bei Takt 1.
-  // Läuft schon: Aufnahme beginnt am Anfang des nächsten Durchlaufs.
+  // Läuft schon: Aufnahme beginnt sofort und kommt zum bestehenden Rhythmus dazu (oder ersetzt ihn).
   // Nach 1 oder 2 Durchläufen (oder bis man nochmal drückt) hört sie auf, die Schleife läuft weiter.
   async function aufnahmeKnopf() {
     if (lauf.rec.phase !== "aus") { aufnahmeEnde("Aufnahme beendet. Die Schleife läuft weiter."); return; }
@@ -914,9 +914,12 @@
       lauf.rec.ende = lauf.rec.start + (daten.durchlaeufe ? daten.durchlaeufe * len * S : Infinity);
       await start(lauf.rec.start);
     } else {
-      lauf.rec.phase = "wartet";
-      lauf.rec.start = lauf.i === 0 ? lauf.naechste : lauf.naechste + (len - lauf.i) * S;
+      // Schleife läuft schon: sofort mitschneiden (nicht erst auf Takt 1 warten),
+      // für 1 bzw. 2 ganze Durchläufe ab jetzt
+      lauf.rec.phase = "laeuft";
+      lauf.rec.start = hoerZeit();
       lauf.rec.ende = lauf.rec.start + (daten.durchlaeufe ? daten.durchlaeufe * len * S : Infinity);
+      meldung(daten.aufnahmeModus === "ersetzen" ? "Aufnahme läuft: tipp jetzt (ersetzt den alten Rhythmus des Pads)." : "Aufnahme läuft: tipp jetzt dazu!");
     }
     renderTransport();
   }
@@ -947,7 +950,7 @@
     } else {
       if (rec.phase !== "laeuft") { rec.phase = "laeuft"; renderTransport(); }
       const schritt = Math.floor((jetzt - rec.start) / S);
-      const takt = Math.floor((schritt % (p.laenge * 16)) / 16) + 1;
+      const takt = positionJetzt >= 0 ? Math.floor(positionJetzt / 16) + 1 : 1;
       const durchlauf = Math.floor(schritt / (p.laenge * 16)) + 1;
       text = `● AUFNAHME  TAKT ${takt}/${p.laenge}${daten.durchlaeufe === 2 ? `  (${durchlauf}/2)` : daten.durchlaeufe === 0 ? "  (bis Stopp)" : ""}`;
     }
