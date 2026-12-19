@@ -391,6 +391,10 @@
   ];
   const KIT = ["kick", "kick808", "snare", "clap", "hatC", "hatO", "rim", "shaker", "tomL", "tomH", "cowbell", "crash", "bass", "stab", "pluck", "zap"];
 
+  const FILTER_ARTEN = ["aus", "lpf", "hpf", "bpf", "lpf24", "hpf24", "notch", "peak", "bass", "hoehen", "telefon", "wah", "zu", "vokal"];
+  const FX_ARTEN = ["aus", "delay", "hall", "verzerrer", "bitcrush", "pingpong", "bandecho", "chorus", "flanger", "phaser",
+    "tremolo", "autowah", "ringmod", "raum", "kathedrale"];
+
   // ===================================================================== Patterns
   function neuerPart(i) {
     return {
@@ -463,7 +467,7 @@
       sample: typeof p.sample === "string" ? p.sample : d.sample,
       level: zahl(p.level, 0, 1, d.level), pan: zahl(p.pan, -1, 1, 0), pitch: zahl(p.pitch, -24, 24, 0),
       start: zahl(p.start, 0, 0.95, 0), decay: zahl(p.decay, 0, 2, 1), reverse: p.reverse === true,
-      filter: ["aus", "lpf", "hpf", "bpf"].includes(p.filter) ? p.filter : "aus",
+      filter: FILTER_ARTEN.includes(p.filter) ? p.filter : "aus",
       cutoff: zahl(p.cutoff, 0, 1, 0.7), reso: zahl(p.reso, 0, 1, 0.15), send: zahl(p.send, 0, 1, 0),
       mute: p.mute === true, gruppe: ["", "A", "B"].includes(p.gruppe) ? p.gruppe : d.gruppe,
       steps: typeof p.steps === "string" && /^[.xX]{64}$/.test(p.steps) ? p.steps : d.steps,
@@ -480,7 +484,7 @@
       swing: Number.isFinite(Number(p.swing)) ? Math.max(0, Math.min(0.6, Number(p.swing))) : 0,
       laenge: [1, 2, 3, 4].includes(p.laenge) ? p.laenge : 1,
       fx: {
-        art: ["aus", "delay", "hall", "verzerrer", "bitcrush"].includes(fx.art) ? fx.art : "delay",
+        art: FX_ARTEN.includes(fx.art) ? fx.art : "delay",
         menge: Number.isFinite(Number(fx.menge)) ? Math.max(0, Math.min(1, Number(fx.menge))) : 0.4,
         zeit: ["1/16", "1/8T", "1/8", "3/16", "1/4"].includes(fx.zeit) ? fx.zeit : "3/16"
       },
@@ -849,9 +853,38 @@
     for (let k = 0; k < 2; k++) { const d = b.getChannelData(k); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3); }
     return b;
   }
+  // Hall-Impuls mit frühen Reflexionen (kleiner Raum) bzw. weich und lang (Kathedrale)
+  function raumImpuls(c, sek, form, reflexionen) {
+    const len = Math.ceil(c.sampleRate * sek);
+    const b = c.createBuffer(2, len, c.sampleRate);
+    for (let k = 0; k < 2; k++) {
+      const d = b.getChannelData(k);
+      for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, form) * 0.6;
+      for (let n = 0; n < reflexionen; n++) {
+        const pos = Math.floor(c.sampleRate * (0.007 + Math.random() * 0.06));
+        if (pos < len) d[pos] += (Math.random() < 0.5 ? -1 : 1) * (0.9 - n * 0.06);
+      }
+    }
+    return b;
+  }
+  // langsamer Schwinger (LFO), der einen Regler (AudioParam) hin und her bewegt
+  function schwinger(b, rate, tiefe, ziel, typ = "sine") {
+    const c = b.c;
+    const o = c.createOscillator();
+    o.type = typ;
+    o.frequency.value = rate;
+    const g = c.createGain();
+    g.gain.value = tiefe;
+    o.connect(g);
+    g.connect(ziel);
+    o.start(0);
+    b.fxKnoten.push(o, g);
+    return o;
+  }
+
   function fxBauen(b, fx, bpm) {
     const c = b.c;
-    b.fxKnoten.forEach((n) => { try { n.disconnect(); } catch (e) { /* schon weg */ } });
+    b.fxKnoten.forEach((n) => { try { if (n.stop) n.stop(); } catch (e) { /* lief nicht */ } try { n.disconnect(); } catch (e) { /* schon weg */ } });
     b.fxKnoten = [];
     try { b.fxIn.disconnect(); } catch (e) { /* noch nicht verbunden */ }
     const m = fx.menge;
@@ -879,6 +912,92 @@
       const nach = c.createGain(); nach.gain.value = 0.7;
       b.fxIn.connect(w); w.connect(nach); nach.connect(b.fxOut);
       b.fxKnoten = [w, nach];
+    } else {
+      weitereFx(b, fx, bpm);
+    }
+  }
+
+  // die 10 neuen Effekte
+  function weitereFx(b, fx, bpm) {
+    const c = b.c;
+    const m = fx.menge;
+    const neu = (n) => { b.fxKnoten.push(n); return n; };
+    const schlag = (60 / bpm) * DELAY_SCHLAEGE[fx.zeit]; // Abstand in Sekunden (im Takt)
+    const ein = b.fxIn;
+    const aus = b.fxOut;
+    if (fx.art === "pingpong") {
+      // Echo springt abwechselnd links und rechts
+      const dl = neu(c.createDelay(2)), dr = neu(c.createDelay(2));
+      dl.delayTime.value = dr.delayTime.value = Math.min(1.9, schlag);
+      const fb = neu(c.createGain()); fb.gain.value = 0.2 + m * 0.65;
+      const pl = neu(c.createStereoPanner()), pr = neu(c.createStereoPanner());
+      pl.pan.value = -0.9; pr.pan.value = 0.9;
+      const f = neu(c.createBiquadFilter()); f.type = "lowpass"; f.frequency.value = 4000;
+      ein.connect(dl); dl.connect(pl); pl.connect(aus); dl.connect(dr); dr.connect(pr); pr.connect(aus);
+      dr.connect(f); f.connect(fb); fb.connect(dl);
+    } else if (fx.art === "bandecho") {
+      // altes Band-Echo: leicht leiernd, warm und angezerrt
+      const d = neu(c.createDelay(2)); d.delayTime.value = Math.min(1.9, schlag);
+      const fb = neu(c.createGain()); fb.gain.value = 0.3 + m * 0.6;
+      const lp = neu(c.createBiquadFilter()); lp.type = "lowpass"; lp.frequency.value = 2200;
+      const hp = neu(c.createBiquadFilter()); hp.type = "highpass"; hp.frequency.value = 200;
+      const w = neu(c.createWaveShaper());
+      const k = new Float32Array(1024);
+      for (let i = 0; i < 1024; i++) k[i] = Math.tanh(2 * (i / 512 - 1));
+      w.curve = k;
+      schwinger(b, 0.6, 0.0025, d.delayTime);
+      ein.connect(d); d.connect(lp); lp.connect(hp); hp.connect(w); w.connect(fb); fb.connect(d); hp.connect(aus);
+    } else if (fx.art === "chorus") {
+      // drei leicht schwankende, kurze Verzögerungen: klingt breiter und voller
+      [[0.015, 0.6, -0.7], [0.021, 0.8, 0], [0.027, 1.1, 0.7]].forEach(([basis, rate, pan]) => {
+        const d = neu(c.createDelay(0.1)); d.delayTime.value = basis;
+        const p = neu(c.createStereoPanner()); p.pan.value = pan;
+        schwinger(b, rate, 0.001 + m * 0.004, d.delayTime);
+        ein.connect(d); d.connect(p); p.connect(aus);
+      });
+    } else if (fx.art === "flanger") {
+      // sehr kurze Verzögerung mit Rückkopplung: „Düsenjet“-Rauschen
+      const d = neu(c.createDelay(0.05)); d.delayTime.value = 0.004;
+      const fb = neu(c.createGain()); fb.gain.value = 0.4 + m * 0.5;
+      schwinger(b, 0.25, 0.0032, d.delayTime);
+      ein.connect(d); d.connect(fb); fb.connect(d); d.connect(aus);
+    } else if (fx.art === "phaser") {
+      // sechs Allpass-Filter, deren Frequenz wandert
+      let vorher = ein;
+      const stufen = [];
+      for (let i = 0; i < 6; i++) {
+        const a = neu(c.createBiquadFilter()); a.type = "allpass"; a.frequency.value = 900; a.Q.value = 0.7;
+        vorher.connect(a); vorher = a; stufen.push(a);
+      }
+      const fb = neu(c.createGain()); fb.gain.value = 0.2 + m * 0.5;
+      vorher.connect(fb); fb.connect(stufen[0]); vorher.connect(aus);
+      stufen.forEach((a) => schwinger(b, 0.35, 700, a.frequency));
+    } else if (fx.art === "tremolo") {
+      // Lautstärke pulsiert im Takt
+      const g = neu(c.createGain()); g.gain.value = 1 - m * 0.5;
+      schwinger(b, 1 / schlag, m * 0.5, g.gain, "square");
+      ein.connect(g); g.connect(aus);
+    } else if (fx.art === "autowah") {
+      // Bandpass, der im Takt auf und zu geht („wah-wah“)
+      const f = neu(c.createBiquadFilter()); f.type = "bandpass"; f.frequency.value = 1200; f.Q.value = 3 + m * 9;
+      const nach = neu(c.createGain()); nach.gain.value = 1.6;
+      schwinger(b, 1 / schlag, 1000, f.frequency);
+      ein.connect(f); f.connect(nach); nach.connect(aus);
+    } else if (fx.art === "ringmod") {
+      // Ringmodulator: Klang wird mit einem Ton multipliziert, klingt metallisch/robotisch
+      const g = neu(c.createGain()); g.gain.value = 0;
+      schwinger(b, 120 + m * 1100, 1, g.gain);
+      ein.connect(g); g.connect(aus);
+    } else if (fx.art === "raum") {
+      const conv = neu(c.createConvolver());
+      conv.buffer = raumImpuls(c, 0.3 + m * 0.6, 2.5, 10);
+      ein.connect(conv); conv.connect(aus);
+    } else if (fx.art === "kathedrale") {
+      const vor = neu(c.createDelay(0.2)); vor.delayTime.value = 0.05;
+      const conv = neu(c.createConvolver());
+      conv.buffer = raumImpuls(c, 3.5 + m * 5, 1.4, 0);
+      const lp = neu(c.createBiquadFilter()); lp.type = "lowpass"; lp.frequency.value = 5000;
+      ein.connect(vor); vor.connect(conv); conv.connect(lp); lp.connect(aus);
     }
   }
   let djFilter = 0; // -1 = alles dumpf (Tiefpass) … 0 = aus … +1 = alles dünn (Hochpass)
@@ -894,6 +1013,62 @@
 
   const cutoffHz = (v) => 60 * Math.pow(300, v); // 60 Hz … 18 kHz
 
+  // Filter eines Parts: hängt die Filter hinter "quelle" und gibt das letzte Glied zurück
+  function filterKette(c, part, quelle, zeit, len) {
+    const fq = cutoffHz(part.cutoff);
+    const q = 0.7 + part.reso * 18;
+    const staerke = 3 + part.reso * 15; // dB für Boost-Filter
+    const biquad = (typ, freq, guete, gain = 0) => {
+      const x = c.createBiquadFilter();
+      x.type = typ;
+      x.frequency.value = Math.max(20, Math.min(20000, freq));
+      x.Q.value = guete;
+      x.gain.value = gain;
+      return x;
+    };
+    const kette = (glieder) => { glieder.reduce((v, n) => { v.connect(n); return n; }, quelle); return glieder[glieder.length - 1]; };
+    switch (part.filter) {
+      case "lpf": return kette([biquad("lowpass", fq, q)]);
+      case "hpf": return kette([biquad("highpass", fq, q)]);
+      case "bpf": return kette([biquad("bandpass", fq, q)]);
+      case "lpf24": return kette([biquad("lowpass", fq, 0.54 + part.reso * 6), biquad("lowpass", fq, 1.3 + part.reso * 6)]);
+      case "hpf24": return kette([biquad("highpass", fq, 0.54 + part.reso * 6), biquad("highpass", fq, 1.3 + part.reso * 6)]);
+      case "notch": return kette([biquad("notch", fq, 0.5 + part.reso * 8)]);
+      case "peak": return kette([biquad("peaking", fq, 1 + part.reso * 4, staerke)]);
+      case "bass": return kette([biquad("lowshelf", Math.min(fq, 400), 0.7, staerke)]);
+      case "hoehen": return kette([biquad("highshelf", Math.max(fq, 2000), 0.7, staerke)]);
+      case "telefon": return kette([biquad("highpass", 400, 0.7), biquad("lowpass", 3200, 0.7), biquad("peaking", 1600, 1.5, 6 + part.reso * 8)]);
+      case "wah":
+      case "zu": {
+        // Filter bewegt sich während des Sounds: "wah" geht auf, "zu" geht zu (wie ein Zupfen)
+        const f = part.filter === "wah" ? biquad("bandpass", fq * 0.15, 2 + part.reso * 10) : biquad("lowpass", fq, q);
+        const ende = zeit + Math.max(0.05, len * 0.85);
+        if (part.filter === "wah") {
+          f.frequency.setValueAtTime(Math.max(40, fq * 0.15), zeit);
+          f.frequency.exponentialRampToValueAtTime(Math.min(16000, fq), ende);
+        } else {
+          f.frequency.setValueAtTime(Math.min(16000, fq), zeit);
+          f.frequency.exponentialRampToValueAtTime(Math.max(40, fq * 0.06), ende);
+        }
+        return kette([f]);
+      }
+      case "vokal": {
+        // drei Resonanzen wie beim Vokal „A“; die Filter-Frequenz verschiebt sie (Mitte = normal)
+        const faktor = Math.pow(2, (part.cutoff - 0.5) * 2);
+        const summe = c.createGain();
+        summe.gain.value = 2.2;
+        [[800, 1], [1150, 0.6], [2900, 0.3]].forEach(([fr, lautst]) => {
+          const bp = biquad("bandpass", fr * faktor, 6 + part.reso * 14);
+          const g = c.createGain();
+          g.gain.value = lautst;
+          quelle.connect(bp); bp.connect(g); g.connect(summe);
+        });
+        return summe;
+      }
+      default: return quelle;
+    }
+  }
+
   // Spielt einen Part. velocity 0..1, ton = Halbtöne zusätzlich zur Tonhöhe des Parts.
   function stimme(b, part, zeit, velocity, ton) {
     const gedehnt = part.decay > 1.005;
@@ -905,20 +1080,13 @@
     const rate = Math.pow(2, (part.pitch + ton) / 12);
     src.playbackRate.value = rate;
     let letzter = src;
-    if (part.filter !== "aus") {
-      const f = c.createBiquadFilter();
-      f.type = { lpf: "lowpass", hpf: "highpass", bpf: "bandpass" }[part.filter];
-      f.frequency.value = cutoffHz(part.cutoff);
-      f.Q.value = 0.7 + part.reso * 18;
-      letzter.connect(f);
-      letzter = f;
-    }
     const amp = c.createGain();
     const laut = Math.max(0.0002, part.level * velocity);
     const offset = part.start * buf.duration;
     const rest = (buf.duration - offset) / rate;
     // gedehnt: das ganze (längere) Sample spielen
     const len = gedehnt || part.decay >= 0.99 ? rest : Math.min(rest, 0.02 + part.decay * part.decay * 3);
+    if (part.filter !== "aus") letzter = filterKette(c, part, letzter, zeit, len);
     amp.gain.setValueAtTime(laut, zeit);
     if (len < rest) {
       amp.gain.setValueAtTime(laut, zeit + len * 0.3);
@@ -932,7 +1100,14 @@
       amp.connect(pan);
       ausgang = pan;
     }
-    ausgang.connect(b.trocken);
+    if (part.send > 0.5) {
+      const trocken = c.createGain();
+      trocken.gain.value = (1 - part.send) * 2;
+      ausgang.connect(trocken);
+      trocken.connect(b.trocken);
+    } else {
+      ausgang.connect(b.trocken);
+    }
     if (part.send > 0) {
       const s = c.createGain();
       s.gain.value = part.send;
@@ -1525,9 +1700,14 @@
               <label><span>Länge <b class="pw-wert" data-wert="decay"></b></span><input type="range" data-param="decay" min="0" max="2" step="0.01"></label>
               <label><span>Effekt-Anteil <b class="pw-wert" data-wert="send"></b></span><input type="range" data-param="send" min="0" max="1" step="0.01"></label>
               <label><span>Filter</span><select id="pw-filter" class="pw-feld">
-                <option value="aus">aus</option><option value="lpf">Tiefpass (dumpf)</option><option value="hpf">Hochpass (dünn)</option><option value="bpf">Bandpass</option></select></label>
+                <option value="aus">aus</option>
+                <optgroup label="Klassisch"><option value="lpf">Tiefpass (dumpf)</option><option value="hpf">Hochpass (dünn)</option><option value="bpf">Bandpass</option>
+                  <option value="lpf24">Tiefpass steil</option><option value="hpf24">Hochpass steil</option><option value="notch">Kerbe (Loch in der Mitte)</option></optgroup>
+                <optgroup label="Klangfarbe"><option value="peak">Glocke (Frequenz anheben)</option><option value="bass">Bass-Boost</option><option value="hoehen">Höhen-Boost</option>
+                  <option value="telefon">Telefon</option><option value="vokal">Vokal „A“ (sprechend)</option></optgroup>
+                <optgroup label="Bewegt"><option value="wah">Wah (geht auf)</option><option value="zu">Filter zu (Zupf-Effekt)</option></optgroup></select></label>
               <label><span>Filter-Frequenz <b class="pw-wert" data-wert="cutoff"></b></span><input type="range" data-param="cutoff" min="0" max="1" step="0.01"></label>
-              <label><span>Resonanz <b class="pw-wert" data-wert="reso"></b></span><input type="range" data-param="reso" min="0" max="1" step="0.01"></label>
+              <label><span>Resonanz / Stärke <b class="pw-wert" data-wert="reso"></b></span><input type="range" data-param="reso" min="0" max="1" step="0.01"></label>
             </div>
             <div class="pw-reihe">
               <button id="pw-anhoeren" type="button" class="pw-knopf">▶ Anhören</button>
@@ -1541,16 +1721,20 @@
             <summary>Effekt &amp; Master</summary>
             <div class="pw-regler">
               <label><span>Effekt</span><select id="pw-fx" class="pw-feld">
-                <option value="aus">aus</option><option value="delay">Echo</option><option value="hall">Hall</option>
-                <option value="verzerrer">Verzerrer</option><option value="bitcrush">Bitcrusher</option></select></label>
-              <label><span>Echo-Abstand</span><select id="pw-fx-zeit" class="pw-feld">
+                <option value="aus">aus</option>
+                <optgroup label="Echo"><option value="delay">Echo</option><option value="pingpong">Ping-Pong-Echo (links/rechts)</option><option value="bandecho">Band-Echo (alt, leiernd)</option></optgroup>
+                <optgroup label="Hall"><option value="raum">Kleiner Raum</option><option value="hall">Hall</option><option value="kathedrale">Kathedrale (riesig)</option></optgroup>
+                <optgroup label="Bewegung"><option value="chorus">Chorus (breit)</option><option value="flanger">Flanger (Düsenjet)</option><option value="phaser">Phaser (wabernd)</option>
+                  <option value="tremolo">Tremolo (pulsiert im Takt)</option><option value="autowah">Auto-Wah (im Takt)</option></optgroup>
+                <optgroup label="Kaputt"><option value="verzerrer">Verzerrer</option><option value="bitcrush">Bitcrusher</option><option value="ringmod">Ringmodulator (Roboter)</option></optgroup></select></label>
+              <label><span>Takt (Echo, Tremolo, Wah)</span><select id="pw-fx-zeit" class="pw-feld">
                 <option value="1/16">1/16</option><option value="1/8T">1/8 Triole</option><option value="1/8">1/8</option>
                 <option value="3/16">3/16 (punktiert)</option><option value="1/4">1/4</option></select></label>
               <label><span>Effekt-Stärke <b class="pw-wert" id="pw-fx-menge-wert"></b></span><input id="pw-fx-menge" type="range" min="0" max="1" step="0.01"></label>
               <label><span>DJ-Filter <b class="pw-wert" id="pw-dj-wert"></b></span><input id="pw-dj" type="range" min="-1" max="1" step="0.01" value="0"></label>
               <label><span>Lautstärke gesamt <b class="pw-wert" id="pw-laut-wert"></b></span><input id="pw-laut" type="range" min="0" max="1" step="0.01"></label>
             </div>
-            <p class="pw-hinweis">Der Effekt wirkt auf jeden Part mit „Effekt-Anteil“ über 0. DJ-Filter: nach links dumpf, nach rechts dünn, Mitte = aus (Doppeltipp setzt zurück).</p>
+            <p class="pw-hinweis">Der Effekt wirkt auf jeden Part mit „Effekt-Anteil“ über 0. Über 50 % wird der Original-Klang leiser, bei 100 % hörst du nur noch den Effekt. DJ-Filter: nach links dumpf, nach rechts dünn, Mitte = aus (Doppeltipp setzt zurück).</p>
           </details>
           <details class="pw-panel">
             <summary>Eigene Samples</summary>
@@ -1861,7 +2045,7 @@
         }
         return v >= 0.99 ? "voll" : (0.02 + v * v * 3).toFixed(2) + " s";
       },
-      send: (v) => Math.round(v * 100) + "%",
+      send: (v) => (v >= 0.99 ? "100% (nur Effekt)" : Math.round(v * 100) + "%"),
       cutoff: (v) => { const h = cutoffHz(v); return h >= 1000 ? (h / 1000).toFixed(1) + " kHz" : Math.round(h) + " Hz"; },
       reso: (v) => Math.round(v * 100) + "%"
     };
@@ -1872,7 +2056,7 @@
     const p = aktPattern();
     $("pw-fx").value = p.fx.art;
     $("pw-fx-zeit").value = p.fx.zeit;
-    $("pw-fx-zeit").disabled = p.fx.art !== "delay";
+    $("pw-fx-zeit").disabled = !["delay", "pingpong", "bandecho", "tremolo", "autowah"].includes(p.fx.art);
     $("pw-fx-menge").value = p.fx.menge;
     $("pw-fx-menge-wert").textContent = Math.round(p.fx.menge * 100) + "%";
     $("pw-laut").value = daten.laut;
