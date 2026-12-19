@@ -1330,6 +1330,16 @@ body[data-design="hiphop"] .combo-pose { filter: drop-shadow(3px 3px 0 #ff2e93);
 body[data-design="hiphop"] .combo-pose .schwung { stroke: #19e3ff; }
 body[data-design="hiphop"] .combo-welle { stroke: #19e3ff; }
 
+/* Zeiger am Glücksrad im Look des Designs */
+body[data-design="nacht"] .rad-zeiger { filter: drop-shadow(0 0 5px rgba(124, 140, 255, 0.9)); }
+body[data-design="neon"] .rad-zeiger { border-top-color: #00e5ff; filter: drop-shadow(0 0 7px #00e5ff); }
+body[data-design="comic"] .rad-zeiger { filter: drop-shadow(3px 3px 0 #111111); }
+body[data-design="terminal"] .rad-zeiger { filter: drop-shadow(0 0 5px #33ff66); }
+body[data-design="gameboy"] .rad-zeiger { filter: drop-shadow(3px 3px 0 #306230); }
+body[data-design="zucker"] .rad-zeiger { filter: drop-shadow(0 4px 0 #ffb3d4); }
+body[data-design="glas"] .rad-zeiger { filter: drop-shadow(0 4px 6px rgba(60, 20, 80, 0.45)); }
+body[data-design="hiphop"] .rad-zeiger { border-top-color: #f5c518; filter: drop-shadow(3px 3px 0 #ff2e93); }
+
 /* Terminal: keine Karte, alles linksbündig, wie eine Kommandozeile */
 body[data-design="terminal"] { place-items: start center; }
 body[data-design="terminal"] .app { width: min(100%, 900px); }
@@ -1644,7 +1654,7 @@ body[data-design="glas"] .shop-info { text-align: left; }
     <p class="start-text">Ein Dreh kostet 10 Coins. Du kannst <strong>+5 bis +50 Coins</strong> oder einen <strong>Gratis-Dreh</strong> gewinnen. Auf dem schmalen schwarzen Feld mit dem Stern wartet außerdem das seltene Design „Hip-Hop Gold“ (etwa 1 von 50 Drehs) – nirgends zu kaufen.</p>
     <div class="rad-wrap">
       <div class="rad-zeiger" aria-hidden="true"></div>
-      <canvas id="rad-canvas" class="rad-canvas" width="320" height="320" aria-label="Glücksrad"></canvas>
+      <canvas id="rad-canvas" class="rad-canvas" width="640" height="640" aria-label="Glücksrad"></canvas>
     </div>
     <p id="rad-msg" class="stufen-info" role="status" aria-live="polite"></p>
     <button id="rad-dreh-btn" type="button" class="primary-btn">Drehen (10 Coins)</button>
@@ -5216,47 +5226,243 @@ function radKnopf() {
   btn.disabled = false;
 }
 
+// Aussehen des Glücksrads für jedes Design aus dem Shop.
+//   felder/schrift: Farben der normalen Felder und ihrer Zahlen (wiederholen sich der Reihe nach)
+//   jackpot/jackpotSchrift: das Feld mit den meisten Coins sticht immer heraus
+//   linie: Trennlinien, rand: Ring außen, nabe…: die Mitte mit „Dreh!“
+//   glanz: Linien und Zahlen leuchten (Neon), karo: Karopapier, ueberzug: Bildschirm-Zeilen/Pixel
+// Ohne „felder“ (Standard) bleiben die bunten Farben aus RAD_FELDER.
+const RAD_STILE = {
+  standard: { linie: "#ffffff", linieBreite: 2, nabe: "#ffffff", nabeRand: "#d1d5db", nabeText: "#4f46e5" },
+  nacht: {
+    felder: ["#1c2550", "#2d3878", "#232a5e", "#3a3f8f"], schrift: "#e6e9f2",
+    jackpot: "#ffd666", jackpotSchrift: "#3a2f0c", linie: "#0b1020", linieBreite: 3,
+    rand: "#7c8cff", randBreite: 5, glanz: true, sterne: true,
+    nabe: "#151b2e", nabeRand: "#7c8cff", nabeText: "#b4beff"
+  },
+  neon: {
+    felder: ["#1a0838", "#0d0520"], schrift: ["#ff2bd6", "#00e5ff", "#ffe600", "#39ffb0"],
+    jackpot: "#ffe600", jackpotSchrift: "#05010d", linie: "#ff2bd6", linieBreite: 2,
+    rand: "#00e5ff", randBreite: 4, glanz: true,
+    nabe: "#05010d", nabeRand: "#ff2bd6", nabeText: "#00e5ff"
+  },
+  papier: {
+    felder: ["#fffdf5", "#e6ecfb"], schrift: "#1d4ed8",
+    jackpot: "#fde047", jackpotSchrift: "#1e3a8a", linie: "#2b2a33", linieBreite: 2,
+    rand: "#2b2a33", randBreite: 3, karo: true,
+    nabe: "#fffdf5", nabeRand: "#2b2a33", nabeText: "#1d4ed8"
+  },
+  comic: {
+    felder: ["#ff3b30", "#1e90ff", "#ffd60a", "#2ecc71"], schrift: ["#ffffff", "#ffffff", "#111111", "#111111"],
+    jackpot: "#ffffff", jackpotSchrift: "#ff3b30", linie: "#111111", linieBreite: 4,
+    rand: "#111111", randBreite: 6, punkte: true,
+    nabe: "#ffd60a", nabeRand: "#111111", nabeText: "#111111"
+  },
+  terminal: {
+    felder: ["#000000", "#06310f"], schrift: "#33ff66",
+    jackpot: "#33ff66", jackpotSchrift: "#000000", linie: "#33ff66", linieBreite: 1,
+    rand: "#33ff66", randBreite: 2, glanz: true, ueberzug: true,
+    nabe: "#000000", nabeRand: "#33ff66", nabeText: "#33ff66"
+  },
+  gameboy: {
+    felder: ["#9bbc0f", "#8bac0f", "#306230", "#cfe38a"], schrift: ["#0f380f", "#0f380f", "#cfe38a", "#0f380f"],
+    jackpot: "#0f380f", jackpotSchrift: "#cfe38a", linie: "#0f380f", linieBreite: 3,
+    rand: "#0f380f", randBreite: 6, ueberzug: true,
+    nabe: "#0f380f", nabeRand: "#306230", nabeText: "#9bbc0f"
+  },
+  zeitung: {
+    felder: ["#ffffff", "#e3dece"], schrift: "#111111",
+    jackpot: "#111111", jackpotSchrift: "#f4f1ea", linie: "#111111", linieBreite: 1.5,
+    rand: "#111111", randBreite: 2, randDoppelt: true,
+    nabe: "#f4f1ea", nabeRand: "#111111", nabeText: "#111111"
+  },
+  zucker: {
+    felder: ["#ffc2dd", "#d6e8ff", "#e9d5ff", "#c7f9e0"], schrift: "#5b2a6e",
+    jackpot: "#ff5fa2", jackpotSchrift: "#ffffff", linie: "#ffffff", linieBreite: 4,
+    rand: "#ff5fa2", randBreite: 7,
+    nabe: "#ffffff", nabeRand: "#ff5fa2", nabeText: "#ff5fa2"
+  },
+  glas: {
+    felder: ["rgba(255, 255, 255, 0.34)", "rgba(255, 255, 255, 0.14)"], schrift: "#ffffff",
+    jackpot: "rgba(255, 233, 214, 0.95)", jackpotSchrift: "#7c2d92", linie: "rgba(255, 255, 255, 0.75)", linieBreite: 2,
+    rand: "rgba(255, 255, 255, 0.9)", randBreite: 3, grund: "rgba(255, 255, 255, 0.06)",
+    nabe: "rgba(255, 255, 255, 0.92)", nabeRand: "#ffffff", nabeText: "#7c2d92"
+  },
+  hiphop: {
+    felder: ["#17171c", "#ff2e93", "#26262e", "#19e3ff"], schrift: ["#f5c518", "#ffffff", "#f5c518", "#0d0d0f"],
+    jackpot: "#f5c518", jackpotSchrift: "#0d0d0f", linie: "#0d0d0f", linieBreite: 3,
+    rand: "#f5c518", randBreite: 6,
+    nabe: "#0d0d0f", nabeRand: "#f5c518", nabeText: "#f5c518"
+  }
+};
+
 function radZeichne() {
   const canvas = document.getElementById("rad-canvas");
   const ctx = canvas.getContext ? canvas.getContext("2d") : null;
   if (!ctx) return;
-  const r = canvas.width / 2;
+  spielFarben(); // holt Schrift, Schatten und Muster des aktiven Designs (lookJetzt)
+  const stil = RAD_STILE[lookJetzt.id] || RAD_STILE.standard;
+  // Das Canvas ist doppelt so groß wie angezeigt, damit das Rad auf dem Handy scharf ist
+  const massstab = canvas.width / 320;
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.setTransform(massstab, 0, 0, massstab, 0, 0);
+  const m = 160;
+  const randBreite = stil.rand ? stil.randBreite : 0;
+  const R = m - 6 - randBreite - (stil.randDoppelt ? 4 : 0);
+  const kreis = (radius) => {
+    ctx.beginPath();
+    ctx.arc(m, m, radius, 0, Math.PI * 2);
+  };
+  const leuchten = (farbe, staerke) => {
+    ctx.shadowColor = farbe;
+    ctx.shadowBlur = staerke;
+  };
 
-  for (let i = 0; i < RAD_FELDER.length; i++) {
+  // Grundscheibe mit dem Schatten des Designs (harter Comic-Schatten, Leuchten bei Neon …)
+  lookSchatten(ctx, true);
+  kreis(R + randBreite);
+  ctx.fillStyle = stil.grund || stil.rand || stil.linie;
+  ctx.fill();
+  lookSchatten(ctx, false);
+
+  const meisteCoins = Math.max(...RAD_FELDER.map((feld) => feld.coins || 0));
+  const reihe = (liste, n) => (Array.isArray(liste) ? liste[n % liste.length] : liste);
+  let normal = 0;
+  const felder = RAD_FELDER.map((feld) => {
+    if (feld.design || !stil.felder) return { farbe: feld.farbe, schrift: feld.schrift || "#1f2937" };
+    if (stil.jackpot && feld.coins === meisteCoins) return { farbe: stil.jackpot, schrift: stil.jackpotSchrift };
+    const farben = { farbe: reihe(stil.felder, normal), schrift: reihe(stil.schrift, normal) };
+    normal += 1;
+    return farben;
+  });
+
+  // Felder
+  RAD_FELDER.forEach((feld, i) => {
     const seg = radFeldWinkel(i);
     const start = rad.winkel + radFeldStart(i);
     ctx.beginPath();
-    ctx.moveTo(r, r);
-    ctx.arc(r, r, r - 4, start, start + seg);
+    ctx.moveTo(m, m);
+    ctx.arc(m, m, R, start, start + seg);
     ctx.closePath();
-    ctx.fillStyle = RAD_FELDER[i].farbe;
+    ctx.fillStyle = felder[i].farbe;
     ctx.fill();
-    ctx.strokeStyle = "#ffffff";
-    ctx.lineWidth = 2;
-    ctx.stroke();
+  });
 
+  // Muster auf den Feldern (nur innerhalb des Rads)
+  ctx.save();
+  kreis(R);
+  ctx.clip();
+  if (stil.karo) {
+    ctx.fillStyle = "#1d4ed8";
+    ctx.globalAlpha = 0.13;
+    for (let p = 4; p < 320; p += 16) {
+      ctx.fillRect(0, p, 320, 1);
+      ctx.fillRect(p, 0, 1, 320);
+    }
+  }
+  if (stil.punkte) {
+    // Punkt-Raster wie im Comic-Heft
+    ctx.fillStyle = "#111111";
+    ctx.globalAlpha = 0.14;
+    ctx.beginPath();
+    for (let y = 6, zeile = 0; y < 320; y += 11, zeile++) {
+      for (let x = zeile % 2 ? 11 : 5.5; x < 320; x += 11) {
+        ctx.moveTo(x + 1.6, y);
+        ctx.arc(x, y, 1.6, 0, Math.PI * 2);
+      }
+    }
+    ctx.fill();
+  }
+  if (stil.sterne) {
+    // kleine Sterne, die sich mit dem Rad drehen
+    ctx.fillStyle = "#ffffff";
+    for (let i = 0; i < 26; i++) {
+      const w = rad.winkel + zufallFest(i) * Math.PI * 2;
+      const abstand = 40 + zufallFest(i + 40) * (R - 70);
+      ctx.globalAlpha = 0.25 + zufallFest(i + 9) * 0.45;
+      ctx.fillRect(m + Math.cos(w) * abstand, m + Math.sin(w) * abstand, 1.6, 1.6);
+    }
+  }
+  ctx.globalAlpha = 1;
+  ctx.restore();
+
+  // Trennlinien und das seltene Feld mit goldenem Rand
+  ctx.lineJoin = "round";
+  RAD_FELDER.forEach((feld, i) => {
+    const start = rad.winkel + radFeldStart(i);
+    ctx.strokeStyle = stil.linie;
+    ctx.lineWidth = stil.linieBreite;
+    if (stil.glanz) leuchten(stil.linie, 6);
+    ctx.beginPath();
+    ctx.moveTo(m, m);
+    ctx.lineTo(m + Math.cos(start) * R, m + Math.sin(start) * R);
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+    if (feld.design) {
+      const seg = radFeldWinkel(i);
+      ctx.beginPath();
+      ctx.moveTo(m, m);
+      ctx.arc(m, m, R - 1, start, start + seg);
+      ctx.closePath();
+      ctx.strokeStyle = GOLD;
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    }
+  });
+
+  // Zahlen in der Schrift des Designs
+  RAD_FELDER.forEach((feld, i) => {
+    const seg = radFeldWinkel(i);
+    const start = rad.winkel + radFeldStart(i);
     ctx.save();
-    ctx.translate(r, r);
+    ctx.translate(m, m);
     ctx.rotate(start + seg / 2);
     ctx.textAlign = "right";
-    ctx.fillStyle = RAD_FELDER[i].schrift || "#1f2937";
-    ctx.font = "bold 16px system-ui, sans-serif";
-    ctx.fillText(RAD_FELDER[i].label, r - 16, 5);
+    ctx.fillStyle = felder[i].schrift;
+    ctx.font = spielSchrift(800, 17);
+    if (stil.glanz && !feld.design && felder[i].farbe !== stil.jackpot) leuchten(felder[i].schrift, 8);
+    ctx.fillText(feld.label, R - 12, 6);
+    ctx.restore();
+  });
+
+  // Bildschirm-Zeilen (Terminal) oder Pixel-Gitter (8-Bit) nur auf dem Rad
+  if (stil.ueberzug) {
+    ctx.save();
+    kreis(R);
+    ctx.clip();
+    lookUeberzug(ctx, 320, 320);
     ctx.restore();
   }
 
-  ctx.beginPath();
-  ctx.arc(r, r, 28, 0, Math.PI * 2);
-  ctx.fillStyle = "#ffffff";
+  // Ring außen
+  if (stil.rand) {
+    if (stil.glanz) leuchten(stil.rand, 10);
+    kreis(R + randBreite / 2);
+    ctx.strokeStyle = stil.rand;
+    ctx.lineWidth = randBreite;
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+    if (stil.randDoppelt) {
+      kreis(R + randBreite + 3);
+      ctx.lineWidth = 1;
+      ctx.stroke();
+    }
+  }
+
+  // Mitte
+  kreis(28);
+  ctx.fillStyle = stil.nabe;
+  if (stil.glanz) leuchten(stil.nabeRand, 10);
   ctx.fill();
-  ctx.strokeStyle = "#d1d5db";
+  ctx.shadowBlur = 0;
+  ctx.strokeStyle = stil.nabeRand;
   ctx.lineWidth = 3;
   ctx.stroke();
-  ctx.fillStyle = "#4f46e5";
-  ctx.font = "bold 14px system-ui, sans-serif";
+  ctx.fillStyle = stil.nabeText;
+  ctx.font = spielSchrift(800, 14);
   ctx.textAlign = "center";
-  ctx.fillText("Dreh!", r, r + 5);
+  ctx.fillText("Dreh!", m, m + 5);
 }
 
 function radDrehen() {
@@ -5315,6 +5521,7 @@ function radDrehen() {
       speichereFortschritt();
       zeigeCoins();
       wendeDesignAn();
+      radZeichne(); // das Rad sieht sofort im neuen Design aus
       document.getElementById("rad-msg").textContent = seltenMsg;
       renderShop();
       radKnopf();
