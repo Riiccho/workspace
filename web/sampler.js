@@ -564,15 +564,200 @@
 
   // ---------------------------------------------------------------- Zeit-Dehnen
   // Macht ein Sample länger, OHNE die Tonhöhe zu ändern und OHNE es zu wiederholen.
-  // Verfahren (WSOLA): Das Sample wird in kleine, weich überblendete Stückchen (60 ms) zerlegt.
-  // Für die längere Fassung werden die Stückchen langsamer aus dem Original gelesen, aber im
-  // normalen Abstand wieder zusammengesetzt. Damit es nicht flattert, wird jedes Stückchen ein
-  // paar Millisekunden verschoben, bis es am besten an das vorherige passt.
+  // Zwei Verfahren, je nach Sound:
+  // - Töne und Akkorde (Phasen-Vocoder): Das Sample wird in überlappende Stückchen (~190 ms) zerlegt
+  //   und jedes Stückchen in seine einzelnen Frequenzen aufgeteilt (FFT). Jede Frequenz läuft mit
+  //   ihrer eigenen Phase sauber weiter. So bleiben auch Akkorde (viele Töne gleichzeitig) glatt,
+  //   statt abgehackt zu klingen. Der Anschlag (die ersten 25 ms) bleibt unverändert.
+  // - Drums, Effekte und eigene Aufnahmen (WSOLA): kleine, weich überblendete Stückchen (60 ms),
+  //   die langsamer aus dem Original gelesen werden; jedes Stückchen wird ein paar Millisekunden
+  //   verschoben, bis es am besten an das vorherige passt. Das hält Schläge und Stimmen knackig.
   const MAX_GEDEHNT_SEK = 12;
   const dehnFaktor = (v) => Math.round((1 + Math.max(0, v - 1) * 7) * 4) / 4; // Länge 1 … 2  ->  1× … 8×
   const dehnCache = new Map();
 
-  function dehnen(buf, faktor) {
+  const fftTabellenCache = new Map();
+  function fftTabellen(n) {
+    if (!fftTabellenCache.has(n)) {
+      const bits = Math.round(Math.log2(n));
+      const umkehr = new Uint32Array(n);
+      for (let i = 0; i < n; i++) {
+        let r = 0;
+        for (let b = 0; b < bits; b++) r |= ((i >> b) & 1) << (bits - 1 - b);
+        umkehr[i] = r;
+      }
+      const cos = new Float64Array(n / 2);
+      const sin = new Float64Array(n / 2);
+      for (let i = 0; i < n / 2; i++) {
+        cos[i] = Math.cos((2 * Math.PI * i) / n);
+        sin[i] = Math.sin((2 * Math.PI * i) / n);
+      }
+      fftTabellenCache.set(n, { n, umkehr, cos, sin });
+    }
+    return fftTabellenCache.get(n);
+  }
+
+  // FFT direkt in re/im. invers = true rechnet zurück (und teilt durch n).
+  function fft(re, im, t, invers) {
+    const n = t.n;
+    for (let i = 0; i < n; i++) {
+      const j = t.umkehr[i];
+      if (j > i) {
+        let x = re[i]; re[i] = re[j]; re[j] = x;
+        x = im[i]; im[i] = im[j]; im[j] = x;
+      }
+    }
+    for (let groesse = 2; groesse <= n; groesse <<= 1) {
+      const halb = groesse >> 1;
+      const schritt = n / groesse;
+      for (let start = 0; start < n; start += groesse) {
+        for (let k = 0; k < halb; k++) {
+          const wr = t.cos[k * schritt];
+          const wi = invers ? t.sin[k * schritt] : -t.sin[k * schritt];
+          const a = start + k;
+          const b = a + halb;
+          const xr = re[b] * wr - im[b] * wi;
+          const xi = re[b] * wi + im[b] * wr;
+          re[b] = re[a] - xr; im[b] = im[a] - xi;
+          re[a] += xr; im[a] += xi;
+        }
+      }
+    }
+    if (invers) for (let i = 0; i < n; i++) { re[i] /= n; im[i] /= n; }
+  }
+
+  // Phasen-Vocoder für einen Kanal: Eingang d (Länge len) -> gedehnte Fassung (Länge ziel).
+  // Das Original wird ab Position anfang gedehnt gelesen; davor liegt der unveränderte Anschlag.
+  function vocoder(d, len, ziel, faktor, N, anfang) {
+    const tab = fftTabellen(N);
+    const halb = N / 2;
+    const H = N / 4; // Abstand der Stückchen in der neuen Fassung
+    const fenster = new Float64Array(N);
+    for (let i = 0; i < N; i++) fenster[i] = 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / N);
+    const aus = new Float64Array(ziel + N);
+    const gewicht = new Float64Array(ziel + N);
+    const re = new Float64Array(N);
+    const im = new Float64Array(N);
+    const betrag = new Float64Array(halb + 1);
+    const phase = new Float64Array(halb + 1);
+    const altPhase = new Float64Array(halb + 1);
+    const synPhase = new Float64Array(halb + 1);
+    const neuPhase = new Float64Array(halb + 1);
+    const spitzen = new Int32Array(halb + 1);
+    const ZWEI_PI = 2 * Math.PI;
+    let erster = true;
+    let altStart = 0;
+
+    for (let m = 0; ; m++) {
+      const ausStart = anfang + m * H - halb; // Platz in der neuen Fassung
+      if (ausStart >= ziel) break;
+      const einStart = Math.round(anfang + (m * H) / faktor) - halb; // Platz im Original
+      for (let i = 0; i < N; i++) {
+        const j = einStart + i;
+        re[i] = (j >= 0 && j < len ? d[j] : 0) * fenster[i];
+        im[i] = 0;
+      }
+      fft(re, im, tab, false);
+      for (let k = 0; k <= halb; k++) {
+        betrag[k] = Math.hypot(re[k], im[k]);
+        phase[k] = Math.atan2(im[k], re[k]);
+      }
+
+      if (erster) {
+        synPhase.set(phase);
+        erster = false;
+      } else {
+        // Spitzen im Spektrum = die einzelnen Töne
+        let anzahl = 0;
+        for (let k = 1; k < halb; k++) {
+          if (betrag[k] > 1e-9 && betrag[k] > betrag[k - 1] && betrag[k] >= betrag[k + 1]) spitzen[anzahl++] = k;
+        }
+        const weiter = einStart - altStart; // so weit ist es im Original weitergegangen
+        if (anzahl === 0 || weiter <= 0) {
+          neuPhase.set(phase);
+        } else {
+          // Jeder Ton läuft mit seiner echten Frequenz weiter; die Nachbar-Frequenzen
+          // behalten ihren Abstand zur Spitze (dann klingt es nicht verwaschen).
+          let links = 0;
+          for (let q = 0; q < anzahl; q++) {
+            const p = spitzen[q];
+            const rechts = q + 1 < anzahl ? (p + spitzen[q + 1]) >> 1 : halb;
+            const omega = (ZWEI_PI * p) / N;
+            let abweichung = phase[p] - altPhase[p] - omega * weiter;
+            abweichung -= ZWEI_PI * Math.round(abweichung / ZWEI_PI);
+            const frequenz = omega + abweichung / weiter;
+            const spitzePhase = synPhase[p] + frequenz * H;
+            for (let k = links; k <= rechts; k++) neuPhase[k] = spitzePhase + phase[k] - phase[p];
+            links = rechts + 1;
+          }
+        }
+        synPhase.set(neuPhase);
+      }
+      altPhase.set(phase);
+      altStart = einStart;
+
+      // Stückchen mit den neuen Phasen zurückrechnen und überlappend addieren
+      for (let k = 0; k <= halb; k++) {
+        re[k] = betrag[k] * Math.cos(synPhase[k]);
+        im[k] = betrag[k] * Math.sin(synPhase[k]);
+      }
+      im[0] = 0;
+      im[halb] = 0;
+      for (let k = 1; k < halb; k++) {
+        re[N - k] = re[k];
+        im[N - k] = -im[k];
+      }
+      fft(re, im, tab, true);
+      for (let i = 0; i < N; i++) {
+        const j = ausStart + i;
+        if (j < 0 || j >= aus.length) continue;
+        aus[j] += re[i] * fenster[i];
+        gewicht[j] += fenster[i] * fenster[i];
+      }
+    }
+    const ergebnis = new Float32Array(ziel);
+    for (let i = 0; i < ziel; i++) ergebnis[i] = gewicht[i] > 1e-6 ? aus[i] / gewicht[i] : 0;
+    return ergebnis;
+  }
+
+  function dehnenVocoder(buf, faktor) {
+    const sr = buf.sampleRate;
+    const len = buf.length;
+    const ziel = Math.min(Math.round(len * faktor), Math.round(sr * MAX_GEDEHNT_SEK));
+    const N = sr > 60000 ? 16384 : 8192; // Stückchen ~190 ms: fein genug, um Akkordtöne zu trennen
+    const anschlag = Math.min(Math.round(sr * 0.025), len); // bleibt unverändert
+    const blende = Math.round(sr * 0.02); // so lange wird vom Original in die gedehnte Fassung übergeblendet
+    const kanaele = Array.from({ length: buf.numberOfChannels }, (_, k) => buf.getChannelData(k));
+    const neu = ctx.createBuffer(kanaele.length, ziel, sr);
+    let spitze = 0;
+    const fertig = [];
+    kanaele.forEach((d, c) => {
+      // gleiche Kanäle (Mono als Stereo) nur einmal rechnen
+      const gleich = fertig.findIndex((f) => f.quelle.length === d.length && f.quelle.every((x, i) => x === d[i]));
+      const pv = gleich >= 0 ? fertig[gleich].pv : vocoder(d, len, ziel, faktor, N, anschlag);
+      fertig.push({ quelle: d, pv });
+      const ziel_d = neu.getChannelData(c);
+      for (let i = 0; i < ziel; i++) {
+        const original = i < len ? d[i] : 0;
+        if (i < anschlag) ziel_d[i] = original;
+        else if (i < anschlag + blende) {
+          const t = (i - anschlag) / blende;
+          ziel_d[i] = original * (1 - t) + pv[i] * t;
+        } else ziel_d[i] = pv[i];
+        spitze = Math.max(spitze, Math.abs(ziel_d[i]));
+      }
+    });
+    const leiser = spitze > 0.95 ? 0.95 / spitze : 1; // nie übersteuern
+    const ende = Math.min(Math.round(sr * 0.01), Math.floor(ziel / 2));
+    for (let c = 0; c < kanaele.length; c++) {
+      const d = neu.getChannelData(c);
+      if (leiser < 1) for (let i = 0; i < ziel; i++) d[i] *= leiser;
+      for (let i = 0; i < ende; i++) d[ziel - 1 - i] *= i / ende; // am Ende weich aus
+    }
+    return neu;
+  }
+
+  function dehnenWsola(buf, faktor) {
     const sr = buf.sampleRate;
     const N = 2 * Math.round(sr * 0.03); // Stückchen-Länge ~60 ms
     const hopAus = N / 2;
@@ -620,6 +805,11 @@
     return neu;
   }
 
+  // tonal = true für Töne/Akkorde aus der Sound-Liste
+  function dehnen(buf, faktor, tonal) {
+    return tonal ? dehnenVocoder(buf, faktor) : dehnenWsola(buf, faktor);
+  }
+
   // gedehnter Puffer für einen Part (wird gemerkt, damit er nur einmal berechnet wird)
   function gedehnterPuffer(id, rueckwaerts, faktor) {
     const quelle = holePuffer(id, rueckwaerts);
@@ -627,7 +817,7 @@
     const key = `${id}|${rueckwaerts ? "r" : "v"}|${faktor}`;
     if (!dehnCache.has(key)) {
       if (dehnCache.size > 40) dehnCache.delete(dehnCache.keys().next().value);
-      dehnCache.set(key, dehnen(quelle, faktor));
+      dehnCache.set(key, dehnen(quelle, faktor, sampleInfo(id)?.art === "ton"));
     }
     return dehnCache.get(key);
   }
