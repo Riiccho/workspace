@@ -83,7 +83,9 @@
       netz.append(link);
     }
   }
+  const ohneServer = document.documentElement.classList.contains("ohne-server");
   async function pruefeVerbindung() {
+    if (ohneServer) return; // nichts nachzufragen, alles läuft im Browser
     if (navigator.onLine === false) {
       zeige("offline");
       return;

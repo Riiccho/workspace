@@ -6,6 +6,11 @@
 <title>Mathe-Training</title>
 <meta name="description" content="Mathe üben mit direktem Feedback, Fehlertraining und Mini-Spielen.">
 <meta name="theme-color" content="#eef2ff">
+<script>
+  // Ohne Kurs-Server (z. B. auf GitHub Pages) gibt es keine KI-Aufgaben, kein Heft und kein Konto.
+  if (!/(^|\.)saw-ki\.de$/.test(location.hostname)) document.documentElement.classList.add("ohne-server");
+</script>
+<style>.ohne-server .nur-server, .ohne-server #heft-btn { display: none !important; }</style>
 <link rel="manifest" href="manifest.json" crossorigin="use-credentials">
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
@@ -1679,6 +1684,7 @@ body[data-design="glas"] .shop-info { text-align: left; }
       <p id="start-error" class="start-error" role="status" aria-live="polite" hidden>Bitte wähle mindestens ein Thema aus.</p>
     </div>
 
+    <div class="nur-server">
     <hr class="divider">
 
     <p class="task-label">Eigenes Thema (KI mit Pi)</p>
@@ -1698,6 +1704,7 @@ body[data-design="glas"] .shop-info { text-align: left; }
     </div>
     <p class="ki-note">Für die Web-App brauchst du keinen eigenen API-Schlüssel. Falls Pi gerade nicht erreichbar ist, übernimmt bei bekannten Themen der lokale Generator (Rechnen, Prozent, Brüche, Gleichungen, Geometrie, Physik).</p>
     <p id="ki-start-error" class="start-error" role="status" aria-live="polite" hidden></p>
+    </div>
   </section>
 
   <section id="quiz-screen" class="card" hidden>
@@ -6420,6 +6427,7 @@ showStart();
 <script src="sampler.js"></script>
 <script src="grossformat.js"></script>
 <script src="konto.js"></script>
+<script src="umzug.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

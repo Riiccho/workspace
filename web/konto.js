@@ -262,6 +262,7 @@
 
   // ------------------------------------------------------------------ Start
   async function start() {
+    if (document.documentElement.classList.contains("ohne-server")) return; // kein Kurs-Server: ohne Konto
     let nutzer = null;
     try {
       nutzer = await anfrage("ich");
