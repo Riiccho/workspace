@@ -390,6 +390,10 @@
     } }
   ];
   const KIT = ["kick", "kick808", "snare", "clap", "hatC", "hatO", "rim", "shaker", "tomL", "tomH", "cowbell", "crash", "bass", "stab", "pluck", "zap"];
+  // Sound-Pakete (70 Hip-Hop, 70 Hard Techno) aus sampler-pakete.js – werden erst bei Bedarf gebaut
+  if (typeof window.padWerkPakete === "function") {
+    try { EINGEBAUT.push(...window.padWerkPakete({ osz, huelle, rauschen, filt, saett, lfo, hz, akkord, metall })); } catch (e) { /* ohne Pakete weiter */ }
+  }
 
   // Bei diesen Effekten macht „nur Effekt“ Sinn (Effekt-Anteil über 50 % = Original leiser).
   // Bei Echo, Hall und „aus“ bleibt das Original immer voll da, sonst wäre der Sound weg.
@@ -548,14 +552,37 @@
     for (let k = 0; k < buf.numberOfChannels; k++) { const d = buf.getChannelData(k); for (let i = 0; i < d.length; i++) d[i] *= f; }
     return buf;
   }
+  const inArbeit = new Map(); // Sample-Id -> Promise, während ein Sound gebaut wird
+  function soundBauen(s) {
+    if (puffer.has(s.id)) return Promise.resolve();
+    if (!inArbeit.has(s.id)) {
+      let p;
+      try {
+        const Off = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+        const oc = new Off(1, Math.ceil(44100 * s.dauer), 44100);
+        s.bau(oc, oc.destination);
+        p = rendern(oc).then((b) => { puffer.set(s.id, normalisieren(b)); });
+      } catch (e) { p = Promise.reject(e); }
+      inArbeit.set(s.id, p.finally(() => inArbeit.delete(s.id)));
+    }
+    return inArbeit.get(s.id);
+  }
   async function soundsBauen() {
     const Off = window.OfflineAudioContext || window.webkitOfflineAudioContext;
     if (!Off) throw new Error("Dein Browser kann keine Sounds erzeugen.");
-    await Promise.all(EINGEBAUT.map(async (s) => {
-      const oc = new Off(1, Math.ceil(44100 * s.dauer), 44100);
-      s.bau(oc, oc.destination);
-      puffer.set(s.id, normalisieren(await rendern(oc)));
-    }));
+    // Grund-Sounds und alles, was in einem Pattern benutzt wird, sofort …
+    const genutzt = new Set();
+    daten.pattern.forEach((p) => p.parts.forEach((pt) => genutzt.add(pt.sample)));
+    await Promise.all(EINGEBAUT.filter((s) => !s.paket).map(soundBauen));
+    await Promise.all(EINGEBAUT.filter((s) => s.paket && genutzt.has(s.id)).map((s) => soundBauen(s).catch(() => {})));
+    // … den Rest der Sound-Pakete nach und nach im Hintergrund
+    const rest = EINGEBAUT.filter((s) => s.paket && !puffer.has(s.id));
+    (async () => {
+      for (let i = 0; i < rest.length; i += 6) {
+        await Promise.all(rest.slice(i, i + 6).map((s) => soundBauen(s).catch(() => {})));
+        await new Promise((r) => setTimeout(r, 30));
+      }
+    })();
   }
   // Wo hört man im Sample wirklich noch etwas? (danach nur Stille) – wird pro Puffer gemerkt
   const hoerbarCache = new WeakMap();
@@ -1122,7 +1149,12 @@
   function stimme(b, part, zeit, velocity, ton) {
     const gedehnt = part.decay > 1.005;
     const buf = gedehnt ? gedehnterPuffer(part.sample, part.reverse, dehnFaktor(part.decay)) : holePuffer(part.sample, part.reverse);
-    if (!buf) return;
+    if (!buf) {
+      // Paket-Sound noch nicht gebaut: jetzt bauen, ab dem nächsten Schlag ist er da
+      const s = EINGEBAUT.find((x) => x.id === part.sample);
+      if (s && s.paket) soundBauen(s).catch(() => {});
+      return;
+    }
     const c = b.c;
     const src = c.createBufferSource();
     src.buffer = buf;
@@ -2070,8 +2102,10 @@
       liste.forEach((s) => { const o = document.createElement("option"); o.value = s.id; o.textContent = s.name; g.appendChild(o); });
       auswahl.appendChild(g);
     };
-    [["drum", "Drums"], ["becken", "Becken & Hi-Hats"], ["perc", "Percussion"], ["ton", "Töne & Bass"], ["fx", "Effekte"]]
-      .forEach(([art, titel]) => gruppe(titel, EINGEBAUT.filter((s) => s.art === art)));
+    const ARTEN = [["drum", "Drums"], ["becken", "Becken & Hi-Hats"], ["perc", "Percussion"], ["ton", "Töne & Bass"], ["fx", "Effekte"]];
+    ARTEN.forEach(([art, titel]) => gruppe(titel, EINGEBAUT.filter((s) => s.art === art && !s.paket)));
+    [["hiphop", "Hip-Hop"], ["techno", "Hard Techno"]].forEach(([paket, name]) =>
+      ARTEN.forEach(([art, titel]) => gruppe(name + " · " + titel, EINGEBAUT.filter((s) => s.paket === paket && s.art === art))));
     gruppe("Eigene", eigene);
     const leer = document.createElement("option");
     leer.value = "";
@@ -2288,7 +2322,12 @@
     part.sample = e.target.value;
     speichern();
     renderAlles();
-    if (ctx && soundsFertig) { weckeAudio(); stimme(bus, part, ctx.currentTime + 0.01, 1, 0); }
+    if (ctx && soundsFertig) {
+      const s = EINGEBAUT.find((x) => x.id === part.sample);
+      const anspielen = () => { weckeAudio(); stimme(bus, part, ctx.currentTime + 0.01, 1, 0); };
+      if (s && s.paket && !puffer.has(s.id)) soundBauen(s).then(anspielen, () => meldung("Dieser Sound ließ sich nicht bauen."));
+      else anspielen();
+    }
   });
   $("pw-gruppe").addEventListener("change", (e) => { aktPattern().parts[gewaehlt].gruppe = e.target.value; speichern(); });
   $("pw-filter").addEventListener("change", (e) => { aktPattern().parts[gewaehlt].filter = e.target.value; speichern(); });
