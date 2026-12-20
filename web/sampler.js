@@ -395,22 +395,24 @@
     try { EINGEBAUT.push(...window.padWerkPakete({ osz, huelle, rauschen, filt, saett, lfo, hz, akkord, metall })); } catch (e) { /* ohne Pakete weiter */ }
   }
 
-  // Akkord wählen: Akkord-Sounds (mit Feld "akkord") lassen sich auf jeden Akkord umstellen, z. B. A7.
-  // part.akkord = "" (wie im Original) oder "Grundton/Art", z. B. "9/7" = A7 (Grundton 0 = C … 11 = H).
+  // Akkord wählen: Jeder Ton-Sound lässt sich auf einen anderen Ton oder Akkord umstellen, z. B. A7.
+  // - Akkord-Sounds (mit Feld "akkord") werden mit den neuen Noten neu gebaut.
+  // - Ein-Ton-Sounds (Bass, Lead, Glocke …) werden aus verschobenen Kopien zum Akkord gemischt.
+  // part.akkord = "" (wie im Original) oder "Grundton/Art", z. B. "9/7" = A7, "9/e" = nur der Ton A.
   const AKKORD_ARTEN = [
-    ["", "Dur", [0, 4, 7, 12]], ["m", "Moll", [0, 3, 7, 12]], ["7", "7", [0, 4, 7, 10]], ["maj7", "maj7", [0, 4, 7, 11]],
+    ["e", "Einzelton", [0]], ["", "Dur", [0, 4, 7, 12]], ["m", "Moll", [0, 3, 7, 12]], ["7", "7", [0, 4, 7, 10]], ["maj7", "maj7", [0, 4, 7, 11]],
     ["m7", "m7", [0, 3, 7, 10]], ["6", "6", [0, 4, 7, 9]], ["m6", "m6", [0, 3, 7, 9]], ["sus2", "sus2", [0, 2, 7, 12]],
     ["sus4", "sus4", [0, 5, 7, 12]], ["dim7", "dim7 (vermindert)", [0, 3, 6, 9]], ["+", "+ (übermäßig)", [0, 4, 8, 12]],
     ["9", "9", [0, 4, 7, 10, 14]], ["maj9", "maj9", [0, 4, 7, 11, 14]], ["m9", "m9", [0, 3, 7, 10, 14]], ["add9", "add9", [0, 4, 7, 14]],
     ["5", "5 (Powerchord)", [0, 7, 12]]
   ];
-  const AKKORD_MUSTER = /^(1[01]|[0-9])\/(m|7|maj7|m7|6|m6|sus2|sus4|dim7|\+|9|maj9|m9|add9|5)?$/;
-  const istAkkordSound = (id) => { const s = EINGEBAUT.find((x) => x.id === id); return !!(s && s.akkord); };
+  const AKKORD_MUSTER = /^(1[01]|[0-9])\/(e|m|7|maj7|m7|6|m6|sus2|sus4|dim7|\+|9|maj9|m9|add9|5)?$/;
+  const istAkkordSound = (id) => { const s = EINGEBAUT.find((x) => x.id === id); return !!(s && (s.akkord || s.art === "ton")); };
   function akkordTeile(wahl) {
     const [ton, art] = wahl.split("/");
     return { ton: Number(ton), art: AKKORD_ARTEN.find((a) => a[0] === art) };
   }
-  const akkordName = (wahl) => { const { ton, art } = akkordTeile(wahl); return NOTEN[ton] + art[0]; };
+  const akkordName = (wahl) => { const { ton, art } = akkordTeile(wahl); return NOTEN[ton] + (art[0] === "e" ? "" : art[0]); };
   const originalAkkord = (s) => { const m = s.name.match(/\(([^)]+)\)\s*$/); return m ? m[1] : s.name.split(" ").pop(); };
   // Puffer-Name eines Parts: mit eigenem Akkord "stab@9/7", sonst einfach die Sample-Id
   const pufferId = (part) => (part.akkord && istAkkordSound(part.sample) ? part.sample + "@" + part.akkord : part.sample);
@@ -419,11 +421,36 @@
   function akkordPufferBauen(id) {
     const [basis, wahl] = id.split("@");
     const s = EINGEBAUT.find((x) => x.id === basis);
-    if (!s || !s.akkord || !AKKORD_MUSTER.test(wahl || "")) return Promise.reject(new Error("kein Akkord-Sound"));
+    if (!s || !istAkkordSound(basis) || !AKKORD_MUSTER.test(wahl || "")) return Promise.reject(new Error("kein Akkord-Sound"));
+    if (!s.akkord) {
+      if (puffer.has(id)) return Promise.resolve();
+      return soundBauen(s).then(() => { if (!puffer.has(id)) puffer.set(id, akkordAusEinzelton(s, wahl)); });
+    }
     const { ton, art } = akkordTeile(wahl);
     const grund = Math.floor(Math.min(...s.akkord) / 12) * 12 + ton;
     const noten = art[2].map((x) => grund + x);
     return soundBauen({ id, dauer: s.dauer, bau: (c, d) => s.bau(c, d, noten) });
+  }
+  // Ein-Ton-Sound -> Akkord: jede Note ist eine tonhöhenverschobene Kopie. Höhere Noten werden vorher
+  // gedehnt (Tonhöhe bleibt), damit nach dem Verschieben alle Noten gleich lang klingen.
+  function akkordAusEinzelton(s, wahl) {
+    const quelle = puffer.get(s.id);
+    const { ton, art } = akkordTeile(wahl);
+    const m = originalAkkord(s).match(/^([A-H]#?)/);
+    const original = m ? Math.max(0, NOTEN.indexOf(m[1])) : 0;
+    const basis = ((ton - original + 18) % 12) - 6; // höchstens 6 Halbtöne nach unten oder 5 nach oben
+    const spuren = art[2].map((iv) => {
+      const r = Math.pow(2, (basis + iv) / 12);
+      const q = r > 1.001 ? dehnenVocoder(quelle, r).getChannelData(0) : quelle.getChannelData(0);
+      const len = Math.floor(q.length / r);
+      const d = new Float32Array(len);
+      for (let i = 0; i < len; i++) { const pos = i * r, j = Math.floor(pos), f = pos - j; d[i] = (q[j] || 0) * (1 - f) + (q[j + 1] || 0) * f; }
+      return d;
+    });
+    const buf = ctx.createBuffer(1, Math.max(...spuren.map((x) => x.length)), quelle.sampleRate);
+    const d = buf.getChannelData(0);
+    spuren.forEach((x) => { for (let i = 0; i < x.length; i++) d[i] += x[i]; });
+    return normalisieren(buf);
   }
 
   // Bei diesen Effekten macht „nur Effekt“ Sinn (Effekt-Anteil über 50 % = Original leiser).
@@ -2427,7 +2454,7 @@
   function renderAkkord(part) {
     const s = EINGEBAUT.find((x) => x.id === part.sample);
     const zeile = $("pw-akkord-zeile");
-    zeile.hidden = !(s && s.akkord);
+    zeile.hidden = !istAkkordSound(part.sample);
     if (zeile.hidden) return;
     const tonWahl = $("pw-akkord-ton");
     const artWahl = $("pw-akkord-art");
@@ -2439,7 +2466,7 @@
     tonWahl.options[0].textContent = "Original (" + originalAkkord(s) + ")";
     const eigen = AKKORD_MUSTER.test(part.akkord);
     tonWahl.value = eigen ? part.akkord.split("/")[0] : "";
-    artWahl.value = eigen ? part.akkord.split("/")[1] : "";
+    artWahl.value = eigen ? part.akkord.split("/")[1] : s.akkord ? "" : "e"; // Ein-Ton-Sounds: erst mal nur umstimmen
     artWahl.disabled = !eigen;
   }
 
