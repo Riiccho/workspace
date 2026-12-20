@@ -403,10 +403,23 @@
     "tremolo", "autowah", "ringmod", "raum", "kathedrale"];
 
   // ===================================================================== Patterns
+  const FX_ZEITEN = ["1/16", "1/8T", "1/8", "3/16", "1/4"];
+  const PAD_FX_PLAETZE = 3;
+  function neuerPadFx() { return { art: "aus", menge: 0.5, mix: 0.5, zeit: "1/8" }; }
+  function normPadFx(x) {
+    const d = neuerPadFx();
+    if (!x || typeof x !== "object") return d;
+    const zahl = (v, std) => (Number.isFinite(Number(v)) ? Math.max(0, Math.min(1, Number(v))) : std);
+    return { art: FX_ARTEN.includes(x.art) ? x.art : "aus", menge: zahl(x.menge, 0.5), mix: zahl(x.mix, 0.5), zeit: FX_ZEITEN.includes(x.zeit) ? x.zeit : "1/8" };
+  }
   function neuerPart(i) {
     return {
       sample: KIT[i], level: 0.8, pan: 0, pitch: 0, start: 0, decay: 1, reverse: false,
       filter: "aus", cutoff: 0.7, reso: 0.15, send: 0, mute: false,
+      // Filter-Plätze 2 und 3 (laufen hintereinander nach Filter 1)
+      filter2: "aus", cutoff2: 0.5, reso2: 0.15, filter3: "aus", cutoff3: 0.5, reso3: 0.15,
+      // eigene Effekte nur für dieses Pad (3 Plätze, hintereinander)
+      padFx: [neuerPadFx(), neuerPadFx(), neuerPadFx()],
       gruppe: i === 4 || i === 5 ? "A" : "", steps: ".".repeat(MAX_STEPS), toene: ""
     };
   }
@@ -476,6 +489,9 @@
       start: zahl(p.start, 0, 0.95, 0), decay: zahl(p.decay, 0, 2, 1), reverse: p.reverse === true,
       filter: FILTER_ARTEN.includes(p.filter) ? p.filter : "aus",
       cutoff: zahl(p.cutoff, 0, 1, 0.7), reso: zahl(p.reso, 0, 1, 0.15), send: zahl(p.send, 0, 1, 0),
+      filter2: FILTER_ARTEN.includes(p.filter2) ? p.filter2 : "aus", cutoff2: zahl(p.cutoff2, 0, 1, 0.5), reso2: zahl(p.reso2, 0, 1, 0.15),
+      filter3: FILTER_ARTEN.includes(p.filter3) ? p.filter3 : "aus", cutoff3: zahl(p.cutoff3, 0, 1, 0.5), reso3: zahl(p.reso3, 0, 1, 0.15),
+      padFx: Array.from({ length: PAD_FX_PLAETZE }, (_, k) => normPadFx(Array.isArray(p.padFx) ? p.padFx[k] : null)),
       mute: p.mute === true, gruppe: ["", "A", "B"].includes(p.gruppe) ? p.gruppe : d.gruppe,
       steps: typeof p.steps === "string" && /^[.xX]{64}$/.test(p.steps) ? p.steps : d.steps,
       toene: typeof p.toene === "string" && p.toene.length === MAX_STEPS ? p.toene : ""
@@ -1080,6 +1096,12 @@
 
   const cutoffHz = (v) => 60 * Math.pow(300, v); // 60 Hz … 18 kHz
 
+  // alle eingeschalteten Filter-Plätze eines Parts (als eigene kleine Objekte für filterKette)
+  function filterPlaetze(part) {
+    return [["filter", "cutoff", "reso"], ["filter2", "cutoff2", "reso2"], ["filter3", "cutoff3", "reso3"]]
+      .filter(([f]) => part[f] && part[f] !== "aus")
+      .map(([f, cu, re]) => ({ filter: part[f], cutoff: part[cu], reso: part[re] }));
+  }
   // Filter eines Parts: hängt die Filter hinter "quelle" und gibt das letzte Glied zurück
   function filterKette(c, part, quelle, zeit, len) {
     const fq = cutoffHz(part.cutoff);
@@ -1145,6 +1167,45 @@
     }
   }
 
+  // Pad-Effekte: pro Pad eine feste Kette (Effekt 1 -> 2 -> 3), damit Echo und Hall ausklingen können.
+  // Jeder Platz mischt Original und Effekt. Bei Echo/Hall bleibt das Original immer voll da.
+  const padFxAktiv = (part) => part.padFx && part.padFx.some((x) => x.art !== "aus");
+  function padKetteAbbauen(k) {
+    if (!k) return;
+    k.knoten.forEach((n) => { try { if (n.stop) n.stop(); } catch (e) { /* lief nicht */ } try { n.disconnect(); } catch (e) { /* schon weg */ } });
+  }
+  function padKette(b, part, bpm) {
+    if (!b.padKetten) b.padKetten = new Map();
+    const sig = JSON.stringify(part.padFx) + "|" + bpm;
+    let k = b.padKetten.get(part);
+    if (k && k.sig === sig) return k;
+    padKetteAbbauen(k);
+    const c = b.c;
+    const ein = c.createGain(), trocken = c.createGain(), send = c.createGain();
+    k = { sig, ein, trocken, send, knoten: [ein, trocken, send] };
+    let vorher = ein;
+    part.padFx.forEach((fx) => {
+      if (fx.art === "aus") return;
+      const platz = { c, fxIn: c.createGain(), fxOut: c.createGain(), fxKnoten: [] };
+      const aus = c.createGain(), dry = c.createGain(), nass = c.createGain();
+      fxBauen(platz, { art: fx.art, menge: fx.menge, zeit: fx.zeit }, bpm);
+      dry.gain.value = ERSETZT_ORIGINAL.has(fx.art) ? 1 - fx.mix : 1;
+      nass.gain.value = ERSETZT_ORIGINAL.has(fx.art) ? fx.mix : fx.mix * 1.2;
+      vorher.connect(dry); dry.connect(aus);
+      vorher.connect(platz.fxIn); platz.fxOut.connect(nass); nass.connect(aus);
+      k.knoten.push(platz.fxIn, platz.fxOut, aus, dry, nass, ...platz.fxKnoten);
+      vorher = aus;
+    });
+    vorher.connect(trocken); trocken.connect(b.trocken);
+    vorher.connect(send); send.connect(b.fxIn);
+    b.padKetten.set(part, k);
+    if (b.padKetten.size > 40) {
+      const [altPart, alt] = b.padKetten.entries().next().value;
+      if (altPart !== part) { padKetteAbbauen(alt); b.padKetten.delete(altPart); }
+    }
+    return k;
+  }
+
   // Spielt einen Part. velocity 0..1, ton = Halbtöne zusätzlich zur Tonhöhe des Parts.
   function stimme(b, part, zeit, velocity, ton) {
     const gedehnt = part.decay > 1.005;
@@ -1167,7 +1228,8 @@
     const rest = (buf.duration - offset) / rate;
     // gedehnt: das ganze (längere) Sample spielen
     const len = gedehnt || part.decay >= 0.99 ? rest : Math.min(rest, 0.04 + part.decay * part.decay * 3);
-    if (part.filter !== "aus") letzter = filterKette(c, part, letzter, zeit, len);
+    // bis zu 3 Filter hintereinander
+    filterPlaetze(part).forEach((fp) => { letzter = filterKette(c, fp, letzter, zeit, len); });
     amp.gain.setValueAtTime(laut, zeit);
     if (len < rest) {
       amp.gain.setValueAtTime(laut, zeit + len * 0.3);
@@ -1189,7 +1251,14 @@
       amp.connect(pan);
       ausgang = pan;
     }
-    if (part.send > 0.5 && ERSETZT_ORIGINAL.has(b.fxArt)) {
+    if (padFxAktiv(part)) {
+      // durch die Pad-Effekte; Effekt-Anteil (Master-Effekt) danach wie gewohnt
+      const k = padKette(b, part, b.bpm || aktPattern().bpm);
+      const t = c.currentTime;
+      k.trocken.gain.setValueAtTime(part.send > 0.5 && ERSETZT_ORIGINAL.has(b.fxArt) ? (1 - part.send) * 2 : 1, t);
+      k.send.gain.setValueAtTime(part.send, t);
+      ausgang.connect(k.ein);
+    } else if (part.send > 0.5 && ERSETZT_ORIGINAL.has(b.fxArt)) {
       const trocken = c.createGain();
       trocken.gain.value = (1 - part.send) * 2;
       ausgang.connect(trocken);
@@ -1197,7 +1266,7 @@
     } else {
       ausgang.connect(b.trocken);
     }
-    if (part.send > 0) {
+    if (part.send > 0 && !padFxAktiv(part)) {
       const s = c.createGain();
       s.gain.value = part.send;
       ausgang.connect(s);
@@ -1698,6 +1767,7 @@
     @media (max-width: 440px) { #sampler-screen .pw-regler { grid-template-columns: 1fr; } }
     #sampler-screen .pw-regler label { display: flex; flex-direction: column; gap: 2px; font-size: .76rem; color: #b9c2cc; }
     #sampler-screen .pw-regler label > span { display: flex; justify-content: space-between; gap: 8px; }
+    #sampler-screen .pw-regler .pw-ganz { grid-column: 1 / -1; margin: 2px 0 0; }
     #sampler-screen .pw-wert { color: #ffb340; font-family: "Courier New", monospace; }
     #sampler-screen input[type="range"] { width: 100%; accent-color: #2ee6c5; background: transparent; border: 0; padding: 0; min-height: 28px; box-shadow: none; }
     #sampler-screen .pw-hinweis { font-size: .78rem; color: #9aa3ad; margin: 6px 0 0; line-height: 1.4; }
@@ -1788,7 +1858,9 @@
               <label><span>Startpunkt <b class="pw-wert" data-wert="start"></b></span><input type="range" data-param="start" min="0" max="0.95" step="0.01"></label>
               <label><span>Länge <b class="pw-wert" data-wert="decay"></b></span><input type="range" data-param="decay" min="0" max="2" step="0.01"></label>
               <label><span>Effekt-Anteil <b class="pw-wert" data-wert="send"></b></span><input type="range" data-param="send" min="0" max="1" step="0.01"></label>
-              <label><span>Filter</span><select id="pw-filter" class="pw-feld">
+              <div class="pw-reihe pw-ganz"><span class="pw-etikett">Filter-Platz</span>
+                <button type="button" class="pw-knopf pw-fplatz" data-platz="0">1</button><button type="button" class="pw-knopf pw-fplatz" data-platz="1">2</button><button type="button" class="pw-knopf pw-fplatz" data-platz="2">3</button></div>
+              <label><span id="pw-filter-titel">Filter</span><select id="pw-filter" class="pw-feld">
                 <option value="aus">aus</option>
                 <optgroup label="Klassisch"><option value="lpf">Tiefpass (dumpf)</option><option value="hpf">Hochpass (dünn)</option><option value="bpf">Bandpass</option>
                   <option value="lpf24">Tiefpass steil</option><option value="hpf24">Hochpass steil</option><option value="notch">Kerbe (Loch in der Mitte)</option></optgroup>
@@ -1805,6 +1877,24 @@
               <button id="pw-part-leeren" type="button" class="pw-knopf">Steps leeren</button>
               <button id="pw-pad-loeschen" type="button" class="pw-knopf">Pad löschen</button>
             </div>
+            <p class="pw-hinweis">Bis zu 3 Filter gleichzeitig: Platz 1, 2 oder 3 wählen und dort einen Filter einstellen. Sie laufen hintereinander (1 → 2 → 3). Ein ● zeigt, welche Plätze an sind.</p>
+          </details>
+          <details class="pw-panel" open>
+            <summary id="pw-padfx-titel">Pad-Effekte</summary>
+            <div class="pw-reihe"><span class="pw-etikett">Effekt-Platz</span>
+              <button type="button" class="pw-knopf pw-xplatz" data-platz="0">1</button><button type="button" class="pw-knopf pw-xplatz" data-platz="1">2</button><button type="button" class="pw-knopf pw-xplatz" data-platz="2">3</button></div>
+            <div class="pw-regler">
+              <label><span id="pw-padfx-titel2">Effekt</span><select id="pw-padfx" class="pw-feld"></select></label>
+              <label><span>Takt (Echo, Tremolo, Wah)</span><select id="pw-padfx-zeit" class="pw-feld"></select></label>
+              <label><span>Stärke <b class="pw-wert" id="pw-padfx-menge-wert"></b></span><input id="pw-padfx-menge" type="range" min="0" max="1" step="0.01"></label>
+              <label><span>Mischung <b class="pw-wert" id="pw-padfx-mix-wert"></b></span><input id="pw-padfx-mix" type="range" min="0" max="1" step="0.01"></label>
+            </div>
+            <div class="pw-reihe">
+              <button id="pw-padfx-anhoeren" type="button" class="pw-knopf">▶ Anhören</button>
+              <button id="pw-padfx-leeren" type="button" class="pw-knopf">Platz aus</button>
+              <button id="pw-padfx-alle" type="button" class="pw-knopf">Alle Pad-Effekte aus</button>
+            </div>
+            <p class="pw-hinweis">Bis zu 3 Effekte nur für dieses Pad, gleichzeitig und hintereinander (1 → 2 → 3). „Mischung“ = wie viel Effekt dazukommt. Der Effekt unter „Effekt &amp; Master“ gilt zusätzlich für alle Pads mit Effekt-Anteil.</p>
           </details>
           <details class="pw-panel">
             <summary>Effekt &amp; Master</summary>
@@ -2114,12 +2204,45 @@
     if (part.sample !== "" && !sampleInfo(part.sample)) { const o = document.createElement("option"); o.value = part.sample; o.textContent = "(fehlt)"; auswahl.appendChild(o); }
     auswahl.value = part.sample;
     $("pw-gruppe").value = part.gruppe;
-    $("pw-filter").value = part.filter;
+    // Filter-Platz: dieselben Regler bearbeiten Filter 1, 2 oder 3
+    const nr = filterPlatz === 0 ? "" : String(filterPlatz + 1);
+    seite.querySelector('input[data-param^="cutoff"]').dataset.param = "cutoff" + nr;
+    seite.querySelector('input[data-param^="reso"]').dataset.param = "reso" + nr;
+    seite.querySelector('[data-wert^="cutoff"]').dataset.wert = "cutoff" + nr;
+    seite.querySelector('[data-wert^="reso"]').dataset.wert = "reso" + nr;
+    $("pw-filter").value = part["filter" + nr];
+    $("pw-filter-titel").textContent = "Filter " + (filterPlatz + 1);
+    seite.querySelectorAll(".pw-fplatz").forEach((b) => {
+      const k = Number(b.dataset.platz), an = part["filter" + (k === 0 ? "" : k + 1)] !== "aus";
+      b.textContent = (k + 1) + (an ? " ●" : "");
+      b.setAttribute("aria-pressed", String(k === filterPlatz));
+    });
     seite.querySelectorAll("input[data-param]").forEach((r) => { r.value = part[r.dataset.param]; });
+    renderPadFx();
     renderWerte();
     $("pw-rueckwaerts").setAttribute("aria-pressed", String(part.reverse));
     $("pw-solo").setAttribute("aria-pressed", String(soloPart === gewaehlt));
     $("pw-eigen-loeschen").disabled = !eigene.some((s) => s.id === part.sample);
+  }
+  let filterPlatz = 0, fxPlatz = 0;
+  const fxKurzname = (art) => { const o = [...$("pw-fx").options].find((x) => x.value === art); return o ? o.textContent.replace(/\s*\(.*\)$/, "") : art; };
+  function renderPadFx() {
+    const part = aktPattern().parts[gewaehlt];
+    const fx = part.padFx[fxPlatz];
+    $("pw-padfx-titel").textContent = `Pad-Effekte: Part ${gewaehlt + 1}` + (padFxAktiv(part) ? " (" + part.padFx.filter((x) => x.art !== "aus").length + " an)" : "");
+    $("pw-padfx-titel2").textContent = "Effekt " + (fxPlatz + 1);
+    $("pw-padfx").value = fx.art;
+    $("pw-padfx-zeit").value = fx.zeit;
+    $("pw-padfx-zeit").disabled = !["delay", "pingpong", "bandecho", "tremolo", "autowah"].includes(fx.art);
+    $("pw-padfx-menge").value = fx.menge;
+    $("pw-padfx-mix").value = fx.mix;
+    $("pw-padfx-menge-wert").textContent = Math.round(fx.menge * 100) + "%";
+    $("pw-padfx-mix-wert").textContent = Math.round(fx.mix * 100) + "%" + (fx.mix >= 0.99 && ERSETZT_ORIGINAL.has(fx.art) ? " (nur Effekt)" : "");
+    seite.querySelectorAll(".pw-xplatz").forEach((b) => {
+      const k = Number(b.dataset.platz), x = part.padFx[k];
+      b.textContent = (k + 1) + (x.art !== "aus" ? ": " + fxKurzname(x.art) : "");
+      b.setAttribute("aria-pressed", String(k === fxPlatz));
+    });
   }
   function renderWerte() {
     const part = aktPattern().parts[gewaehlt];
@@ -2140,6 +2263,8 @@
       cutoff: (v) => { const h = cutoffHz(v); return h >= 1000 ? (h / 1000).toFixed(1) + " kHz" : Math.round(h) + " Hz"; },
       reso: (v) => Math.round(v * 100) + "%"
     };
+    f.cutoff2 = f.cutoff3 = f.cutoff;
+    f.reso2 = f.reso3 = f.reso;
     seite.querySelectorAll("[data-wert]").forEach((el) => { el.textContent = f[el.dataset.wert](part[el.dataset.wert]); });
   }
 
@@ -2330,7 +2455,30 @@
     }
   });
   $("pw-gruppe").addEventListener("change", (e) => { aktPattern().parts[gewaehlt].gruppe = e.target.value; speichern(); });
-  $("pw-filter").addEventListener("change", (e) => { aktPattern().parts[gewaehlt].filter = e.target.value; speichern(); });
+  $("pw-filter").addEventListener("change", (e) => {
+    aktPattern().parts[gewaehlt]["filter" + (filterPlatz === 0 ? "" : filterPlatz + 1)] = e.target.value;
+    speichern();
+    renderPart();
+  });
+  seite.querySelectorAll(".pw-fplatz").forEach((b) => b.addEventListener("click", () => { filterPlatz = Number(b.dataset.platz); renderPart(); }));
+  // Pad-Effekte
+  $("pw-padfx").innerHTML = $("pw-fx").innerHTML;
+  $("pw-padfx-zeit").innerHTML = $("pw-fx-zeit").innerHTML;
+  const padFxJetzt = () => aktPattern().parts[gewaehlt].padFx[fxPlatz];
+  const padFxAnspielen = async () => {
+    if (lauf.spielt || !(await audioBereit())) return;
+    weckeAudio();
+    stimme(bus, aktPattern().parts[gewaehlt], ctx.currentTime + 0.01, 1, 0);
+    padBlitz(gewaehlt);
+  };
+  seite.querySelectorAll(".pw-xplatz").forEach((b) => b.addEventListener("click", () => { fxPlatz = Number(b.dataset.platz); renderPadFx(); }));
+  $("pw-padfx").addEventListener("change", (e) => { padFxJetzt().art = e.target.value; speichern(); renderPadFx(); padFxAnspielen(); });
+  $("pw-padfx-zeit").addEventListener("change", (e) => { padFxJetzt().zeit = e.target.value; speichern(); });
+  $("pw-padfx-menge").addEventListener("input", (e) => { padFxJetzt().menge = Number(e.target.value); speichern(); renderPadFx(); });
+  $("pw-padfx-mix").addEventListener("input", (e) => { padFxJetzt().mix = Number(e.target.value); speichern(); renderPadFx(); });
+  $("pw-padfx-anhoeren").addEventListener("click", () => { if (lauf.spielt) return; padFxAnspielen(); });
+  $("pw-padfx-leeren").addEventListener("click", () => { aktPattern().parts[gewaehlt].padFx[fxPlatz] = neuerPadFx(); speichern(); renderPadFx(); });
+  $("pw-padfx-alle").addEventListener("click", () => { const part = aktPattern().parts[gewaehlt]; part.padFx = part.padFx.map(() => neuerPadFx()); speichern(); renderPadFx(); });
   $("pw-anhoeren").addEventListener("click", async () => {
     if (!(await audioBereit())) return;
     weckeAudio();
