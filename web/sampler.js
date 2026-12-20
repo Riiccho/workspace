@@ -433,6 +433,168 @@
   const FX_ARTEN = ["aus", "delay", "hall", "verzerrer", "bitcrush", "pingpong", "bandecho", "chorus", "flanger", "phaser",
     "tremolo", "autowah", "ringmod", "raum", "kathedrale"];
 
+  // ------------------------------------------------ Hip-Hop- und Hard-Techno-Effekte (je 15)
+  // W = Werkzeugkasten (siehe weitereFx): ein/aus, m = Stärke 0..1, schlag = Takt-Abstand in s, bpm
+  const sat = (k) => (x) => Math.tanh(k * x) / Math.tanh(k);
+  const quant = (stufen, vor = 1) => (x) => Math.sign(x) * Math.min(1, Math.ceil(Math.abs(Math.tanh(vor * x)) * stufen / 2) / (stufen / 2));
+  const PAKET_FX = [
+    // --- Hip-Hop
+    { id: "hh-vinyl", gruppe: "hiphop", name: "Vinyl-Lo-Fi", ersetzt: true, bau(W) {
+      const d = W.delay(0.012); W.lfo(0.55, 0.0008 + W.m * 0.0015, d.delayTime);
+      W.kette(W.filter("highpass", 250, 0.7), W.filter("lowpass", 3800 - W.m * 1800, 0.7), d, W.shaper(sat(1.5)), W.gain(1.3)); } },
+    { id: "hh-kassette", gruppe: "hiphop", name: "Kassette (leiernd)", ersetzt: true, bau(W) {
+      const d = W.delay(0.015); W.lfo(0.4, 0.001 + W.m * 0.002, d.delayTime); W.lfo(6, 0.0002 + W.m * 0.0003, d.delayTime);
+      W.kette(d, W.filter("lowpass", 6500, 0.7), W.shaper(sat(1.4))); } },
+    { id: "hh-retro12", gruppe: "hiphop", name: "Retro-Sampler (12 Bit)", ersetzt: true, bau(W) {
+      W.kette(W.filter("lowpass", 11000 - W.m * 6000, 0.7), W.shaper(quant(Math.round(64 - W.m * 48), 1.5)), W.gain(0.9)); } },
+    { id: "hh-band", gruppe: "hiphop", name: "Band-Sättigung (warm)", ersetzt: true, bau(W) {
+      W.kette(W.shaper(sat(1 + W.m * 4)), W.filter("lowshelf", 100, 0.7, 3), W.filter("highshelf", 9000, 0.7, -4)); } },
+    { id: "hh-dub", gruppe: "hiphop", name: "Dub-Echo", takt: true, bau(W) {
+      const d = W.delay(Math.min(1.9, W.schlag * 2)), fb = W.gain(0.5 + W.m * 0.4);
+      const bp = W.filter("bandpass", 1200, 0.8), hp = W.filter("highpass", 300, 0.7);
+      W.ein.connect(d); d.connect(bp); bp.connect(hp); hp.connect(fb); fb.connect(d); hp.connect(W.aus); } },
+    { id: "hh-slap", gruppe: "hiphop", name: "Slapback (kurzes Echo)", bau(W) {
+      W.kette(W.delay(0.09 + W.m * 0.05), W.filter("lowpass", 5000, 0.7), W.gain(0.8)); } },
+    { id: "hh-triole", gruppe: "hiphop", name: "Triolen-Echo", bau(W) {
+      const d = W.delay(Math.min(1.9, 60 / W.bpm / 3)), fb = W.gain(0.3 + W.m * 0.5), lp = W.filter("lowpass", 4000, 0.7);
+      W.ein.connect(d); d.connect(lp); lp.connect(fb); fb.connect(d); lp.connect(W.aus); } },
+    { id: "hh-platte", gruppe: "hiphop", name: "Platten-Hall (hell)", bau(W) {
+      W.kette(W.filter("highpass", 250, 0.7), W.conv(W.impuls(1.2 + W.m * 1.5, 3, 0))); } },
+    { id: "hh-keller", gruppe: "hiphop", name: "Jazz-Keller (klein, dunkel)", bau(W) {
+      W.kette(W.conv(W.impuls(0.5 + W.m * 0.5, 2, 6)), W.filter("lowpass", 2500, 0.7)); } },
+    { id: "hh-radio", gruppe: "hiphop", name: "Radio (verzerrt)", ersetzt: true, bau(W) {
+      W.kette(W.filter("bandpass", 1500, 1.5), W.gain(2), W.shaper(sat(3 + W.m * 8)), W.gain(0.8)); } },
+    { id: "hh-chop", gruppe: "hiphop", name: "Chopper (im Takt)", takt: true, ersetzt: true, bau(W) {
+      const g = W.gain(1 - W.m * 0.5); W.lfo(1 / W.schlag, W.m * 0.5, g.gain, "sawtooth"); W.kette(g); } },
+    { id: "hh-leier", gruppe: "hiphop", name: "Leier (Tonhöhe schwankt)", ersetzt: true, bau(W) {
+      const d = W.delay(0.03); W.lfo(1 + W.m * 3, 0.004 * (0.3 + W.m), d.delayTime); W.kette(d); } },
+    { id: "hh-presse", gruppe: "hiphop", name: "Boom-Bap-Presse (Kompressor)", ersetzt: true, bau(W) {
+      const k = W.neu(W.c.createDynamicsCompressor());
+      k.threshold.value = -24 - W.m * 16; k.ratio.value = 8 + W.m * 12;
+      if (k.attack) k.attack.value = 0.003; if (k.release) k.release.value = 0.15;
+      W.kette(k, W.gain(2 + W.m * 2), W.shaper(sat(1.2))); } },
+    { id: "hh-breite", gruppe: "hiphop", name: "Stereo-Breite", ersetzt: true, bau(W) {
+      const pl = W.pan(-0.9), pr = W.pan(0.9), d = W.delay(0.012 + W.m * 0.015);
+      W.ein.connect(pl); pl.connect(W.aus); W.ein.connect(d); d.connect(pr); pr.connect(W.aus); } },
+    { id: "hh-rueckhall", gruppe: "hiphop", name: "Rückwärts-Hall (schwillt an)", bau(W) {
+      const imp = W.impuls(0.8 + W.m * 1.5, 2, 0);
+      for (let k = 0; k < imp.numberOfChannels; k++) imp.getChannelData(k).reverse();
+      W.kette(W.conv(imp), W.gain(0.8)); } },
+    // --- Hard Techno
+    { id: "ht-rumble", gruppe: "techno", name: "Rumble (Bass-Grollen)", bau(W) {
+      W.kette(W.conv(W.impuls(1.5 + W.m * 2, 1.5, 0)), W.filter("lowpass", 180, 1), W.gain(2), W.shaper(sat(4)), W.filter("highpass", 30, 0.7), W.gain(1.4)); } },
+    { id: "ht-zerre", gruppe: "techno", name: "Hart-Verzerrer", ersetzt: true, bau(W) {
+      W.kette(W.filter("highpass", 40, 0.7), W.shaper(sat(8 + W.m * 40)), W.filter("lowpass", 7000, 0.7), W.gain(0.6)); } },
+    { id: "ht-clipper", gruppe: "techno", name: "Hard-Clipper", ersetzt: true, bau(W) {
+      W.kette(W.gain(1 + W.m * 6), W.shaper((x) => x), W.gain(0.75)); } },
+    { id: "ht-industrie", gruppe: "techno", name: "Industrie-Hall (metallisch)", bau(W) {
+      const imp = W.impuls(1 + W.m * 2, 2, 0), abst = Math.round(W.c.sampleRate * 0.0037);
+      for (let k = 0; k < imp.numberOfChannels; k++) { const dd = imp.getChannelData(k); for (let i = 0; i < dd.length; i += abst) dd[i] += 0.8 * (1 - i / dd.length); }
+      W.kette(W.conv(imp), W.filter("highpass", 200, 0.7), W.gain(0.7)); } },
+    { id: "ht-echo", gruppe: "techno", name: "Techno-Echo (angezerrt)", takt: true, bau(W) {
+      const d = W.delay(Math.min(1.9, W.schlag)), fb = W.gain(0.4 + W.m * 0.45), ws = W.shaper(sat(2)), hp = W.filter("highpass", 250, 0.7);
+      W.ein.connect(d); d.connect(hp); hp.connect(ws); ws.connect(fb); fb.connect(d); hp.connect(W.aus); } },
+    { id: "ht-gate", gruppe: "techno", name: "Trance-Gate (1/16)", ersetzt: true, bau(W) {
+      const g = W.gain(1 - W.m * 0.5); W.lfo(W.bpm / 15, W.m * 0.5, g.gain, "square"); W.kette(g); } },
+    { id: "ht-pumpen", gruppe: "techno", name: "Pumpen (Sidechain)", ersetzt: true, bau(W) {
+      const g = W.gain(1 - W.m * 0.45); W.lfo(W.bpm / 60, W.m * 0.45, g.gain, "sawtooth"); W.kette(g); } },
+    { id: "ht-acid", gruppe: "techno", name: "Acid-Resonanz (wandert)", ersetzt: true, bau(W) {
+      const lp = W.filter("lowpass", 900, 10 + W.m * 8); W.lfo(W.bpm / 240, 700, lp.frequency);
+      W.kette(lp, W.shaper(sat(2)), W.gain(0.8)); } },
+    { id: "ht-schredder", gruppe: "techno", name: "Schredder", ersetzt: true, bau(W) {
+      W.kette(W.shaper(quant(Math.round(16 - W.m * 12), 4)), W.filter("highpass", 200, 0.7), W.gain(0.6)); } },
+    { id: "ht-kamm", gruppe: "techno", name: "Metall-Kamm", ersetzt: true, bau(W) {
+      const d = W.delay(0.004 - W.m * 0.0025), fb = W.gain(Math.min(0.93, 0.8 + W.m * 0.12)), nach = W.gain(0.4);
+      W.ein.connect(d); d.connect(fb); fb.connect(d); d.connect(nach); nach.connect(W.aus); } },
+    { id: "ht-tunnel", gruppe: "techno", name: "Tunnel-Hall (lang, dunkel)", bau(W) {
+      W.kette(W.delay(0.08), W.conv(W.impuls(3 + W.m * 3, 2, 0)), W.filter("lowpass", 1200, 0.7), W.gain(1.3)); } },
+    { id: "ht-halle", gruppe: "techno", name: "Lagerhalle", bau(W) {
+      W.kette(W.conv(W.impuls(2 + W.m * 2.5, 1.8, 14)), W.filter("highpass", 120, 0.7), W.filter("lowpass", 6000, 0.7)); } },
+    { id: "ht-laser", gruppe: "techno", name: "Laser-Flanger", ersetzt: true, bau(W) {
+      const d = W.delay(0.003), fb = W.gain(Math.min(0.94, 0.85 + W.m * 0.09)); W.lfo(2 + W.m * 4, 0.0025, d.delayTime);
+      W.ein.connect(d); d.connect(fb); fb.connect(d); d.connect(W.aus); } },
+    { id: "ht-stotter", gruppe: "techno", name: "Stotter-Echo (1/32)", bau(W) {
+      const d = W.delay(60 / W.bpm / 8), fb = W.gain(0.6 + W.m * 0.3);
+      W.ein.connect(d); d.connect(fb); fb.connect(d); d.connect(W.aus); } },
+    { id: "ht-alarm", gruppe: "techno", name: "Sirenen-Ringmod", ersetzt: true, bau(W) {
+      const g = W.gain(0), traeger = W.lfo(400, 1, g.gain); W.lfo(0.5 + W.m * 2, 300, traeger.frequency); W.kette(g); } }
+  ];
+  const PAKET_FX_MAP = new Map(PAKET_FX.map((x) => [x.id, x]));
+  PAKET_FX.forEach((x) => { FX_ARTEN.push(x.id); if (x.ersetzt) ERSETZT_ORIGINAL.add(x.id); });
+  const taktFx = (art) => ["delay", "pingpong", "bandecho", "tremolo", "autowah"].includes(art) || !!(PAKET_FX_MAP.get(art) || {}).takt;
+
+  // ------------------------------------------------ Hip-Hop- und Hard-Techno-Filter (je 15)
+  // F = Werkzeugkasten (siehe filterKette); jeder Filter gibt sein letztes Glied zurück
+  const formanten = { u: [300, 870, 2240], o: [450, 800, 2830], a: [800, 1150, 2900], e: [530, 1840, 2480], i: [270, 2290, 3010] };
+  const PAKET_FILTER = [
+    // --- Hip-Hop
+    { id: "hh-lofi", gruppe: "hiphop", name: "Lo-Fi (Band)", bau: (F) => F.kette([F.bq("highpass", 250, 0.7), F.bq("lowpass", 2000 + F.part.cutoff * 4000, 0.8 + F.part.reso * 3), F.aus(1.4)]) },
+    { id: "hh-808", gruppe: "hiphop", name: "808-Wärme", bau: (F) => F.kette([F.bq("lowshelf", 90, 0.7, 4 + F.part.reso * 10), F.bq("lowpass", 5000, 0.7)]) },
+    { id: "hh-punch", gruppe: "hiphop", name: "Boom-Bap-Punch", bau: (F) => F.kette([F.bq("peaking", 100, 1.2, 4 + F.part.reso * 6), F.bq("peaking", 2500, 1.5, 3 + F.part.reso * 6)]) },
+    { id: "hh-nebenan", gruppe: "hiphop", name: "Party nebenan (durch die Wand)", bau: (F) => { const fr = 350 + F.part.cutoff * 300; return F.kette([F.bq("lowpass", fr, 0.7 + F.part.reso * 2), F.bq("lowpass", fr, 0.7), F.aus(1.8)]); } },
+    { id: "hh-radio", gruppe: "hiphop", name: "Altes Radio", bau: (F) => F.kette([F.bq("highpass", 300, 0.7), F.bq("bandpass", Math.max(700, Math.min(2500, F.fq)), 1.2), F.aus(2.2)]) },
+    { id: "hh-megafon", gruppe: "hiphop", name: "Megafon", bau: (F) => F.kette([F.bq("highpass", 600, 0.7), F.bq("lowpass", 2600, 0.7), F.bq("peaking", 1500, 1.2, 8 + F.part.reso * 8)]) },
+    { id: "hh-glanz", gruppe: "hiphop", name: "Glanz (Luft oben)", bau: (F) => F.kette([F.bq("highshelf", 9000, 0.7, 4 + F.part.reso * 10)]) },
+    { id: "hh-wasser", gruppe: "hiphop", name: "Unterwasser", bau: (F) => F.kette([F.bq("lowpass", 500, 4 + F.part.reso * 8), F.aus(1.2)]) },
+    { id: "hh-nasal", gruppe: "hiphop", name: "Nasal", bau: (F) => F.kette([F.bq("peaking", 1100, 4, 10 + F.part.reso * 6)]) },
+    { id: "hh-scoop", gruppe: "hiphop", name: "Mitten raus (Scoop)", bau: (F) => F.kette([F.bq("lowshelf", 200, 0.7, 5), F.bq("peaking", 900, 0.6, -10 - F.part.reso * 6), F.bq("highshelf", 5000, 0.7, 5)]) },
+    { id: "hh-wahzu", gruppe: "hiphop", name: "Wah (geht zu)", bau: (F) => {
+      const q = 2 + F.part.reso * 6, start = Math.min(12000, Math.max(800, F.fq)), b = F.bq("bandpass", start, q);
+      b.frequency.setValueAtTime(start, F.zeit); b.frequency.exponentialRampToValueAtTime(Math.max(200, start * 0.12), F.ende);
+      return F.kette([b, F.aus(1.2 * Math.sqrt(q) + 0.6)]); } },
+    { id: "hh-talkbox", gruppe: "hiphop", name: "Talkbox „U → A“", bau: (F) => F.formant("u", "a") },
+    { id: "hh-vokal-o", gruppe: "hiphop", name: "Vokal „O“", bau: (F) => F.formant("o") },
+    { id: "hh-vokal-e", gruppe: "hiphop", name: "Vokal „E“", bau: (F) => F.formant("e") },
+    { id: "hh-vokal-i", gruppe: "hiphop", name: "Vokal „I“", bau: (F) => F.formant("i") },
+    // --- Hard Techno
+    { id: "ht-acid", gruppe: "techno", name: "Acid (Hüllkurve)", bau: (F) => {
+      const lp = F.bq("lowpass", 1000, 6 + F.part.reso * 14), basis = Math.max(150, F.fq * 0.5);
+      lp.frequency.setValueAtTime(Math.min(16000, Math.max(600, F.fq) * 4), F.zeit);
+      lp.frequency.exponentialRampToValueAtTime(basis, F.zeit + Math.max(0.04, Math.min(F.len, 0.25)));
+      return F.kette([lp]); } },
+    { id: "ht-acid-auf", gruppe: "techno", name: "Acid (geht auf)", bau: (F) => {
+      const lp = F.bq("lowpass", 150, 6 + F.part.reso * 14);
+      lp.frequency.setValueAtTime(150, F.zeit); lp.frequency.exponentialRampToValueAtTime(Math.min(16000, Math.max(800, F.fq * 2)), F.ende);
+      return F.kette([lp]); } },
+    { id: "ht-bassraus", gruppe: "techno", name: "Bass raus (Hochpass steil)", bau: (F) => { const fr = 150 + F.part.cutoff * 250; return F.kette([F.bq("highpass", fr, 0.7), F.bq("highpass", fr, 0.7), F.aus(1.3)]); } },
+    { id: "ht-sub", gruppe: "techno", name: "Sub-Boost", bau: (F) => F.kette([F.bq("highpass", 25, 0.7), F.bq("lowshelf", 60, 0.7, 6 + F.part.reso * 10)]) },
+    { id: "ht-klick", gruppe: "techno", name: "Kick-Klick", bau: (F) => F.kette([F.bq("peaking", 60, 1, 3 + F.part.reso * 4), F.bq("peaking", 3500, 1.5, 6 + F.part.reso * 8)]) },
+    { id: "ht-metall", gruppe: "techno", name: "Metall-Resonanz", bau: (F) => {
+      const g = Math.max(200, Math.min(3000, F.fq));
+      return F.kette([1, 2.76, 5.4].map((x) => F.bq("peaking", g * x, 15, 10 + F.part.reso * 8)).concat([F.aus(0.6)])); } },
+    { id: "ht-kreischen", gruppe: "techno", name: "Kreischen", bau: (F) => F.kette([F.bq("highpass", 400, 0.7), F.bq("peaking", 2500, 3, 12 + F.part.reso * 6), F.aus(0.7)]) },
+    { id: "ht-dunkel", gruppe: "techno", name: "Dunkel (Keller-Club)", bau: (F) => { const fr = 300 + F.part.cutoff * 900; return F.kette([F.bq("lowpass", fr, 0.7), F.bq("lowpass", fr, 0.7), F.bq("lowshelf", 120, 0.7, 4), F.aus(1.3)]); } },
+    { id: "ht-zischen", gruppe: "techno", name: "Zischen (nur Höhen)", bau: (F) => F.kette([F.bq("highpass", 5000, 0.7), F.bq("highpass", 5000, 0.7), F.bq("highshelf", 8000, 0.7, 6), F.aus(2)]) },
+    { id: "ht-riser", gruppe: "techno", name: "Riser (Hochpass geht auf)", bau: (F) => {
+      const hp = F.bq("highpass", 30, 0.7 + F.part.reso * 6);
+      hp.frequency.setValueAtTime(30, F.zeit); hp.frequency.exponentialRampToValueAtTime(Math.min(6000, Math.max(800, F.fq)), F.ende);
+      return F.kette([hp]); } },
+    { id: "ht-stotter", gruppe: "techno", name: "Filter-Stotter (1/16)", bau: (F) => {
+      const basis = Math.max(300, F.fq), lp = F.bq("lowpass", basis * 0.55, 1 + F.part.reso * 8);
+      F.lfo(F.bpm / 15, basis * 0.45, lp.frequency, "square");
+      return F.kette([lp]); } },
+    { id: "ht-wobble", gruppe: "techno", name: "Wobble (1/8)", bau: (F) => {
+      const mitte = Math.max(400, F.fq) * 0.5, lp = F.bq("lowpass", mitte, 2 + F.part.reso * 10);
+      F.lfo(F.bpm / 30, mitte * 0.8, lp.frequency, "sine");
+      return F.kette([lp]); } },
+    { id: "ht-kamm", gruppe: "techno", name: "Kammfilter (Ton-Resonanz)", bau: (F) => {
+      const c = F.c, d = c.createDelay(0.05), fb = c.createGain(), summe = c.createGain();
+      d.delayTime.value = 1 / Math.max(80, Math.min(4000, F.fq)); fb.gain.value = 0.6 + F.part.reso * 0.35; summe.gain.value = 0.6;
+      F.quelle.connect(summe); F.quelle.connect(d); d.connect(fb); fb.connect(d); d.connect(summe);
+      return summe; } },
+    { id: "ht-kerbe", gruppe: "techno", name: "Kerben-Sweep", bau: (F) => {
+      const n = F.bq("notch", 200, 1 + F.part.reso * 6);
+      n.frequency.setValueAtTime(200, F.zeit); n.frequency.exponentialRampToValueAtTime(8000, F.ende);
+      return F.kette([n]); } },
+    { id: "ht-doppel", gruppe: "techno", name: "Doppel-Band", bau: (F) => {
+      const c = F.c, g = Math.max(150, Math.min(4000, F.fq)), q = 2 + F.part.reso * 6, summe = c.createGain();
+      summe.gain.value = 1.2 * Math.sqrt(q);
+      [g, g * 3].forEach((fr) => { const b = F.bq("bandpass", fr, q); F.quelle.connect(b); b.connect(summe); });
+      return summe; } }
+  ];
+  const PAKET_FILTER_MAP = new Map(PAKET_FILTER.map((x) => [x.id, x]));
+  PAKET_FILTER.forEach((x) => FILTER_ARTEN.push(x.id));
+
   // ===================================================================== Patterns
   const FX_ZEITEN = ["1/16", "1/8T", "1/8", "3/16", "1/4"];
   const PAD_FX_PLAETZE = 3;
@@ -1111,6 +1273,20 @@
       const conv = neu(c.createConvolver());
       conv.buffer = raumImpuls(c, 0.3 + m * 0.6, 2.5, 10);
       ein.connect(conv); conv.connect(aus);
+    } else if (PAKET_FX_MAP.has(fx.art)) {
+      const W = {
+        c, ein, aus, m, schlag, bpm, neu,
+        gain: (v) => { const g = neu(c.createGain()); g.gain.value = v; return g; },
+        delay: (t) => { const d = neu(c.createDelay(2)); d.delayTime.value = Math.max(0.0005, Math.min(1.9, t)); return d; },
+        filter: (typ, fr, q, g = 0) => { const x = neu(c.createBiquadFilter()); x.type = typ; x.frequency.value = fr; x.Q.value = q; x.gain.value = g; return x; },
+        shaper: (fn) => { const w = neu(c.createWaveShaper()), k = new Float32Array(2048); for (let i = 0; i < 2048; i++) k[i] = fn(i / 1023.5 - 1); w.curve = k; return w; },
+        conv: (buf) => { const x = neu(c.createConvolver()); x.buffer = buf; return x; },
+        pan: (v) => { const p = neu(c.createStereoPanner()); p.pan.value = v; return p; },
+        impuls: (sek, form, refl) => raumImpuls(c, sek, form, refl),
+        lfo: (rate, tiefe, ziel, typ) => schwinger(b, rate, tiefe, ziel, typ),
+        kette: (...glieder) => { glieder.reduce((v, n) => { v.connect(n); return n; }, ein).connect(aus); }
+      };
+      PAKET_FX_MAP.get(fx.art).bau(W);
     } else if (fx.art === "kathedrale") {
       const vor = neu(c.createDelay(0.2)); vor.delayTime.value = 0.05;
       const conv = neu(c.createConvolver());
@@ -1199,7 +1375,33 @@
         });
         return summe;
       }
-      default: return quelle;
+      default: {
+        const pf = PAKET_FILTER_MAP.get(part.filter);
+        if (!pf) return quelle;
+        const bpm = aktPattern().bpm;
+        const F = {
+          c, part, quelle, zeit, len, fq, bpm, kette, ende: zeit + Math.max(0.05, len * 0.85),
+          bq: biquad, aus: ausgleich,
+          lfo: (rate, tiefe, ziel, typ) => {
+            const o = c.createOscillator(), g = c.createGain();
+            o.type = typ; o.frequency.value = rate; g.gain.value = tiefe;
+            o.connect(g); g.connect(ziel); o.start(zeit); o.stop(zeit + len + 0.1);
+          },
+          // Vokal-Filter: drei Resonanzen; mit "nach" wandert der Vokal während des Sounds
+          formant: (von, nach) => {
+            const faktor = Math.pow(2, (part.cutoff - 0.5) * 2), vq = 4 + part.reso * 8, summe = c.createGain();
+            summe.gain.value = 1.3 * Math.sqrt(vq);
+            formanten[von].forEach((fr, k) => {
+              const bp = biquad("bandpass", fr * faktor, vq), g = c.createGain();
+              g.gain.value = [1, 0.5, 0.25][k];
+              if (nach) { bp.frequency.setValueAtTime(fr * faktor, zeit); bp.frequency.exponentialRampToValueAtTime(formanten[nach][k] * faktor, zeit + Math.max(0.05, len * 0.7)); }
+              quelle.connect(bp); bp.connect(g); g.connect(summe);
+            });
+            return summe;
+          }
+        };
+        return pf.bau(F);
+      }
     }
   }
 
@@ -2295,7 +2497,7 @@
     $("pw-padfx-titel2").textContent = "Effekt " + (fxPlatz + 1);
     $("pw-padfx").value = fx.art;
     $("pw-padfx-zeit").value = fx.zeit;
-    $("pw-padfx-zeit").disabled = !["delay", "pingpong", "bandecho", "tremolo", "autowah"].includes(fx.art);
+    $("pw-padfx-zeit").disabled = !taktFx(fx.art);
     $("pw-padfx-menge").value = fx.menge;
     $("pw-padfx-mix").value = fx.mix;
     $("pw-padfx-menge-wert").textContent = Math.round(fx.menge * 100) + "%";
@@ -2334,7 +2536,7 @@
     const p = aktPattern();
     $("pw-fx").value = p.fx.art;
     $("pw-fx-zeit").value = p.fx.zeit;
-    $("pw-fx-zeit").disabled = !["delay", "pingpong", "bandecho", "tremolo", "autowah"].includes(p.fx.art);
+    $("pw-fx-zeit").disabled = !taktFx(p.fx.art);
     $("pw-fx-menge").value = p.fx.menge;
     $("pw-fx-menge-wert").textContent = Math.round(p.fx.menge * 100) + "%";
     $("pw-laut").value = daten.laut;
@@ -2539,6 +2741,16 @@
   });
   seite.querySelectorAll(".pw-fplatz").forEach((b) => b.addEventListener("click", () => { filterPlatz = Number(b.dataset.platz); renderPart(); }));
   // Pad-Effekte
+  const optGruppe = (sel, titel, liste) => {
+    const g = document.createElement("optgroup");
+    g.label = titel;
+    liste.forEach((x) => { const o = document.createElement("option"); o.value = x.id; o.textContent = x.name; g.appendChild(o); });
+    sel.appendChild(g);
+  };
+  optGruppe($("pw-fx"), "Hip-Hop", PAKET_FX.filter((x) => x.gruppe === "hiphop"));
+  optGruppe($("pw-fx"), "Hard Techno", PAKET_FX.filter((x) => x.gruppe === "techno"));
+  optGruppe($("pw-filter"), "Hip-Hop", PAKET_FILTER.filter((x) => x.gruppe === "hiphop"));
+  optGruppe($("pw-filter"), "Hard Techno", PAKET_FILTER.filter((x) => x.gruppe === "techno"));
   $("pw-padfx").innerHTML = $("pw-fx").innerHTML;
   $("pw-padfx-zeit").innerHTML = $("pw-fx-zeit").innerHTML;
   const padFxJetzt = () => aktPattern().parts[gewaehlt].padFx[fxPlatz];
