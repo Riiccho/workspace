@@ -169,14 +169,14 @@
     { id: "sub", name: "808-Bass (C)", art: "ton", dauer: 1.8, bau(c, d) {
       osz(c, "sine", hz(36), saett(c, 2.2, huelle(c, d, 0, 0.9, 1.6, 0.004)), 0, 1.8);
     } },
-    { id: "stab", name: "Akkord (Cm)", art: "ton", dauer: 0.6, bau(c, d) { akkord(c, d, [48, 51, 55, 60], "sawtooth", 0.25, 0.5, 0.003, 2400, 600); } },
+    { id: "stab", name: "Akkord (Cm)", art: "ton", dauer: 0.6, akkord: [48, 51, 55, 60], bau(c, d, n = [48, 51, 55, 60]) { akkord(c, d, n, "sawtooth", 0.25, 0.5, 0.003, 2400, 600); } },
     { id: "pluck", name: "Zupfen (C)", art: "ton", dauer: 0.5, bau(c, d) {
       const f = filt(c, "lowpass", 3000, 2, huelle(c, d, 0, 0.6, 0.45));
       f.frequency.exponentialRampToValueAtTime(300, 0.3);
       osz(c, "triangle", hz(60), f, 0, 0.5);
       osz(c, "sawtooth", hz(60), f, 0, 0.5);
     } },
-    { id: "pad", name: "Fläche (Cm)", art: "ton", dauer: 2.4, bau(c, d) { akkord(c, d, [48, 51, 55, 58], "sawtooth", 0.14, 1.7, 0.6, 1500); } },
+    { id: "pad", name: "Fläche (Cm)", art: "ton", dauer: 2.4, akkord: [48, 51, 55, 58], bau(c, d, n = [48, 51, 55, 58]) { akkord(c, d, n, "sawtooth", 0.14, 1.7, 0.6, 1500); } },
     { id: "lead", name: "Lead (C)", art: "ton", dauer: 0.9, bau(c, d) {
       const o = osz(c, "square", hz(60), filt(c, "lowpass", 2500, 1, huelle(c, d, 0, 0.35, 0.8, 0.01)), 0, 0.9);
       const lfo = osz(c, "sine", 5.5, c.createGain(), 0, 0.9);
@@ -344,15 +344,15 @@
         osz(c, "sine", hz(m), lg, 0, 1.1);
       });
     } },
-    { id: "epiano", name: "E-Piano (Cmaj7)", art: "ton", dauer: 1.6, bau(c, d) {
-      [48, 52, 55, 59].forEach((m, k) => {
+    { id: "epiano", name: "E-Piano (Cmaj7)", art: "ton", dauer: 1.6, akkord: [48, 52, 55, 59], bau(c, d, n = [48, 52, 55, 59]) {
+      n.forEach((m, k) => {
         const t = k * 0.012;
         osz(c, "sine", hz(m), huelle(c, d, t, 0.2, 1.4, 0.005), t, 1.5);
         osz(c, "triangle", hz(m + 12), huelle(c, d, t, 0.05, 0.4, 0.003), t, 0.5);
       });
     } },
-    { id: "streicher", name: "Streicher (Cm)", art: "ton", dauer: 2.4, bau(c, d) { akkord(c, d, [48, 51, 55, 60], "sawtooth", 0.12, 1.8, 0.45, 2000); } },
-    { id: "blaeser", name: "Bläser (C)", art: "ton", dauer: 0.65, bau(c, d) { akkord(c, d, [48, 52, 55, 60], "sawtooth", 0.18, 0.55, 0.03, 800, 2200); } },
+    { id: "streicher", name: "Streicher (Cm)", art: "ton", dauer: 2.4, akkord: [48, 51, 55, 60], bau(c, d, n = [48, 51, 55, 60]) { akkord(c, d, n, "sawtooth", 0.12, 1.8, 0.45, 2000); } },
+    { id: "blaeser", name: "Bläser (C)", art: "ton", dauer: 0.65, akkord: [48, 52, 55, 60], bau(c, d, n = [48, 52, 55, 60]) { akkord(c, d, n, "sawtooth", 0.18, 0.55, 0.03, 800, 2200); } },
     { id: "marimba", name: "Marimba (C)", art: "ton", dauer: 0.6, bau(c, d) {
       osz(c, "sine", hz(60), huelle(c, d, 0, 0.7, 0.5, 0.002), 0, 0.6);
       osz(c, "sine", hz(60) * 4, huelle(c, d, 0, 0.2, 0.08, 0.001), 0, 0.1);
@@ -393,6 +393,37 @@
   // Sound-Pakete (70 Hip-Hop, 70 Hard Techno) aus sampler-pakete.js – werden erst bei Bedarf gebaut
   if (typeof window.padWerkPakete === "function") {
     try { EINGEBAUT.push(...window.padWerkPakete({ osz, huelle, rauschen, filt, saett, lfo, hz, akkord, metall })); } catch (e) { /* ohne Pakete weiter */ }
+  }
+
+  // Akkord wählen: Akkord-Sounds (mit Feld "akkord") lassen sich auf jeden Akkord umstellen, z. B. A7.
+  // part.akkord = "" (wie im Original) oder "Grundton/Art", z. B. "9/7" = A7 (Grundton 0 = C … 11 = H).
+  const AKKORD_ARTEN = [
+    ["", "Dur", [0, 4, 7, 12]], ["m", "Moll", [0, 3, 7, 12]], ["7", "7", [0, 4, 7, 10]], ["maj7", "maj7", [0, 4, 7, 11]],
+    ["m7", "m7", [0, 3, 7, 10]], ["6", "6", [0, 4, 7, 9]], ["m6", "m6", [0, 3, 7, 9]], ["sus2", "sus2", [0, 2, 7, 12]],
+    ["sus4", "sus4", [0, 5, 7, 12]], ["dim7", "dim7 (vermindert)", [0, 3, 6, 9]], ["+", "+ (übermäßig)", [0, 4, 8, 12]],
+    ["9", "9", [0, 4, 7, 10, 14]], ["maj9", "maj9", [0, 4, 7, 11, 14]], ["m9", "m9", [0, 3, 7, 10, 14]], ["add9", "add9", [0, 4, 7, 14]],
+    ["5", "5 (Powerchord)", [0, 7, 12]]
+  ];
+  const AKKORD_MUSTER = /^(1[01]|[0-9])\/(m|7|maj7|m7|6|m6|sus2|sus4|dim7|\+|9|maj9|m9|add9|5)?$/;
+  const istAkkordSound = (id) => { const s = EINGEBAUT.find((x) => x.id === id); return !!(s && s.akkord); };
+  function akkordTeile(wahl) {
+    const [ton, art] = wahl.split("/");
+    return { ton: Number(ton), art: AKKORD_ARTEN.find((a) => a[0] === art) };
+  }
+  const akkordName = (wahl) => { const { ton, art } = akkordTeile(wahl); return NOTEN[ton] + art[0]; };
+  const originalAkkord = (s) => { const m = s.name.match(/\(([^)]+)\)\s*$/); return m ? m[1] : s.name.split(" ").pop(); };
+  // Puffer-Name eines Parts: mit eigenem Akkord "stab@9/7", sonst einfach die Sample-Id
+  const pufferId = (part) => (part.akkord && istAkkordSound(part.sample) ? part.sample + "@" + part.akkord : part.sample);
+  const partName = (part) => sampleName(part.sample) + (pufferId(part) !== part.sample ? " → " + akkordName(part.akkord) : "");
+  // Sound mit anderem Akkord bauen (gleiche Lage wie das Original)
+  function akkordPufferBauen(id) {
+    const [basis, wahl] = id.split("@");
+    const s = EINGEBAUT.find((x) => x.id === basis);
+    if (!s || !s.akkord || !AKKORD_MUSTER.test(wahl || "")) return Promise.reject(new Error("kein Akkord-Sound"));
+    const { ton, art } = akkordTeile(wahl);
+    const grund = Math.floor(Math.min(...s.akkord) / 12) * 12 + ton;
+    const noten = art[2].map((x) => grund + x);
+    return soundBauen({ id, dauer: s.dauer, bau: (c, d) => s.bau(c, d, noten) });
   }
 
   // Bei diesen Effekten macht „nur Effekt“ Sinn (Effekt-Anteil über 50 % = Original leiser).
@@ -494,7 +525,8 @@
       padFx: Array.from({ length: PAD_FX_PLAETZE }, (_, k) => normPadFx(Array.isArray(p.padFx) ? p.padFx[k] : null)),
       mute: p.mute === true, gruppe: ["", "A", "B"].includes(p.gruppe) ? p.gruppe : d.gruppe,
       steps: typeof p.steps === "string" && /^[.xX]{64}$/.test(p.steps) ? p.steps : d.steps,
-      toene: typeof p.toene === "string" && p.toene.length === MAX_STEPS ? p.toene : ""
+      toene: typeof p.toene === "string" && p.toene.length === MAX_STEPS ? p.toene : "",
+      akkord: typeof p.akkord === "string" && AKKORD_MUSTER.test(p.akkord) ? p.akkord : ""
     };
   }
   function normPattern(p) {
@@ -591,6 +623,10 @@
     daten.pattern.forEach((p) => p.parts.forEach((pt) => genutzt.add(pt.sample)));
     await Promise.all(EINGEBAUT.filter((s) => !s.paket).map(soundBauen));
     await Promise.all(EINGEBAUT.filter((s) => s.paket && genutzt.has(s.id)).map((s) => soundBauen(s).catch(() => {})));
+    // eigene Akkorde, die in einem Pattern eingestellt sind
+    const akkordIds = new Set();
+    daten.pattern.forEach((p) => p.parts.forEach((pt) => { const id = pufferId(pt); if (id !== pt.sample) akkordIds.add(id); }));
+    await Promise.all([...akkordIds].map((id) => akkordPufferBauen(id).catch(() => {})));
     // … den Rest der Sound-Pakete nach und nach im Hintergrund
     const rest = EINGEBAUT.filter((s) => s.paket && !puffer.has(s.id));
     (async () => {
@@ -883,14 +919,14 @@
     const key = `${id}|${rueckwaerts ? "r" : "v"}|${faktor}`;
     if (!dehnCache.has(key)) {
       if (dehnCache.size > 40) dehnCache.delete(dehnCache.keys().next().value);
-      dehnCache.set(key, dehnen(quelle, faktor, sampleInfo(id)?.art === "ton"));
+      dehnCache.set(key, dehnen(quelle, faktor, sampleInfo(id.split("@")[0])?.art === "ton"));
     }
     return dehnCache.get(key);
   }
   // vorab berechnen, damit es beim Abspielen nicht hakt
   function dehnenVorbereiten() {
     if (!ctx || !soundsFertig) return;
-    aktPattern().parts.forEach((p) => { if (p.decay > 1.005) gedehnterPuffer(p.sample, p.reverse, dehnFaktor(p.decay)); });
+    aktPattern().parts.forEach((p) => { if (p.decay > 1.005) gedehnterPuffer(pufferId(p), p.reverse, dehnFaktor(p.decay)); });
   }
 
   // Übersteuern: über 100 % wird das Signal weich abgeschnitten (klingt verzerrt und druckvoll)
@@ -1209,11 +1245,13 @@
   // Spielt einen Part. velocity 0..1, ton = Halbtöne zusätzlich zur Tonhöhe des Parts.
   function stimme(b, part, zeit, velocity, ton) {
     const gedehnt = part.decay > 1.005;
-    const buf = gedehnt ? gedehnterPuffer(part.sample, part.reverse, dehnFaktor(part.decay)) : holePuffer(part.sample, part.reverse);
+    const pid = pufferId(part);
+    const buf = gedehnt ? gedehnterPuffer(pid, part.reverse, dehnFaktor(part.decay)) : holePuffer(pid, part.reverse);
     if (!buf) {
-      // Paket-Sound noch nicht gebaut: jetzt bauen, ab dem nächsten Schlag ist er da
+      // Paket-Sound oder eigener Akkord noch nicht gebaut: jetzt bauen, ab dem nächsten Schlag ist er da
       const s = EINGEBAUT.find((x) => x.id === part.sample);
-      if (s && s.paket) soundBauen(s).catch(() => {});
+      if (pid !== part.sample) akkordPufferBauen(pid).catch(() => {});
+      else if (s && s.paket) soundBauen(s).catch(() => {});
       return;
     }
     const c = b.c;
@@ -1725,6 +1763,7 @@
       padding: 8px 10px; border: 2px solid #000; box-shadow: inset 0 0 14px rgba(255,160,40,.15); font-size: .9rem; line-height: 1.4;
       white-space: pre-wrap; min-height: 4.4em; overflow: hidden; text-shadow: 0 0 6px rgba(255,170,50,.5); margin: 0; }
     #sampler-screen .pw-reihe { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 8px 0; }
+    #sampler-screen #pw-akkord-zeile select { flex: 1 1 8em; width: auto; }
     #sampler-screen .pw-etikett { font-size: .68rem; letter-spacing: .12em; color: #8d96a1; text-transform: uppercase; margin-right: 2px; }
     #sampler-screen .pw-knopf { background: linear-gradient(#4a4f58, #353940); color: #e9edf2; border: 1px solid #111; border-radius: 8px;
       padding: 6px 10px; font: inherit; font-size: .82rem; font-weight: 700; cursor: pointer; min-height: 36px; min-width: 36px;
@@ -1850,6 +1889,9 @@
             <summary id="pw-part-titel">Part</summary>
             <div class="pw-regler">
               <label><span>Sample</span><select id="pw-sample" class="pw-feld"></select></label>
+              <div id="pw-akkord-zeile" class="pw-reihe pw-ganz" hidden><span class="pw-etikett">Akkord</span>
+                <select id="pw-akkord-ton" class="pw-feld" aria-label="Grundton des Akkords"></select>
+                <select id="pw-akkord-art" class="pw-feld" aria-label="Art des Akkords"></select></div>
               <label><span>Stopp-Gruppe</span><select id="pw-gruppe" class="pw-feld">
                 <option value="">keine</option><option value="A">A</option><option value="B">B</option></select></label>
               <label><span>Lautstärke <b class="pw-wert" data-wert="level"></b></span><input type="range" data-param="level" min="0" max="2" step="0.01"></label>
@@ -2000,7 +2042,7 @@
     const part = p.parts[gewaehlt];
     const warte = lauf.warte !== null ? ` → P${zwei(lauf.warte + 1)}` : "";
     const zeile1 = `P${zwei(daten.aktiv + 1)} ${p.name.padEnd(12)} ${lauf.spielt ? "▶" : "■"} ${p.bpm} BPM${lauf.rec.phase !== "aus" ? "  ●REC" : ""}${warte}`;
-    const zeile2 = `PAD ${zwei(gewaehlt + 1)} ${sampleName(part.sample).toUpperCase()}${modus === "tasten" ? `  TON ${notenName(letzterTon)}` : ""}${part.mute ? "  STUMM" : ""}${soloPart === gewaehlt ? "  SOLO" : ""}`;
+    const zeile2 = `PAD ${zwei(gewaehlt + 1)} ${partName(part).toUpperCase()}${modus === "tasten" ? `  TON ${notenName(letzterTon)}` : ""}${part.mute ? "  STUMM" : ""}${soloPart === gewaehlt ? "  SOLO" : ""}`;
     const zeile3 = (lauf.rec.phase !== "aus" && lauf.rec.text) || meldungText || `TAKT ${bearbeiteTakt + 1}/${p.laenge}  SWING ${Math.round(50 + p.swing * 50)}%`;
     $("pw-lcd").textContent = `${zeile1}\n${zeile2}\n${zeile3}`;
   }
@@ -2101,8 +2143,8 @@
       b.classList.toggle("pw-stumm", modus !== "tasten" && (part.mute || (soloPart !== null && soloPart !== k)));
       b.classList.toggle("pw-steps", modus !== "tasten" && /[xX]/.test(part.steps.slice(0, p.laenge * 16)));
       b.querySelector(".pw-nr").textContent = k + 1;
-      b.querySelector(".pw-name").textContent = modus === "tasten" ? notenName(k + 12 * oktave) : sampleName(part.sample);
-      b.setAttribute("aria-label", modus === "tasten" ? `Ton ${notenName(k + 12 * oktave)}` : `Pad ${k + 1}: ${sampleName(part.sample)}${part.mute ? " (stumm)" : ""}`);
+      b.querySelector(".pw-name").textContent = modus === "tasten" ? notenName(k + 12 * oktave) : partName(part);
+      b.setAttribute("aria-label", modus === "tasten" ? `Ton ${notenName(k + 12 * oktave)}` : `Pad ${k + 1}: ${partName(part)}${part.mute ? " (stumm)" : ""}`);
     });
     document.querySelectorAll("#sampler-screen .pw-modus").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.modus === modus)));
     $("pw-oktave").hidden = modus !== "tasten";
@@ -2147,7 +2189,7 @@
       b.setAttribute("aria-label", `Step ${s + 1}: ${z === "x" ? "an" : z === "X" ? "Akzent" : "aus"}${t ? ", Ton " + notenName(t) : ""}`);
       b.setAttribute("aria-pressed", String(z !== "."));
     });
-    $("pw-steps-titel").textContent = `Steps · Pad ${gewaehlt + 1} · ${sampleName(part.sample)}`;
+    $("pw-steps-titel").textContent = `Steps · Pad ${gewaehlt + 1} · ${partName(part)}`;
     const takte = $("pw-takte");
     takte.replaceChildren();
     if (p.laenge > 1) {
@@ -2180,9 +2222,28 @@
     }
   }
 
+  function renderAkkord(part) {
+    const s = EINGEBAUT.find((x) => x.id === part.sample);
+    const zeile = $("pw-akkord-zeile");
+    zeile.hidden = !(s && s.akkord);
+    if (zeile.hidden) return;
+    const tonWahl = $("pw-akkord-ton");
+    const artWahl = $("pw-akkord-art");
+    if (!tonWahl.options.length) {
+      tonWahl.append(new Option("", ""));
+      NOTEN.forEach((n, i) => tonWahl.append(new Option(n, String(i))));
+      AKKORD_ARTEN.forEach(([k, titel]) => artWahl.append(new Option(titel, k)));
+    }
+    tonWahl.options[0].textContent = "Original (" + originalAkkord(s) + ")";
+    const eigen = AKKORD_MUSTER.test(part.akkord);
+    tonWahl.value = eigen ? part.akkord.split("/")[0] : "";
+    artWahl.value = eigen ? part.akkord.split("/")[1] : "";
+    artWahl.disabled = !eigen;
+  }
+
   function renderPart() {
     const part = aktPattern().parts[gewaehlt];
-    $("pw-part-titel").textContent = `Part ${gewaehlt + 1}: ${sampleName(part.sample)}`;
+    $("pw-part-titel").textContent = `Part ${gewaehlt + 1}: ${partName(part)}`;
     const auswahl = $("pw-sample");
     auswahl.replaceChildren();
     const gruppe = (titel, liste) => {
@@ -2203,6 +2264,7 @@
     auswahl.prepend(leer);
     if (part.sample !== "" && !sampleInfo(part.sample)) { const o = document.createElement("option"); o.value = part.sample; o.textContent = "(fehlt)"; auswahl.appendChild(o); }
     auswahl.value = part.sample;
+    renderAkkord(part);
     $("pw-gruppe").value = part.gruppe;
     // Filter-Platz: dieselben Regler bearbeiten Filter 1, 2 oder 3
     const nr = filterPlatz === 0 ? "" : String(filterPlatz + 1);
@@ -2432,7 +2494,7 @@
     if (part.decay <= 1.005 || !ctx || !soundsFertig) return;
     meldung("Sound wird gedehnt …");
     setTimeout(() => {
-      gedehnterPuffer(part.sample, part.reverse, dehnFaktor(part.decay));
+      gedehnterPuffer(pufferId(part), part.reverse, dehnFaktor(part.decay));
       meldung(`Gedehnt auf ${String(dehnFaktor(part.decay)).replace(".", ",")}× (Tonhöhe bleibt gleich).`);
       if (!lauf.spielt) { weckeAudio(); stimme(bus, part, ctx.currentTime + 0.02, 1, 0); }
     }, 20);
@@ -2454,6 +2516,21 @@
       else anspielen();
     }
   });
+  function akkordGeaendert() {
+    const part = aktPattern().parts[gewaehlt];
+    const ton = $("pw-akkord-ton").value;
+    part.akkord = ton === "" ? "" : ton + "/" + $("pw-akkord-art").value;
+    speichern();
+    renderAlles();
+    if (!ctx || !soundsFertig) return;
+    const anspielen = () => { weckeAudio(); stimme(bus, part, ctx.currentTime + 0.01, 1, 0); };
+    const pid = pufferId(part);
+    if (pid !== part.sample && !puffer.has(pid)) akkordPufferBauen(pid).then(() => { anspielen(); setTimeout(dehnenVorbereiten, 0); }, () => meldung("Dieser Akkord ließ sich nicht bauen."));
+    else { anspielen(); setTimeout(dehnenVorbereiten, 0); }
+    if (part.akkord) meldung("Akkord: " + akkordName(part.akkord));
+  }
+  $("pw-akkord-ton").addEventListener("change", akkordGeaendert);
+  $("pw-akkord-art").addEventListener("change", akkordGeaendert);
   $("pw-gruppe").addEventListener("change", (e) => { aktPattern().parts[gewaehlt].gruppe = e.target.value; speichern(); });
   $("pw-filter").addEventListener("change", (e) => {
     aktPattern().parts[gewaehlt]["filter" + (filterPlatz === 0 ? "" : filterPlatz + 1)] = e.target.value;

@@ -7,7 +7,8 @@ window.padWerkPakete = function (w) {
   "use strict";
   const { osz, huelle, rauschen, filt, saett, lfo, hz, akkord } = w;
   const liste = [];
-  const neu = (paket, id, name, art, dauer, bau) => liste.push({ id: (paket === "hiphop" ? "hh-" : "ht-") + id, name, art, dauer, paket, bau });
+  // akkord = Noten des Original-Akkords: dann kann man im Pad-Werk einen anderen Akkord wählen (bau bekommt die Noten)
+  const neu = (paket, id, name, art, dauer, bau, akkord) => liste.push({ id: (paket === "hiphop" ? "hh-" : "ht-") + id, name, art, dauer, paket, bau, ...(akkord ? { akkord } : {}) });
 
   // ------------------------------------------------------------------ Bausteine
   function gain(c, wert, ziel) {
@@ -184,7 +185,7 @@ window.padWerkPakete = function (w) {
   }
 
   // ================================================================== HIP-HOP (70)
-  const H = (id, name, art, dauer, bau) => neu("hiphop", id, name, art, dauer, bau);
+  const H = (id, name, art, dauer, bau, akkord) => neu("hiphop", id, name, art, dauer, bau, akkord);
   // Kicks
   H("kick-dumpf", "Kick dumpf", "drum", 0.5, (c, d) => kick(c, d, { f0: 120, f1: 48, fall: 0.1, lang: 0.45, klick: 0.15, klickF: 1500 }));
   H("kick-knack", "Kick knackig", "drum", 0.35, (c, d) => kick(c, d, { f0: 180, f1: 52, fall: 0.06, lang: 0.3, klick: 0.5, klickF: 3500, drive: 1.5 }));
@@ -237,26 +238,26 @@ window.padWerkPakete = function (w) {
   H("bass-wobble", "Trap-Wobble-Bass (C)", "ton", 1.5, (c, d) => { const f = bass(c, d, { note: 36, wellen: [["sawtooth", 1, 1], ["square", 0.5, 0.6]], lang: 1.4, cut: 500, q: 6 }); lfo(c, 6, 400, f.frequency, 1.5); });
   H("bass-zupf", "Kontrabass gezupft (C)", "ton", 0.7, (c, d) => bass(c, d, { note: 36, wellen: [["triangle", 1, 1], ["sine", 1, 0.6]], lang: 0.6, angriff: 0.005, cut: 900, cutEnde: 400, glide: 0.5, glideZeit: 0.05 }));
   // Töne und Akkorde
-  H("rhodes-cm9", "E-Piano Cm9", "ton", 1.8, (c, d) => epiano(c, d, [48, 51, 55, 58, 62], 1.6, 0.18));
-  H("rhodes-fmaj7", "E-Piano Fmaj7", "ton", 1.8, (c, d) => epiano(c, d, [53, 57, 60, 64], 1.6, 0.2));
-  H("piano-lofi", "Lo-Fi-Klavier Am7", "ton", 1.6, (c, d) => {
+  H("rhodes-cm9", "E-Piano Cm9", "ton", 1.8, (c, d, n = [48, 51, 55, 58, 62]) => epiano(c, d, n, 1.6, 0.18), [48, 51, 55, 58, 62]);
+  H("rhodes-fmaj7", "E-Piano Fmaj7", "ton", 1.8, (c, d, n = [53, 57, 60, 64]) => epiano(c, d, n, 1.6, 0.2), [53, 57, 60, 64]);
+  H("piano-lofi", "Lo-Fi-Klavier Am7", "ton", 1.6, (c, d, n = [57, 60, 64, 67]) => {
     const ziel = crush(c, 24, filt(c, "lowpass", 3500, 0.7, d));
-    [57, 60, 64, 67].forEach((m, k) => {
+    n.forEach((m, k) => {
       const t = k * 0.01;
       osz(c, "triangle", hz(m), huelle(c, ziel, t, 0.2, 1.4, 0.003), t, 1.5);
       osz(c, "sine", hz(m) * 2, huelle(c, ziel, t, 0.08, 0.5, 0.002), t, 0.6);
       osz(c, "sine", hz(m) * 3, huelle(c, ziel, t, 0.04, 0.25, 0.002), t, 0.3);
     });
-  });
-  H("orgel-soul", "Soul-Orgel Dm7", "ton", 1.3, (c, d) => {
+  }, [57, 60, 64, 67]);
+  H("orgel-soul", "Soul-Orgel Dm7", "ton", 1.3, (c, d, n = [50, 53, 57, 60]) => {
     const g = huelle(c, d, 0, 0.12, 1.2, 0.02);
-    [50, 53, 57, 60].forEach((m) => [[1, 1], [2, 0.5], [3, 0.3]].forEach(([mal, l]) => {
+    n.forEach((m) => [[1, 1], [2, 0.5], [3, 0.3]].forEach(([mal, l]) => {
       const k = osz(c, "sine", hz(m) * mal, gain(c, l, g), 0, 1.3);
       lfo(c, 6.2, 8, k.detune, 1.3);
     }));
-  });
-  H("blaeser", "Bläser-Stab G", "ton", 0.5, (c, d) => akkord(c, d, [55, 59, 62, 67], "sawtooth", 0.18, 0.35, 0.02, 1200, 2600));
-  H("streicher-stab", "Streicher-Stab Cm", "ton", 0.65, (c, d) => akkord(c, d, [48, 55, 60, 63], "sawtooth", 0.15, 0.5, 0.01, 3000));
+  }, [50, 53, 57, 60]);
+  H("blaeser", "Bläser-Stab G", "ton", 0.5, (c, d, n = [55, 59, 62, 67]) => akkord(c, d, n, "sawtooth", 0.18, 0.35, 0.02, 1200, 2600), [55, 59, 62, 67]);
+  H("streicher-stab", "Streicher-Stab Cm", "ton", 0.65, (c, d, n = [48, 55, 60, 63]) => akkord(c, d, n, "sawtooth", 0.15, 0.5, 0.01, 3000), [48, 55, 60, 63]);
   H("glocke-trap", "Trap-Glocke (C)", "ton", 1.5, (c, d) => glocke(c, d, [hz(84), hz(84) * 2.4, hz(84) * 4.1], 1.4, 0.5));
   H("floete", "Flöte (C)", "ton", 1, (c, d) => {
     const env = huelle(c, d, 0, 0.4, 0.85, 0.06);
@@ -267,20 +268,20 @@ window.padWerkPakete = function (w) {
   H("pluck", "Synth-Pluck (C)", "ton", 0.4, (c, d) => bass(c, d, { note: 60, lang: 0.3, cut: 4000, cutEnde: 300, cutZeit: 0.15, laut: 0.5 }));
   H("kalimba", "Kalimba (C)", "ton", 0.9, (c, d) => { osz(c, "sine", hz(72), huelle(c, d, 0, 0.6, 0.8, 0.002), 0, 0.9); osz(c, "sine", hz(72) * 5.4, huelle(c, d, 0, 0.15, 0.06, 0.001), 0, 0.1); });
   H("vibraphon", "Vibraphon (G)", "ton", 1.6, (c, d) => { const trem = gain(c, 1, d); lfo(c, 5, 0.3, trem.gain, 1.6); glocke(c, trem, [hz(67), hz(67) * 4], 1.5, 0.5); });
-  H("chor", "Chor „Aah“ Cm", "ton", 1.6, (c, d) => {
+  H("chor", "Chor „Aah“ Cm", "ton", 1.6, (c, d, n = [60, 63, 67]) => {
     const ein = formant(c, huelle(c, d, 0, 0.3, 1.2, 0.2), [[730, 6, 1], [1090, 8, 0.5], [2440, 10, 0.25]]);
-    [60, 63, 67].forEach((m) => [0.997, 1.003].forEach((v) => osz(c, "sawtooth", hz(m) * v, ein, 0, 1.6)));
-  });
-  H("gitarre", "Gitarre gezupft Cm", "ton", 1.2, (c, d) => {
+    n.forEach((m) => [0.997, 1.003].forEach((v) => osz(c, "sawtooth", hz(m) * v, ein, 0, 1.6)));
+  }, [60, 63, 67]);
+  H("gitarre", "Gitarre gezupft Cm", "ton", 1.2, (c, d, n = [48, 55, 60, 63, 67]) => {
     const f = filt(c, "lowpass", 2500, 0.8, d);
     f.frequency.exponentialRampToValueAtTime(500, 1);
-    [48, 55, 60, 63, 67].forEach((m, k) => {
+    n.forEach((m, k) => {
       const t = k * 0.018;
       const env = huelle(c, f, t, 0.15, 0.9, 0.002);
       osz(c, "sawtooth", hz(m), gain(c, 0.6, env), t, 1);
       osz(c, "triangle", hz(m), env, t, 1);
     });
-  });
+  }, [48, 55, 60, 63, 67]);
   H("gfunk-lead", "G-Funk-Lead (C)", "ton", 1, (c, d) => {
     const env = huelle(c, d, 0, 0.35, 0.9, 0.03);
     const k = osz(c, "sine", hz(70), env, 0, 1);
@@ -322,7 +323,7 @@ window.padWerkPakete = function (w) {
   H("sub-drop", "Sub-Drop", "fx", 1.6, (c, d) => { const k = osz(c, "sine", 80, saett(c, 1.5, huelle(c, d, 0, 0.9, 1.5, 0.01)), 0, 1.6); k.frequency.exponentialRampToValueAtTime(30, 1.5); });
 
   // ================================================================== HARD TECHNO (70)
-  const T = (id, name, art, dauer, bau) => neu("techno", id, name, art, dauer, bau);
+  const T = (id, name, art, dauer, bau, akkord) => neu("techno", id, name, art, dauer, bau, akkord);
   // Kicks
   T("kick-rumble", "Rumble-Kick", "drum", 0.9, (c, d) => kick(c, d, { f0: 150, f1: 48, fall: 0.07, lang: 0.3, drive: 3, klick: 0.3, rumble: 0.6 }));
   T("kick-hart", "Kick hart", "drum", 0.4, (c, d) => kick(c, d, { f0: 200, f1: 50, fall: 0.05, lang: 0.35, drive: 4, klick: 0.6 }));
@@ -380,12 +381,12 @@ window.padWerkPakete = function (w) {
     const f = filt(c, "lowpass", 3000, 1, huelle(c, d, 0, 0.18, 0.9, 0.01));
     [0.98, 0.995, 1, 1.005, 1.02, 0.5].forEach((v) => { const k = osz(c, "sawtooth", hz(46) * v, f, 0, 1); k.frequency.exponentialRampToValueAtTime(hz(48) * v, 0.15); });
   });
-  T("rave-stab", "Rave-Stab Cm", "ton", 0.45, (c, d) => akkord(c, d, [60, 63, 67, 72], "square", 0.15, 0.35, 0.003, 3500));
-  T("rave-akkord", "Rave-Akkord Cm", "ton", 1.1, (c, d) => {
+  T("rave-stab", "Rave-Stab Cm", "ton", 0.45, (c, d, n = [60, 63, 67, 72]) => akkord(c, d, n, "square", 0.15, 0.35, 0.003, 3500), [60, 63, 67, 72]);
+  T("rave-akkord", "Rave-Akkord Cm", "ton", 1.1, (c, d, n = [48, 55, 60, 63]) => {
     const f = filt(c, "lowpass", 4000, 0.8, huelle(c, d, 0, 0.12, 1, 0.01));
-    [48, 55, 60, 63].forEach((m) => [0.99, 0.997, 1.003, 1.01].forEach((v) => osz(c, "sawtooth", hz(m) * v, f, 0, 1.1)));
-  });
-  T("saw-stab", "Saw-Stab hart (C)", "ton", 0.35, (c, d) => akkord(c, saett(c, 4, d), [48, 60, 67], "sawtooth", 0.25, 0.25, 0.003, 4000, 800));
+    n.forEach((m) => [0.99, 0.997, 1.003, 1.01].forEach((v) => osz(c, "sawtooth", hz(m) * v, f, 0, 1.1)));
+  }, [48, 55, 60, 63]);
+  T("saw-stab", "Saw-Stab hart (C)", "ton", 0.35, (c, d, n = [48, 60, 67]) => akkord(c, saett(c, 4, d), n, "sawtooth", 0.25, 0.25, 0.003, 4000, 800), [48, 60, 67]);
   T("reese-hart", "Reese-Bass hart (C)", "ton", 1.4, (c, d) => bass(c, d, { note: 36, wellen: [["sawtooth", 0.98, 1], ["sawtooth", 1.02, 1]], lang: 1.3, cut: 900, drive: 3, angriff: 0.02 }));
   T("bass-puls", "Puls-Bass (C)", "ton", 0.25, (c, d) => bass(c, d, { note: 36, wellen: [["square", 1, 1]], lang: 0.18, cut: 600 }));
   T("sub-rumble", "Sub-Rumble (C)", "ton", 1.6, (c, d) => { osz(c, "sine", hz(24), huelle(c, d, 0, 0.9, 1.5, 0.05), 0, 1.6); rauschen(c, filt(c, "lowpass", 90, 1, huelle(c, d, 0, 0.6, 1.4, 0.1)), 0, 1.6); });
