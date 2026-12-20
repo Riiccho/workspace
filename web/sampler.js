@@ -501,7 +501,7 @@
     { id: "hh-radio", gruppe: "hiphop", name: "Radio (verzerrt)", ersetzt: true, bau(W) {
       W.kette(W.filter("bandpass", 1500, 1.5), W.gain(2), W.shaper(sat(3 + W.m * 8)), W.gain(0.8)); } },
     { id: "hh-chop", gruppe: "hiphop", name: "Chopper (im Takt)", takt: true, ersetzt: true, bau(W) {
-      const g = W.gain(1 - W.m * 0.5); W.lfo(1 / W.schlag, W.m * 0.5, g.gain, "sawtooth"); W.kette(g); } },
+      const g = W.gain(1 - W.m * 0.5); W.lfoTakt(1 / W.schlag, W.m * 0.5, g.gain, "sawtooth", 0.5); W.kette(g); } },
     { id: "hh-leier", gruppe: "hiphop", name: "Leier (Tonhöhe schwankt)", ersetzt: true, bau(W) {
       const d = W.delay(0.03); W.lfo(1 + W.m * 3, 0.004 * (0.3 + W.m), d.delayTime); W.kette(d); } },
     { id: "hh-presse", gruppe: "hiphop", name: "Boom-Bap-Presse (Kompressor)", ersetzt: true, bau(W) {
@@ -531,11 +531,14 @@
       const d = W.delay(Math.min(1.9, W.schlag)), fb = W.gain(0.4 + W.m * 0.45), ws = W.shaper(sat(2)), hp = W.filter("highpass", 250, 0.7);
       W.ein.connect(d); d.connect(hp); hp.connect(ws); ws.connect(fb); fb.connect(d); hp.connect(W.aus); } },
     { id: "ht-gate", gruppe: "techno", name: "Trance-Gate (1/16)", ersetzt: true, bau(W) {
-      const g = W.gain(1 - W.m * 0.5); W.lfo(W.bpm / 15, W.m * 0.5, g.gain, "square"); W.kette(g); } },
+      const g = W.gain(1 - W.m * 0.5); W.lfoTakt(W.bpm / 15, W.m * 0.5, g.gain, "square"); W.kette(g); } },
     { id: "ht-pumpen", gruppe: "techno", name: "Pumpen (Sidechain)", ersetzt: true, bau(W) {
-      const g = W.gain(1 - W.m * 0.45); W.lfo(W.bpm / 60, W.m * 0.45, g.gain, "sawtooth"); W.kette(g); } },
+      // auf jedem Schlag (Viertel) wird es kurz leise und kommt dann wieder hoch – genau auf der Bassdrum
+      const g = W.gain(1), tief = 0.15 + W.m * 0.8;
+      W.huelleTakt(60 / W.bpm, (x) => -tief * Math.pow(1 - Math.min(1, x / 0.7), 2), g.gain);
+      W.kette(g); } },
     { id: "ht-acid", gruppe: "techno", name: "Acid-Resonanz (wandert)", ersetzt: true, bau(W) {
-      const lp = W.filter("lowpass", 900, 10 + W.m * 8); W.lfo(W.bpm / 240, 700, lp.frequency);
+      const lp = W.filter("lowpass", 900, 10 + W.m * 8); W.lfoTakt(W.bpm / 240, 700, lp.frequency, "sine");
       W.kette(lp, W.shaper(sat(2)), W.gain(0.8)); } },
     { id: "ht-schredder", gruppe: "techno", name: "Schredder", ersetzt: true, bau(W) {
       W.kette(W.shaper(quant(Math.round(16 - W.m * 12), 4)), W.filter("highpass", 200, 0.7), W.gain(0.6)); } },
@@ -1194,8 +1197,38 @@
     }
     return b;
   }
-  // langsamer Schwinger (LFO), der einen Regler (AudioParam) hin und her bewegt
-  function schwinger(b, rate, tiefe, ziel, typ = "sine") {
+  // Wann beginnt der Takt? (Anfang der laufenden Schleife). Beim WAV-Export fest vorgegeben.
+  function taktAnker(b) {
+    if (b.ankerVon) return taktAnker(b.ankerVon); // Pad-Effekt: Takt vom Haupt-Signalweg
+    if (b.ankerFest !== undefined) return b.ankerFest;
+    if (b === bus && lauf.spielt) return lauf.naechste - lauf.i * (60 / aktPattern().bpm / 4);
+    return b.c.currentTime;
+  }
+  // nächster Zeitpunkt (ab jetzt), der genau im Raster der Periode liegt; versatz = Anteil der Periode
+  function naechsterTakt(b, periode, versatz = 0) {
+    const jetzt = b.c.currentTime;
+    let t = taktAnker(b) + versatz * periode;
+    if (t < jetzt) t += Math.ceil((jetzt - t) / periode - 1e-9) * periode;
+    return t;
+  }
+  // Hüllkurve, die sich jede Periode wiederholt und genau auf dem Schlag beginnt (z. B. Pumpen)
+  function huelleImTakt(b, periode, form, ziel) {
+    const c = b.c;
+    const n = Math.max(32, Math.round(periode * c.sampleRate));
+    const buf = c.createBuffer(1, n, c.sampleRate);
+    const d = buf.getChannelData(0);
+    for (let i = 0; i < n; i++) d[i] = form(i / n);
+    const src = c.createBufferSource();
+    src.buffer = buf;
+    src.loop = true;
+    src.connect(ziel);
+    src.start(naechsterTakt(b, periode));
+    b.fxKnoten.push(src);
+    return src;
+  }
+  // langsamer Schwinger (LFO), der einen Regler (AudioParam) hin und her bewegt.
+  // imTakt: Zahl = startet genau im Takt-Raster (mit diesem Versatz), sonst sofort
+  function schwinger(b, rate, tiefe, ziel, typ = "sine", imTakt) {
     const c = b.c;
     const o = c.createOscillator();
     o.type = typ;
@@ -1204,7 +1237,7 @@
     g.gain.value = tiefe;
     o.connect(g);
     g.connect(ziel);
-    o.start(0);
+    o.start(typeof imTakt === "number" ? naechsterTakt(b, 1 / rate, imTakt) : 0);
     b.fxKnoten.push(o, g);
     return o;
   }
@@ -1304,13 +1337,13 @@
     } else if (fx.art === "tremolo") {
       // Lautstärke pulsiert im Takt
       const g = neu(c.createGain()); g.gain.value = 1 - m * 0.5;
-      schwinger(b, 1 / schlag, m * 0.5, g.gain, "square");
+      schwinger(b, 1 / schlag, m * 0.5, g.gain, "square", 0);
       ein.connect(g); g.connect(aus);
     } else if (fx.art === "autowah") {
       // Bandpass, der im Takt auf und zu geht („wah-wah“)
       const f = neu(c.createBiquadFilter()); f.type = "bandpass"; f.frequency.value = 1200; f.Q.value = 3 + m * 9;
       const nach = neu(c.createGain()); nach.gain.value = 1.6;
-      schwinger(b, 1 / schlag, 1000, f.frequency);
+      schwinger(b, 1 / schlag, 1000, f.frequency, "sine", 0);
       ein.connect(f); f.connect(nach); nach.connect(aus);
     } else if (fx.art === "ringmod") {
       // Ringmodulator: Klang wird mit einem Ton multipliziert, klingt metallisch/robotisch
@@ -1332,6 +1365,8 @@
         pan: (v) => { const p = neu(c.createStereoPanner()); p.pan.value = v; return p; },
         impuls: (sek, form, refl) => raumImpuls(c, sek, form, refl),
         lfo: (rate, tiefe, ziel, typ) => schwinger(b, rate, tiefe, ziel, typ),
+        lfoTakt: (rate, tiefe, ziel, typ, versatz = 0) => schwinger(b, rate, tiefe, ziel, typ, versatz),
+        huelleTakt: (periode, form, ziel) => huelleImTakt(b, periode, form, ziel),
         kette: (...glieder) => { glieder.reduce((v, n) => { v.connect(n); return n; }, ein).connect(aus); }
       };
       PAKET_FX_MAP.get(fx.art).bau(W);
@@ -1472,7 +1507,7 @@
     let vorher = ein;
     part.padFx.forEach((fx) => {
       if (fx.art === "aus") return;
-      const platz = { c, fxIn: c.createGain(), fxOut: c.createGain(), fxKnoten: [] };
+      const platz = { c, fxIn: c.createGain(), fxOut: c.createGain(), fxKnoten: [], ankerVon: b };
       const aus = c.createGain(), dry = c.createGain(), nass = c.createGain();
       fxBauen(platz, { art: fx.art, menge: fx.menge, zeit: fx.zeit }, bpm);
       dry.gain.value = ERSETZT_ORIGINAL.has(fx.art) ? 1 - fx.mix : 1;
@@ -1693,6 +1728,10 @@
     lauf.anzeige = [];
     lauf.skip.clear();
     lauf.naechste = beginn || ctx.currentTime + 0.08;
+    lauf.spielt = true;
+    // Takt-Effekte (Pumpen, Gate, Tremolo …) genau auf Takt 1 ausrichten
+    fxBauen(bus, aktPattern().fx, aktPattern().bpm);
+    if (bus.padKetten) { bus.padKetten.forEach((k) => padKetteAbbauen(k)); bus.padKetten.clear(); }
     planen();
     lauf.timer = setInterval(planen, 25);
     lauf.raf = requestAnimationFrame(anzeigeSchleife);
@@ -1996,6 +2035,7 @@
     try {
       const oc = new Off(2, Math.ceil(44100 * dauer), 44100);
       const b = baueBus(oc);
+      b.ankerFest = 0.05; // erster Step – Takt-Effekte (Pumpen, Gate …) richten sich danach
       fxBauen(b, p.fx, p.bpm);
       for (let n = 0; n < schritte; n++) spieleSchritt(b, p, n % (p.laenge * 16), 0.05 + n * S, null);
       const blob = alsWav(await rendern(oc));
