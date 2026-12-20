@@ -1,0 +1,13 @@
+{
+  "name": "mathe-lern-app",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Mathe-Lern-App für Klasse 9–12 mit Aufgaben, Tipps, Rechenweg, Mini-Spielen und dem Groove-Sampler Pad-Werk",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

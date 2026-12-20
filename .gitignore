@@ -4,3 +4,14 @@ projekt.zip
 konten/
 heft-daten/
 handy-app.zip
+
+# Sicherungen, Protokolle und Nutzerdaten nie auf GitHub
+sicherung-*/
+*.zip
+*.log
+fortschritt.json
+users.json
+daten/
+*.db
+.DS_Store
+Thumbs.db

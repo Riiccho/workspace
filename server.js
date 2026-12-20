@@ -17,7 +17,7 @@ const { promisify } = require('util');
 const os = require('os');
 
 const execAsync = promisify(exec);
-const PORT = 8000;
+const PORT = Number(process.env.PORT) || 8000; // im Kurs immer 8000
 const DATEI = path.join(__dirname, 'fortschritt.json');
 const PI_BIN = process.env.PI_BIN || '/home/coder/.pi/agent/bin/pi';
 const PI_MODEL = process.env.PI_MODEL || 'claude-haiku-4-5';
@@ -851,10 +851,37 @@ feedback: 1-3 Saetze. Bei falsch: kurz sagen, was statt dessen richtig ist und w
     }
   }
 
+  // Webseite aus dem Ordner web/ ausliefern (damit die App auch zu Hause mit "npm start" laeuft;
+  // im Kurs liefert der Kurs-Server web/ selbst aus)
+  if ((req.method === 'GET' || req.method === 'HEAD') && !req.url.startsWith('/api')) {
+    return webDatei(req, res);
+  }
+
   json(res, 404, { fehler: 'Route nicht gefunden', hinweis: 'Routen brauchen das Praefix /api/' });
 });
 
+const WEB = path.join(__dirname, 'web');
+const TYPEN = {
+  '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg',
+  '.ico': 'image/x-icon', '.webmanifest': 'application/manifest+json', '.txt': 'text/plain; charset=utf-8'
+};
+function webDatei(req, res) {
+  let pfad;
+  try { pfad = decodeURIComponent(req.url.split('?')[0]); } catch (e) { return json(res, 400, { fehler: 'Ungueltige Adresse' }); }
+  if (pfad.endsWith('/')) pfad += 'index.html';
+  const datei = path.join(WEB, path.normalize(pfad));
+  if (datei !== WEB && !datei.startsWith(WEB + path.sep)) return json(res, 403, { fehler: 'Verboten' }); // nicht aus web/ heraus
+  fs.stat(datei, (fehler, info) => {
+    if (fehler || !info.isFile()) return json(res, 404, { fehler: 'Datei nicht gefunden' });
+    res.writeHead(200, { 'Content-Type': TYPEN[path.extname(datei).toLowerCase()] || 'application/octet-stream', 'Content-Length': info.size, 'Cache-Control': 'no-cache' });
+    if (req.method === 'HEAD') return res.end();
+    fs.createReadStream(datei).pipe(res);
+  });
+}
+
 server.listen(PORT, '0.0.0.0', () => {
   console.log(`Backend laeuft auf Port ${PORT}`);
+  console.log('App im Browser: http://localhost:' + PORT + '/');
   console.log('Test: curl http://localhost:8000/api/health');
 });
