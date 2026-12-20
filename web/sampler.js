@@ -414,6 +414,15 @@
   }
   const akkordName = (wahl) => { const { ton, art } = akkordTeile(wahl); return NOTEN[ton] + (art[0] === "e" ? "" : art[0]); };
   const originalAkkord = (s) => { const m = s.name.match(/\(([^)]+)\)\s*$/); return m ? m[1] : s.name.split(" ").pop(); };
+  // Grundton und Art des Originals, z. B. "Cmaj7" -> { ton: 0, art: "maj7" }; Ein-Ton-Sounds -> Art "e"
+  function originalTeile(s) {
+    const m = originalAkkord(s).match(/^([A-H]#?)(.*)$/);
+    const ton = m ? Math.max(0, NOTEN.indexOf(m[1])) : 0;
+    let art = m ? m[2] : "";
+    if (!s.akkord) art = "e";
+    else if (!AKKORD_ARTEN.some((a) => a[0] === art)) art = "";
+    return { ton, art };
+  }
   // Puffer-Name eines Parts: mit eigenem Akkord "stab@9/7", sonst einfach die Sample-Id
   const pufferId = (part) => (part.akkord && istAkkordSound(part.sample) ? part.sample + "@" + part.akkord : part.sample);
   const partName = (part) => sampleName(part.sample) + (pufferId(part) !== part.sample ? " → " + akkordName(part.akkord) : "");
@@ -2466,8 +2475,8 @@
     tonWahl.options[0].textContent = "Original (" + originalAkkord(s) + ")";
     const eigen = AKKORD_MUSTER.test(part.akkord);
     tonWahl.value = eigen ? part.akkord.split("/")[0] : "";
-    artWahl.value = eigen ? part.akkord.split("/")[1] : s.akkord ? "" : "e"; // Ein-Ton-Sounds: erst mal nur umstimmen
-    artWahl.disabled = !eigen;
+    artWahl.value = eigen ? part.akkord.split("/")[1] : originalTeile(s).art; // zeigt, was das Original ist
+    artWahl.disabled = false;
   }
 
   function renderPart() {
@@ -2745,10 +2754,16 @@
       else anspielen();
     }
   });
-  function akkordGeaendert() {
+  function akkordGeaendert(e) {
     const part = aktPattern().parts[gewaehlt];
-    const ton = $("pw-akkord-ton").value;
-    part.akkord = ton === "" ? "" : ton + "/" + $("pw-akkord-art").value;
+    const s = EINGEBAUT.find((x) => x.id === part.sample);
+    const orig = originalTeile(s);
+    let ton = $("pw-akkord-ton").value;
+    const art = $("pw-akkord-art").value;
+    // Art geändert, Grundton steht noch auf "Original": Grundton des Originals nehmen (Cmaj7 -> C)
+    if (ton === "" && e && e.target === $("pw-akkord-art")) ton = String(orig.ton);
+    // genau das Original gewählt: dann den echten Original-Sound nehmen
+    part.akkord = ton === "" || (Number(ton) === orig.ton && art === orig.art) ? "" : ton + "/" + art;
     speichern();
     renderAlles();
     if (!ctx || !soundsFertig) return;
