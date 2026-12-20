@@ -1121,10 +1121,22 @@
     }
     return dehnCache.get(key);
   }
+  // Während der Beat läuft: nur fertig gedehnte Puffer nehmen, sonst im Hintergrund rechnen
+  // (sonst kommt der Taktgeber aus dem Tritt). Bis dahin spielt das Sample ungedehnt.
+  const dehnInArbeit = new Set();
+  function gedehntWennFertig(id, rueckwaerts, faktor) {
+    const key = `${id}|${rueckwaerts ? "r" : "v"}|${faktor}`;
+    if (dehnCache.has(key)) return dehnCache.get(key);
+    if (!dehnInArbeit.has(key)) {
+      dehnInArbeit.add(key);
+      setTimeout(() => { try { gedehnterPuffer(id, rueckwaerts, faktor); } finally { dehnInArbeit.delete(key); } }, 0);
+    }
+    return null;
+  }
   // vorab berechnen, damit es beim Abspielen nicht hakt
-  function dehnenVorbereiten() {
+  function dehnenVorbereiten(muster) {
     if (!ctx || !soundsFertig) return;
-    aktPattern().parts.forEach((p) => { if (p.decay > 1.005) gedehnterPuffer(pufferId(p), p.reverse, dehnFaktor(p.decay)); });
+    (muster || aktPattern()).parts.forEach((p) => { if (p.decay > 1.005) gedehnterPuffer(pufferId(p), p.reverse, dehnFaktor(p.decay)); });
   }
 
   // Übersteuern: über 100 % wird das Signal weich abgeschnitten (klingt verzerrt und druckvoll)
@@ -1453,7 +1465,7 @@
     const sig = JSON.stringify(part.padFx) + "|" + bpm;
     let k = b.padKetten.get(part);
     if (k && k.sig === sig) return k;
-    padKetteAbbauen(k);
+    if (k) { const alt = k; setTimeout(() => padKetteAbbauen(alt), 6000); } // alte Kette (Echo/Hall) ausklingen lassen
     const c = b.c;
     const ein = c.createGain(), trocken = c.createGain(), send = c.createGain();
     k = { sig, ein, trocken, send, knoten: [ein, trocken, send] };
@@ -1484,7 +1496,11 @@
   function stimme(b, part, zeit, velocity, ton) {
     const gedehnt = part.decay > 1.005;
     const pid = pufferId(part);
-    const buf = gedehnt ? gedehnterPuffer(pid, part.reverse, dehnFaktor(part.decay)) : holePuffer(pid, part.reverse);
+    // im laufenden Beat nicht auf das Dehnen warten (WAV-Export und einzelnes Antippen rechnen sofort)
+    const imTakt = b === bus && lauf.spielt;
+    const buf = !gedehnt ? holePuffer(pid, part.reverse)
+      : imTakt ? (gedehntWennFertig(pid, part.reverse, dehnFaktor(part.decay)) || holePuffer(pid, part.reverse))
+      : gedehnterPuffer(pid, part.reverse, dehnFaktor(part.decay));
     if (!buf) {
       // Paket-Sound oder eigener Akkord noch nicht gebaut: jetzt bauen, ab dem nächsten Schlag ist er da
       const s = EINGEBAUT.find((x) => x.id === part.sample);
@@ -1593,6 +1609,7 @@
     o.connect(g);
     o.start(zeit);
     o.stop(zeit + 0.06);
+    return o;
   }
 
   async function audioBereit() {
@@ -1631,6 +1648,7 @@
   const schrittSek = () => 60 / aktPattern().bpm / 4;
 
   function planen() {
+    if (!lauf.spielt) { clearInterval(lauf.timer); return; }
     while (lauf.naechste < ctx.currentTime + 0.12) {
       const p = aktPattern();
       const len = p.laenge * 16;
@@ -1667,6 +1685,8 @@
   }
   async function start(beginn) {
     if (!(await audioBereit())) return;
+    if (lauf.spielt) return; // zweimal Start gedrückt, während die Sounds noch geladen wurden
+    clearInterval(lauf.timer);
     weckeAudio();
     lauf.spielt = true;
     lauf.i = 0;
@@ -1679,6 +1699,8 @@
     renderTransport();
   }
   function stopp() {
+    (lauf.einzaehlKlicks || []).forEach((o) => { try { o.stop(); } catch (e) { /* schon vorbei */ } });
+    lauf.einzaehlKlicks = [];
     clearInterval(lauf.timer);
     cancelAnimationFrame(lauf.raf);
     lauf.timer = 0;
@@ -1699,15 +1721,16 @@
   async function aufnahmeKnopf() {
     if (lauf.rec.phase !== "aus") { aufnahmeEnde("Aufnahme beendet. Die Schleife läuft weiter."); return; }
     if (!(await audioBereit())) return;
+    if (lauf.rec.phase !== "aus") return; // zweimal gedrückt, während die Sounds geladen wurden
     weckeAudio();
     const p = aktPattern();
     const S = schrittSek();
     const len = p.laenge * 16;
     lauf.rec.ersetzt = new Set();
-    lauf.warte = null;
+    if (lauf.warte !== null) { lauf.warte = null; renderPatterns(); }
     if (!lauf.spielt) {
       const t0 = ctx.currentTime + 0.15;
-      for (let n = 0; n < 4; n++) klick(t0 + n * 4 * S, n === 0);
+      lauf.einzaehlKlicks = [0, 1, 2, 3].map((n) => klick(t0 + n * 4 * S, n === 0));
       lauf.rec.phase = "einzaehlen";
       lauf.rec.start = t0 + 16 * S;
       lauf.rec.ende = lauf.rec.start + (daten.durchlaeufe ? daten.durchlaeufe * len * S : Infinity);
@@ -1769,7 +1792,10 @@
     const S = 60 / p.bpm / 4;
     const len = p.laenge * 16;
     const gehoert = ctx.currentTime - (ctx.outputLatency || ctx.baseLatency || 0);
-    const abstand = Math.round((gehoert - lauf.naechste) / S);
+    // nächsten Step suchen – mit Swing liegen die ungeraden Steps etwas später
+    const grob = Math.round((gehoert - lauf.naechste) / S);
+    const stepZeit = (a) => lauf.naechste + a * S + ((((lauf.i + a) % 2) + 2) % 2 === 1 ? S * p.swing : 0);
+    const abstand = [grob - 1, grob, grob + 1].reduce((best, a) => (Math.abs(gehoert - stepZeit(a)) < Math.abs(gehoert - stepZeit(best)) ? a : best), grob);
     const i = (((lauf.i + abstand) % len) + len) % len;
     const part = p.parts[k];
     if (daten.aufnahmeModus === "ersetzen" && !lauf.rec.ersetzt.has(k)) {
@@ -2346,9 +2372,11 @@
   }
 
   function wahlPattern(i) {
+    fragenAbbrechen();
     if (i === daten.aktiv) { lauf.warte = null; renderPatterns(); renderLcd(); return; }
     if (lauf.spielt) {
       lauf.warte = i; // wechselt am Ende der Schleife
+      setTimeout(() => dehnenVorbereiten(daten.pattern[i]), 0);
     } else {
       daten.aktiv = i;
       if (bus) fxBauen(bus, aktPattern().fx, aktPattern().bpm);
@@ -2609,6 +2637,15 @@
   // ---------------------------------------------------------------- Sicherheitsfrage ohne Browser-Dialog
   // Erstes Tippen: Knopf zeigt „Wirklich? Nochmal tippen“. Zweites Tippen (innerhalb 4 s): Aktion.
   // (confirm() wird in manchen Vorschau-Fenstern und Apps blockiert, dann passierte vorher gar nichts.)
+  // offene „Wirklich?“-Fragen zurücksetzen (sonst trifft das 2. Tippen ein anderes Pad/Pattern)
+  function fragenAbbrechen() {
+    seite.querySelectorAll('[data-fragt="1"]').forEach((knopf) => {
+      clearTimeout(knopf._frageTimer);
+      knopf.dataset.fragt = "";
+      knopf.textContent = knopf.dataset.text;
+      knopf.classList.remove("pw-frage");
+    });
+  }
   function sicherFragen(knopf, frage, aktion) {
     if (knopf.dataset.fragt === "1") {
       clearTimeout(knopf._frageTimer);
@@ -2667,6 +2704,7 @@
     padBlitz(k);
     if (aufnahmeAktiv()) aufnehmen(k, 0);
     if (k !== gewaehlt) {
+      fragenAbbrechen();
       gewaehlt = k;
       renderPads();
       renderSteps();
@@ -2875,6 +2913,7 @@
     if (!Number.isInteger(ziel)) return;
     sicherFragen($("pw-kopieren"), `Pattern ${ziel + 1} wird überschrieben. Dann nochmal tippen.`, () => kopieren(ziel));
   });
+  $("pw-kopie-ziel").addEventListener("change", fragenAbbrechen);
   function kopieren(ziel) {
     daten.pattern[ziel] = normPattern(JSON.parse(JSON.stringify(aktPattern())));
     speichern();
